@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qonecta look: themes, home-screen editor, background and start-on-boot notice. Generated: keep the six languages in step. -->
+<resources>
+    <string name="ql_font_system">系统</string>
+    <string name="ql_font_road">公路</string>
+    <string name="ql_font_legible">易读</string>
+    <string name="ql_font_sport">运动</string>
+    <string name="ql_font_tech">科技</string>
+    <string name="ql_theme_title">主题</string>
+    <string name="ql_theme_custom">自定义</string>
+    <string name="ql_theme_qonecta">Qonecta</string>
+    <string name="ql_theme_qonecta_desc">原始外观。</string>
+    <string name="ql_theme_cabin">座舱</string>
+    <string name="ql_theme_cabin_desc">路牌字体、C10 青色和更利落的直角。</string>
+    <string name="ql_theme_legible">大字清晰</string>
+    <string name="ql_theme_legible_desc">最易读的字体,所有内容放大一号。</string>
+    <string name="ql_theme_night">琥珀夜间</string>
+    <string name="ql_theme_night_desc">琥珀色强调和路牌字体:夜间驾驶更护眼。</string>
+    <string name="ql_theme_sport">运动</string>
+    <string name="ql_theme_sport_desc">赛车仪表字体、红色强调和直角。</string>
+    <string name="ql_theme_minimal">极简</string>
+    <string name="ql_theme_minimal_desc">窄字体、以文字代替图标、圆角。</string>
+    <string name="ql_theme_section_single">单独调整</string>
+    <string name="ql_opt_font">字体</string>
+    <string name="ql_opt_icons">图标</string>
+    <string name="ql_opt_corners">圆角</string>
+    <string name="ql_opt_accent">颜色</string>
+    <string name="ql_opt_size">大小</string>
+    <string name="ql_icons_emoji">表情</string>
+    <string name="ql_icons_line">线条</string>
+    <string name="ql_icons_text">仅文字</string>
+    <string name="ql_corner_rounded">圆角</string>
+    <string name="ql_corner_sport">直角</string>
+    <string name="ql_corner_capsule">胶囊</string>
+    <string name="ql_bg_title">背景</string>
+    <string name="ql_bg_none">无</string>
+    <string name="ql_bg_aurora">夜光</string>
+    <string name="ql_bg_road">公路</string>
+    <string name="ql_bg_contour">地图</string>
+    <string name="ql_bg_image">你的图片</string>
+    <string name="ql_bg_pick">选择图片…</string>
+    <string name="ql_bg_pick_hint">来自 U 盘或车机存储。</string>
+    <string name="ql_bg_dim" formatted="true">调暗:%1$d %%</string>
+    <string name="ql_bg_failed">无法打开该图片。</string>
+    <string name="ql_bg_no_picker">车机没有图片文件选择器。</string>
+    <string name="ql_edit_title">编辑主屏幕</string>
+    <string name="ql_edit_hint">点眼睛显示或隐藏。按住拖动即可移动。</string>
+    <string name="ql_edit_theme">主题</string>
+    <string name="ql_edit_background">背景</string>
+    <string name="ql_edit_reset">重置</string>
+    <string name="ql_edit_done">完成</string>
+    <string name="ql_edit_reset_title">重置主屏幕?</string>
+    <string name="ql_edit_reset_msg">所有内容将按原顺序重新显示,并移除背景。主题保持不变。</string>
+    <string name="ql_btn_files">文件</string>
+    <string name="ql_btn_coffee">咖啡</string>
+    <string name="ql_home_customize">自定义主屏幕</string>
+    <string name="ql_home_customize_desc">显示、隐藏和移动按钮,并选择背景。也可在主屏幕上长按。</string>
+    <string name="ql_theme_row_desc">主屏幕的字体、颜色、圆角、图标和大小。扩展面板单独设置。</string>
+    <string name="ql_theme_row_desc_panel">扩展面板的字体、颜色、圆角、边框和大小。主屏幕单独设置。</string>
+    <string name="ql_startup_autostart_on">车辆启动时 Unit+ 将自动打开。</string>
+    <string name="ql_startup_autostart_title">车辆启动时自动打开</string>
+    <string name="ql_startup_autostart_overlay">要在车辆启动时自动打开,Unit+ 需要“显示在其他应用上层”的权限。</string>
+    <string name="ql_startup_autostart_grant">允许</string>
+    <string name="ql_startup_autostart_later">暂不</string>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extended screens: karaoke, TV, games, console, guide, trips, web, home (generated). -->
+<resources>
+    <string name="qz_cloud_no_file">未选择任何文件。</string>
+    <string name="qz_cloud_read_failed">无法读取所选文件。</string>
+    <string name="qz_cloud_needs_pw">此 .p12 证书或密钥需要密码。</string>
+    <string name="qz_cloud_wrong_pw">证书密码错误。</string>
+    <string name="qz_cloud_too_big">文件超过最大大小(256 KB)。</string>
+    <string name="qz_cloud_no_key">缺少私钥(.key)。请同时选择 .crt/.pem 及其 .key,或选择 .p12 文件。</string>
+    <string name="qz_cloud_no_cert">缺少公钥证书(.crt/.pem)。请同时选择证书和密钥,或选择 .p12。</string>
+    <string name="qz_cloud_mismatch">证书与私钥不匹配。</string>
+    <string name="qz_cloud_bad_cert">无法解析所选证书。</string>
+    <string name="qz_cloud_need_login">请输入邮箱和密码。</string>
+    <string name="qz_cloud_import_first">请先导入 mTLS 证书(.p12 或 .crt + .key)。</string>
+    <string name="qz_cloud_tls">无法识别服务器 TLS 密钥(%1$s)。</string>
+    <string name="qz_cloud_no_vehicle">未找到车辆。</string>
+    <string name="qz_cloud_query_failed">无法查询车辆。</string>
+    <string name="qz_cloud_no_answer">Leapmotor Cloud 无响应。</string>
+    <string name="qz_cloud_expired">会话已过期 — 请用副账号重新登录。</string>
+    <string name="qz_stats_frame">(%1$s 毫秒/帧)</string>
+    <string name="qz_stats_wifi">Wi-Fi:缓冲 %1$s ms · 抖动 %2$s ms · %3$s · 跳过 %4$s/5秒</string>
+    <string name="qz_stats_phone_clock">手机时钟</string>
+    <string name="qz_stats_est_clock">估算时钟</string>
+    <string name="qz_stats_video_usb">视频:USB / 直连</string>
+    <string name="qz_stats_music">音乐:缓冲 %1$s · 中断 %2$s</string>
+    <string name="qz_stats_music_none">音乐:--</string>
+    <string name="qz_emu_no_rom">在 %2$s 中找不到 %1$s 的有效 ROM</string>
+    <string name="qz_emu_too_big">文件超过卡带上限 %1$s MB</string>
+    <string name="qz_batt_cold">❄️ 电池 %1$s °C · 偏冷</string>
+    <string name="qz_batt_optimal">🌡️ 电池 %1$s °C · 直流最佳</string>
+    <string name="qz_dial_max">最高</string>
+    <string name="qz_chart_battery" formatted="false">电量 %</string>
+    <string name="qz_last_trip_cost">上次行程费用</string>
+    <string name="qz_aq_status">🐠 %1$s 条鱼 · 轻点水面喂食</string>
+</resources>

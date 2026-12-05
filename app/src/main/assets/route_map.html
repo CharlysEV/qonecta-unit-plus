@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<link rel="stylesheet" href="leaflet/leaflet.css" />
+<style>
+  html, body, #map {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #0b111a; overflow: hidden;
+    font-family: -apple-system, Roboto, sans-serif;
+  }
+  .leaflet-container { background: #0b111a; }
+  /* Mapa nocturno automotriz usando OpenStreetMap abierto (sin claves API) */
+  .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(94%) saturate(80%);
+  }
+  .leaflet-control-attribution {
+    background: rgba(10, 14, 20, 0.78) !important;
+    color: #8ea3b8 !important; font-size: 11px !important;
+  }
+  .leaflet-control-attribution a { color: #00e5c7 !important; }
+  .leaflet-popup-content-wrapper {
+    background: #121821; color: #eaf2f7; border: 1px solid #223040;
+    border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+  }
+  .leaflet-popup-tip { background: #121821; }
+  .qu-pin {
+    border-radius: 50%; border: 3px solid #fff;
+    box-shadow: 0 0 16px rgba(0, 229, 199, 0.9);
+  }
+  .qu-chg {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 14px; background: #072924; border: 2px solid #20e89a;
+    color: #20e89a; font-weight: 800; font-size: 13px; white-space: nowrap;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.75);
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="leaflet/leaflet.js"></script>
+<script>
+(function() {
+  var map = L.map('map', {
+    zoomControl: false,
+    attributionControl: true
+  }).setView([39.95, -2.05], 7);
+
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  var layerGroup = L.layerGroup().addTo(map);
+  var lastBounds = null;
+
+  window.addEventListener('resize', function() {
+    map.invalidateSize(true);
+    if (lastBounds) map.fitBounds(lastBounds, { padding: [40, 40] });
+  });
+
+  window.setRouteData = function(payload) {
+    layerGroup.clearLayers();
+    lastBounds = null;
+    map.invalidateSize(true);
+    if (!payload || !payload.points || payload.points.length < 2) {
+      if (payload && payload.origin && payload.origin.length >= 2) {
+        var oPin = L.divIcon({
+          className: '',
+          html: '<div class="qu-pin" style="width:16px;height:16px;background:#38bdf8;"></div>',
+          iconSize: [22, 22], iconAnchor: [11, 11]
+        });
+        L.marker([payload.origin[0], payload.origin[1]], { icon: oPin })
+          .bindPopup('<b>' + (payload.originName || 'Posición actual') + '</b>')
+          .addTo(layerGroup);
+        map.setView([payload.origin[0], payload.origin[1]], payload.zoom || 12);
+      } else {
+        map.setView([40.2, -3.7], 6);
+      }
+      return;
+    }
+
+    var pts = payload.points;
+    L.polyline(pts, {
+      color: '#00e5c7', weight: 12, opacity: 0.28, lineCap: 'round', lineJoin: 'round'
+    }).addTo(layerGroup);
+
+    var slopes = payload.slopes || null;
+    if (slopes && slopes.length === pts.length - 1) {
+      for (var i = 0; i < pts.length - 1; i++) {
+        var g = slopes[i];
+        var col = g > 2.0 ? '#ff6b7a' : (g > 0.7 ? '#ffb547' : (g < -1.0 ? '#20e89a' : '#00e5c7'));
+        L.polyline([pts[i], pts[i + 1]], {
+          color: col, weight: 6, opacity: 0.98, lineCap: 'round'
+        }).addTo(layerGroup);
+      }
+    } else {
+      L.polyline(pts, {
+        color: '#00e5c7', weight: 6, opacity: 0.96, lineCap: 'round', lineJoin: 'round'
+      }).addTo(layerGroup);
+    }
+
+    var oIcon = L.divIcon({
+      className: '',
+      html: '<div class="qu-pin" style="width:16px;height:16px;background:#38bdf8;"></div>',
+      iconSize: [22, 22], iconAnchor: [11, 11]
+    });
+    L.marker(pts[0], { icon: oIcon })
+      .bindPopup('<b>' + (payload.originName || 'Origen') + '</b>')
+      .addTo(layerGroup);
+
+    var dIcon = L.divIcon({
+      className: '',
+      html: '<div class="qu-pin" style="width:18px;height:18px;background:#20e89a;"></div>',
+      iconSize: [24, 24], iconAnchor: [12, 12]
+    });
+    L.marker(pts[pts.length - 1], { icon: dIcon })
+      .bindPopup('<b>' + (payload.destName || 'Destino') + '</b>')
+      .addTo(layerGroup);
+
+    var chgs = payload.chargers || [];
+    for (var j = 0; j < chgs.length; j++) {
+      var c = chgs[j];
+      var kw = c.kw ? (Math.round(c.kw) + ' kW') : 'DC';
+      var cIcon = L.divIcon({
+        className: '',
+        html: '<div class="qu-chg" style="padding:3px 9px;">⚡ ' + kw + '</div>',
+        iconSize: [86, 28], iconAnchor: [43, 14]
+      });
+      L.marker([c.lat, c.lon], { icon: cIcon })
+        .bindPopup('<b>⚡ ' + c.name + '</b><br/>' + kw + (c.operator ? (' · ' + c.operator) : ''))
+        .addTo(layerGroup);
+    }
+
+    lastBounds = L.latLngBounds(pts);
+    map.fitBounds(lastBounds, { padding: [44, 44] });
+    setTimeout(function() {
+      map.invalidateSize(true);
+      if (lastBounds) map.fitBounds(lastBounds, { padding: [44, 44] });
+    }, 250);
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3369 @@
+package com.headqlink.unit.companion
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.provider.OpenableColumns
+import android.text.InputType
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import com.headqlink.unit.companion.CompanionI18n.tr
+import com.headqlink.unit.companion.cloud.CompanionCloud
+import com.headqlink.unit.companion.widget.CompanionCarOrders
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.roundToInt
+
+/**
+ * Pestaña principal «Mi coche» rediseñada al estilo LeapMotor Mate / Cockpit Qonecta (ES / EN / DE / IT / PT / ZH):
+ * - Selector multi-vehículo en 1 toque arriba (ej. B05 ↔ C10) + botón de refresco manual.
+ * - Pipeline visual de conexión (● Companion ── ● Unit/Nube ── ● Coche).
+ * - Tarjeta héroe de Batería & Autonomía (barra de progreso, estimación al 90 % y 100 %, 3 KPI Estado/Velocidad/Marcha,
+ *   cuadrícula 2×2 y filas interactivas de Presión de neumáticos, Seguridad, READY y Última señal).
+ * - Vitrina del vehículo con foto oficial real desde la nube (capas de puertas/maletero/ventanillas/carga) y conmutador Foto ↔ 3D,
+ *   píldoras flotantes de ventanillas y puertas, 4 botones circulares rápidos (Abrir, Cerrar con brillo verde, Maletero, Ventanillas)
+ *   y controles secundarios personalizables.
+ * - Minimapa bajo demanda («Última posición conocida») 100 % privado: solo consulta coordenadas cuando el usuario lo pide.
+ */
+object MyCarTab {
+
+    const val REQ_CERT = 21
+
+    private const val BG = 0xFF0A0E14.toInt()
+    private const val SURFACE = 0xFF111821.toInt()
+    private const val SURFACE_TOP = 0xFF1E2935.toInt()
+    private const val SURFACE_DEEP = 0xFF0D141D.toInt()
+    private const val OUTLINE = 0xFF243140.toInt()
+    private const val TEXT = 0xFFEAF2F7.toInt()
+    private const val DIM = 0xFFA3B3C2.toInt()
+    private const val FAINT = 0xFF8296A9.toInt()
+    private const val ACCENT = 0xFF00E5C7.toInt()
+    private const val ON_ACCENT = 0xFF00211C.toInt()
+    private const val OK = 0xFF4CFF9F.toInt()
+    private const val WARN = 0xFFFFB547.toInt()
+    private const val GOLD = 0xFFFFD166.toInt()
+    private const val BAD = 0xFFFF6B7A.toInt()
+
+    private var webView: WebView? = null
+    private var webModelKey: String = ""
+    @Volatile
+    private var webReady = false
+    private var paintHex = "#123c29"
+    @Volatile
+    private var busy = false
+    @Volatile
+    private var refreshingCloud = false
+    @Volatile
+    private var photoFetchInFlightKey: String? = null
+    @Volatile
+    private var photoFetchFailedKey: String? = null
+
+    private var mapWebView: WebView? = null
+    @Volatile
+    private var mapLoadedKey: String? = null
+    @Volatile
+    private var lastPosVin: String = ""
+    @Volatile
+    private var lastKnownPos: CompanionCloud.CarPosition? = null
+    @Volatile
+    private var mapLoading = false
+    @Volatile
+    private var mapError = ""
+
+    // =========================================================================
+
+    fun build(
+        activity: Activity,
+        root: LinearLayout,
+        onRefresh: () -> Unit,
+        onOpenConnect: (() -> Unit)? = null,
+        onOpenLanguage: (() -> Unit)? = null,
+        onOpenSupport: (() -> Unit)? = null,
+    ) {
+        val cloud = CompanionCloud.current
+        val unit = UnitTelemetry.current
+        val cd = cloud.data
+        val bridge = BridgeState.current
+        val connected = bridge.phase == BridgeState.Phase.CONNECTED
+        val companionPrefs = CompanionPrefs(activity)
+        val cloudStore = runCatching { com.headqlink.unit.companion.cloud.CarCloudStore(activity) }.getOrNull()
+        val effectiveSpec = LeapmotorVehicleCatalog.resolveEffective(
+            profileId = companionPrefs.vehicleProfileId,
+            cloudCarType = cloudStore?.carType(),
+            cloudStoreProfile = cloudStore?.profile(),
+        )
+        val activeVin = CompanionCloud.activeVin(activity)
+        val activeVinTail = CompanionCloud.activeVinTail(activity)
+        if (activeVin != lastPosVin) {
+            lastPosVin = activeVin
+            lastKnownPos = null
+            mapLoadedKey = null
+            mapError = ""
+            photoFetchFailedKey = null
+            photoFetchInFlightKey = null
+        }
+
+        val cloudReady = cloud.state !in setOf(
+            CompanionCloud.State.NO_CERT,
+            CompanionCloud.State.NO_ACCOUNT,
+            CompanionCloud.State.NEEDS_VEHICLE,
+            CompanionCloud.State.EXPIRED,
+        )
+        val canSend = cloudReady && cloud.hasPin
+        val appVer = runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull() ?: "0.2.10"
+
+        // ---------------- Cabecera compacta + selector rápido de vehículo + refresco
+        val headerRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleCol = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val switcherPill = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(activity, SURFACE_TOP, dp(activity, 14), OUTLINE)
+            setPadding(dp(activity, 11), dp(activity, 6), dp(activity, 10), dp(activity, 6))
+            isClickable = true
+            setOnClickListener {
+                if (cloudReady) {
+                    showQuickVehicleSwitcherDialog(activity, companionPrefs, effectiveSpec, activeVinTail, onRefresh)
+                } else {
+                    showVehicleCatalogDialog(activity, companionPrefs, effectiveSpec, onRefresh)
+                }
+            }
+            val titleLabel = if (activeVinTail.isNotBlank()) {
+                "${effectiveSpec.name} · $activeVinTail ▾"
+            } else {
+                "${effectiveSpec.name} ▾"
+            }
+            addView(text(activity, titleLabel, 15.5f, TEXT, bold = true))
+        }
+        titleCol.addView(switcherPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        titleCol.addView(
+            text(activity, "Qonecta Companion v$appVer", 11.5f, FAINT).apply {
+                setPadding(dp(activity, 2), dp(activity, 3), 0, 0)
+            },
+        )
+        headerRow.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            rightMargin = dp(activity, 8)
+        })
+
+        // Botón refresco nube circular
+        headerRow.addView(
+            TextView(activity).apply {
+                text = if (refreshingCloud) "…" else "↻"
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(if (!CompanionCloud.unitIsMaster && cloudReady) ACCENT else DIM)
+                background = rounded(activity, SURFACE_TOP, dp(activity, 20), OUTLINE)
+                setPadding(dp(activity, 11), dp(activity, 6), dp(activity, 11), dp(activity, 6))
+                alpha = if (!CompanionCloud.unitIsMaster && cloudReady) 1f else 0.45f
+                isClickable = !CompanionCloud.unitIsMaster && cloudReady && !refreshingCloud
+                setOnClickListener {
+                    refreshingCloud = true
+                    onRefresh()
+                    CompanionCloud.readNow { ok ->
+                        refreshingCloud = false
+                        Toast.makeText(
+                            activity,
+                            if (ok) tr("✓ Datos actualizados", "✓ Data refreshed", "✓ Daten aktualisiert", "✓ Dati aggiornati", "✓ Dados atualizados")
+                            else CompanionCloud.current.message,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        onRefresh()
+                    }
+                }
+            },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                rightMargin = dp(activity, 6)
+            },
+        )
+        if (onOpenLanguage != null) {
+            val lg = CompanionI18n.currentLang()
+            headerRow.addView(
+                TextView(activity).apply {
+                    text = "${lg.flag} ${lg.badge}"
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(ACCENT)
+                    background = rounded(activity, SURFACE_TOP, dp(activity, 20), ACCENT)
+                    setPadding(dp(activity, 9), dp(activity, 7), dp(activity, 9), dp(activity, 7))
+                    isClickable = true
+                    setOnClickListener { onOpenLanguage() }
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    rightMargin = dp(activity, 6)
+                },
+            )
+        }
+        if (onOpenSupport != null) {
+            headerRow.addView(
+                TextView(activity).apply {
+                    text = "☕"
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(WARN)
+                    background = rounded(activity, SURFACE_TOP, dp(activity, 20), WARN)
+                    setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 10), dp(activity, 7))
+                    isClickable = true
+                    setOnClickListener { onOpenSupport() }
+                },
+            )
+        }
+        root.addView(headerRow)
+
+        // ---------------- Pipeline visual 3 nodos (Companion ── Unit/Nube ── Coche)
+        root.addView(buildPipelineRow(activity, connected, unit, cloud))
+
+        if (!companionPrefs.isPaired && onOpenConnect != null) {
+            root.addView(
+                LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = rounded(activity, 0xFF0E2229.toInt(), dp(activity, 14), ACCENT)
+                    setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+                    layoutParams = lp(activity, top = 10)
+                    isClickable = true
+                    setOnClickListener { onOpenConnect() }
+                    addView(
+                        text(
+                            activity,
+                            tr(
+                                "🔗 Vincula con Qonecta Unit+ Extended para ver telemetría en vivo, viajes y enviar destinos",
+                                "🔗 Pair with Qonecta Unit+ Extended for live telemetry, trips & sending destinations",
+                                "🔗 Mit Qonecta Unit+ Extended koppeln für Live-Telemetrie, Fahrten & Zielversand",
+                                "🔗 Associa con Qonecta Unit+ Extended per telemetria in diretta, viaggi e invio destinazioni",
+                                "🔗 Emparelha com o Qonecta Unit+ Extended para telemetria em direto, viagens e destinos",
+                            ),
+                            12f,
+                            TEXT,
+                            bold = true,
+                        ),
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) },
+                    )
+                    addView(text(activity, tr("Vincular →", "Pair →", "Koppeln →", "Associa →", "Ligar →"), 12f, ACCENT, bold = true))
+                },
+            )
+        }
+
+        // ---------------- Tarjeta héroe Batería + Autonomía + 3 KPI + 2×2 + Filas
+        root.addView(buildHeroTelemetryCard(activity, cd, unit, cloud, effectiveSpec, onRefresh))
+
+        // ---------------- Vitrina del coche (Foto oficial / 3D) + Píldoras + 4 Botones circulares
+        root.addView(buildShowcaseAndControlsCard(activity, companionPrefs, cd, unit, cloudReady, canSend, activeVin, onRefresh))
+
+        // ---------------- Última posición conocida (Minimapa bajo demanda 100 % privado)
+        root.addView(buildLastPositionCard(activity, cloudReady, onRefresh))
+
+        // ---------------- Ficha compacta del modelo
+        val specKwhStr = String.format(Locale.getDefault(), "%.1f", effectiveSpec.nominalKwh)
+        val modeTag = if (companionPrefs.vehicleProfileId.isBlank()) "Auto" else effectiveSpec.trim
+        root.addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded(activity, SURFACE, dp(activity, 16), OUTLINE)
+                setPadding(dp(activity, 14), dp(activity, 10), dp(activity, 14), dp(activity, 10))
+                layoutParams = lp(activity, top = 12)
+                isClickable = true
+                setOnClickListener { showVehicleCatalogDialog(activity, companionPrefs, effectiveSpec, onRefresh) }
+                addView(
+                    text(
+                        activity,
+                        "🚗 $modeTag · $specKwhStr kWh · WLTP ${effectiveSpec.wltpRangeKm} km · DC ${effectiveSpec.dcMaxKw.roundToInt()} kW",
+                        12f, DIM, bold = true,
+                    ),
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                addView(
+                    text(
+                        activity,
+                        tr("Ficha ▾", "Specs ▾", "Daten ▾", "Scheda ▾", "Ficha ▾"),
+                        12f, ACCENT, bold = true,
+                    ),
+                )
+            },
+        )
+
+        // ---------------- Tarifas de energía y combustible (Casa CA · Rápida CC · Gasolina · Diésel · REEV)
+        root.addView(LeapCompanionHub.buildEnergyPricingCard(activity, onRefresh))
+
+        // ---------------- Cuenta Leapmotor
+        root.addView(accountCard(activity, onRefresh))
+    }
+
+    // -------------------------------------------------------------------------
+    // Pipeline de conexión + Tarjeta héroe de batería y telemetría
+    // -------------------------------------------------------------------------
+
+    private fun buildPipelineRow(
+        activity: Activity,
+        connected: Boolean,
+        unit: UnitTelemetry.Data?,
+        cloud: CompanionCloud.Snapshot,
+    ): LinearLayout {
+        val midLabel = if (connected) "Unit" else tr("Nube", "Cloud", "Cloud", "Cloud", "Nuvem")
+        val carLive = (connected && unit != null) || cloud.state == CompanionCloud.State.OK
+        val midColor = when {
+            connected -> OK
+            cloud.state == CompanionCloud.State.OK -> OK
+            cloud.state == CompanionCloud.State.WAITING -> ACCENT
+            cloud.state in setOf(CompanionCloud.State.ERROR, CompanionCloud.State.EXPIRED, CompanionCloud.State.SERVER_KEY) -> BAD
+            else -> FAINT
+        }
+        val carColor = when {
+            carLive -> OK
+            connected -> ACCENT
+            else -> FAINT
+        }
+
+        fun node(label: String, color: Int): LinearLayout = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                View(activity).apply { background = rounded(activity, color, dp(activity, 6)) },
+                LinearLayout.LayoutParams(dp(activity, 8), dp(activity, 8)).apply { rightMargin = dp(activity, 5) },
+            )
+            addView(text(activity, label, 12f, TEXT, bold = true))
+        }
+
+        fun connector(color: Int): View = View(activity).apply {
+            setBackgroundColor(color)
+            alpha = 0.45f
+            layoutParams = LinearLayout.LayoutParams(0, dp(activity, 1).coerceAtLeast(1), 1f).apply {
+                leftMargin = dp(activity, 8)
+                rightMargin = dp(activity, 8)
+            }
+        }
+
+        return LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(activity, SURFACE, dp(activity, 14), OUTLINE)
+            setPadding(dp(activity, 14), dp(activity, 9), dp(activity, 14), dp(activity, 9))
+            layoutParams = lp(activity, top = 10)
+            addView(node("Companion", OK))
+            addView(connector(midColor))
+            addView(node(midLabel, midColor))
+            addView(connector(carColor))
+            addView(node(tr("Coche", "Car", "Fahrzeug", "Auto", "Carro"), carColor))
+        }
+    }
+
+    private fun buildHeroTelemetryCard(
+        activity: Activity,
+        cd: CompanionCloud.CarData?,
+        unit: UnitTelemetry.Data?,
+        cloud: CompanionCloud.Snapshot,
+        effectiveSpec: LeapmotorVehicleCatalog.VehicleSpec,
+        onRefresh: () -> Unit,
+    ): LinearLayout = card(activity).apply {
+        // While plugged in, the live charge (power, time left, cost, cable) is part of this same card,
+        // right under the battery bar and its single target selector.
+        val charging = buildChargingSection(activity, cd, unit, cloud, onRefresh)
+        if (charging != null) {
+            background = rounded(activity, SURFACE, dp(activity, 20), charging.borderColor)
+            addView(charging.header)
+        }
+        val soc = unit?.socPct?.takeUnless { it.isNaN() } ?: cd?.socPct?.takeUnless { it.isNaN() }
+        val range = unit?.rangeKm?.takeUnless { it.isNaN() } ?: cd?.rangeKm?.takeUnless { it.isNaN() }
+        val socColor = when {
+            soc == null -> DIM
+            soc < 20.0 -> WARN
+            else -> OK
+        }
+
+        // Fila superior dual: BATERÍA | AUTONOMÍA
+        val dualRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val leftCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        leftCol.addView(text(activity, tr("BATERÍA", "BATTERY", "BATTERIE", "BATTERIA", "BATERIA"), 11f, FAINT, bold = true))
+        val socText = soc?.let {
+            String.format(Locale.getDefault(), "%.1f %%", it)
+        } ?: "— %"
+        leftCol.addView(text(activity, socText, 33f, socColor, bold = true))
+        dualRow.addView(leftCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val rightCol = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        rightCol.addView(text(activity, tr("AUTONOMÍA", "RANGE", "REICHWEITE", "AUTONOMIA", "AUTONOMIA"), 11f, FAINT, bold = true).apply {
+            gravity = Gravity.END
+        })
+        val rangeText = range?.let { "${it.roundToInt()} km" } ?: "— km"
+        rightCol.addView(text(activity, rangeText, 33f, TEXT, bold = true).apply { gravity = Gravity.END })
+        dualRow.addView(rightCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(dualRow)
+
+        // Barra de progreso batería con marcador dorado del objetivo en vivo
+        val prefs = CompanionPrefs(activity)
+        val targetPct = prefs.chargeTargetPct
+        val barStartColor = if (soc != null && soc < 20.0) WARN else OK
+        val barEndColor = if (soc != null && soc < 20.0) WARN else ACCENT
+        val batteryBar = BatteryTargetBarView(
+            context = activity,
+            socRatio = ((soc ?: 0.0) / 100.0).toFloat(),
+            initialTargetPct = targetPct,
+            fillStartColor = barStartColor,
+            fillEndColor = barEndColor,
+        )
+        addView(batteryBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 9)).apply {
+            topMargin = dp(activity, 8)
+            bottomMargin = dp(activity, 2)
+        })
+        charging?.details?.forEach { addView(it) }
+
+        addView(
+            buildChargeTargetSelectorRow(
+                activity = activity,
+                prefs = prefs,
+                spec = effectiveSpec,
+                currentSoc = soc,
+                currentRangeKm = range,
+                label = tr("Objetivo", "Target", "Ladeziel", "Target", "Alvo"),
+                chipUnselectedBg = SURFACE_TOP,
+                topPadDp = 8,
+                bottomPadDp = 2,
+                onLiveTargetChange = { livePct ->
+                    batteryBar.setTargetPct(livePct)
+                    charging?.onTargetChange?.invoke(livePct)
+                },
+                onRefresh = onRefresh,
+            ),
+        )
+        charging?.footer?.forEach { addView(it) }
+
+        // 3 KPI tiles: ESTADO | VELOCIDAD | MARCHA
+        val speedVal = unit?.speedKmh?.takeUnless { it.isNaN() }
+            ?: cd?.speedKmh?.takeUnless { it.isNaN() }
+        val gearStr = when {
+            unit != null && unit.gear.isNotBlank() -> unit.gear
+            cd?.gear == 0 -> "P"
+            cd?.gear == 1 -> "D"
+            cd?.gear == 2 -> "R"
+            cd?.gear == 3 -> "N"
+            cd?.charging == true -> "P"
+            else -> "—"
+        }
+        val isDriving = (speedVal != null && speedVal > 0.5) || (gearStr in setOf("D", "R"))
+        val isCharging = unit?.charging == true || cd?.charging == true
+        val statePair: Pair<String, Int> = when {
+            isCharging -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar") to OK
+            isDriving -> tr("En marcha", "Driving", "Fährt", "In marcia", "Em andamento") to ACCENT
+            else -> tr("Aparcado", "Parked", "Geparkt", "Parcheggiata", "Estacionado") to OK
+        }
+        val kpiRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = lp(activity, top = 12)
+        }
+        fun kpiTile(label: String, value: String, valueColor: Int): LinearLayout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(activity, SURFACE_TOP, dp(activity, 12), OUTLINE)
+            setPadding(dp(activity, 8), dp(activity, 9), dp(activity, 8), dp(activity, 9))
+            addView(text(activity, label, 10.5f, FAINT, bold = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            addView(text(activity, value, 16f, valueColor, bold = true).apply {
+                maxLines = 1
+                setPadding(0, dp(activity, 3), 0, 0)
+            })
+        }
+        kpiRow.addView(kpiTile(tr("ESTADO", "STATE", "STATUS", "STATO", "ESTADO"), statePair.first, statePair.second), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.18f).apply { rightMargin = dp(activity, 6) })
+        val speedStr = speedVal?.let { "${it.roundToInt()} km/h" } ?: "0 km/h"
+        kpiRow.addView(kpiTile(tr("VELOCIDAD", "SPEED", "TEMPO", "VELOCITÀ", "VELOCIDADE"), speedStr, TEXT), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.12f).apply { rightMargin = dp(activity, 6) })
+        kpiRow.addView(kpiTile(tr("MARCHA", "GEAR", "GANG", "MARCIA", "MUDANÇA"), gearStr, TEXT), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.95f))
+        addView(kpiRow)
+
+        // Cuadrícula 2×2 de telemetría
+        addView(hairline(activity, top = 12, bottom = 10))
+
+        val odoStr = cd?.odometerKm?.takeUnless { it.isNaN() }?.let { String.format(Locale.getDefault(), "%,.0f km", it) } ?: "—"
+        val cabNum = unit?.cabinC?.takeUnless { it.isNaN() } ?: cd?.interiorTempC?.takeUnless { it.isNaN() }
+        val cabStr = cabNum?.let { String.format(Locale.getDefault(), "%.0f °C", it) } ?: "—"
+
+        fun statPairRow(l1: String, v1: String, c1: Int, l2: String, v2: String, c2: Int): LinearLayout = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            fun cell(lbl: String, valStr: String, col: Int) = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    text(activity, lbl, 11.5f, DIM).apply {
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(0, 0, dp(activity, 4), 0)
+                    },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                addView(text(activity, valStr, 13f, col, bold = true).apply { maxLines = 1 })
+            }
+            addView(cell(l1, v1, c1), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) })
+            addView(cell(l2, v2, c2), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+
+        addView(statPairRow(tr("Kilometraje", "Odometer", "Kilometer", "Chilometri", "Quilometragem"), odoStr, TEXT, tr("Interior", "Cabin", "Innen", "Interno", "Habitáculo"), cabStr, TEXT))
+
+        val bt = cd?.minBatteryTempC?.takeUnless { it.isNaN() }
+        val btStr = bt?.let { String.format(Locale.getDefault(), "%.0f °C", it) } ?: "—"
+        val btCol = when {
+            bt == null -> DIM
+            (cd.batteryThermalRequest ?: 0) > 0 -> ACCENT
+            bt < 10.0 -> WARN
+            else -> TEXT
+        }
+        val pw = unit?.powerKw?.takeUnless { it.isNaN() } ?: cd?.chargePowerKw?.takeUnless { it.isNaN() || !cd.charging }
+        val pwStr = pw?.let { String.format(Locale.getDefault(), "%.1f kW", it) } ?: if (cd != null) "0,0 kW" else "—"
+        val pwCol = if (pw != null && kotlin.math.abs(pw) >= 0.5) OK else DIM
+        addView(statPairRow(tr("Temp. batería", "Battery temp", "Batterietemp.", "Temp. batteria", "Temp. bateria"), btStr, btCol, tr("Potencia", "Power", "Leistung", "Potenza", "Potência"), pwStr, pwCol).apply {
+            setPadding(0, dp(activity, 8), 0, 0)
+        })
+
+        // Filas finas inferiores: Neumáticos › · Seguridad · READY · Última señal
+        addView(hairline(activity, top = 10, bottom = 8))
+
+        val hasTyreData = cd?.tyreBars?.any { !it.isNaN() } == true
+        val anyTyreWarn = (0..3).any { i ->
+            val b = cd?.tyreBars?.getOrNull(i) ?: Double.NaN
+            (cd?.tyreWarn?.getOrNull(i) == true) || effectiveSpec.tyreDeviationState(b, i) != 0
+        }
+        val recRangeLabel = if (effectiveSpec.tyreBarFrontCold == effectiveSpec.tyreBarRearCold) {
+            String.format(Locale.getDefault(), "%.1f bar", effectiveSpec.tyreBarFrontCold)
+        } else {
+            String.format(Locale.getDefault(), "%.1f/%.1f bar", effectiveSpec.tyreBarFrontCold, effectiveSpec.tyreBarRearCold)
+        }
+        val tyreStatus = when {
+            !hasTyreData -> tr("Rec. $recRangeLabel ›", "Rec. $recRangeLabel ›", "Empf. $recRangeLabel ›", "Racc. $recRangeLabel ›", "Rec. $recRangeLabel ›") to FAINT
+            anyTyreWarn -> tr("⚠ Revisar ›", "⚠ Check ›", "⚠ Prüfen ›", "⚠ Controlla ›", "⚠ Verificar ›") to WARN
+            else -> tr("Normal ›", "Normal ›", "Normal ›", "Normale ›", "Normal ›") to OK
+        }
+        addView(
+            inlineInfoRow(
+                activity,
+                tr("Presión de los neumáticos", "Tyre pressure", "Reifendruck", "Pressione pneumatici", "Pressão dos pneus"),
+                tyreStatus.first,
+                tyreStatus.second,
+            ).apply {
+                isClickable = true
+                setOnClickListener { showTyreDetailDialog(activity, cd, effectiveSpec) }
+            },
+        )
+
+        val secPair = when (cd?.locked) {
+            true -> tr("Activa", "Active", "Aktiv", "Attiva", "Ativa") to OK
+            false -> tr("Abierta", "Unlocked", "Entriegelt", "Aperta", "Destrancada") to WARN
+            null -> "—" to FAINT
+        }
+        addView(inlineInfoRow(activity, tr("🔒 Seguridad", "🔒 Security", "🔒 Sicherheit", "🔒 Sicurezza", "🔒 Segurança"), secPair.first, secPair.second).apply {
+            setPadding(0, dp(activity, 6), 0, 0)
+        })
+
+        val readyActive = cd?.powerOn == true || (unit != null && gearStr in setOf("D", "R", "N"))
+        val readyText = if (readyActive) tr("Listo", "Ready", "Bereit", "Pronta", "Pronto") else tr("No listo", "Standby", "Nicht bereit", "Non pronta", "Em espera")
+        addView(inlineInfoRow(activity, "READY", readyText, if (readyActive) OK else FAINT).apply {
+            setPadding(0, dp(activity, 6), 0, 0)
+        })
+
+        val lastSigMs = if (unit == null && cd != null) (cd.carTimeMs.takeIf { it > 0L } ?: cloud.fetchedAtMs) else 0L
+        val lastSigText = when {
+            unit != null -> tr("En vivo (Unit)", "Live (Unit)", "Live (Unit)", "In diretta (Unit)", "Em direto (Unit)")
+            lastSigMs > 0L -> ago(lastSigMs)
+            else -> "—"
+        }
+        val sigRow = inlineInfoRow(activity, tr("Última señal", "Last signal", "Letztes Signal", "Ultimo segnale", "Último sinal"), lastSigText, TEXT).apply {
+            setPadding(0, dp(activity, 6), 0, 0)
+        }
+        if (lastSigMs > 0L) {
+            val valueTv = sigRow.getChildAt(1) as? TextView
+            if (valueTv != null) {
+                val tick = object : Runnable {
+                    override fun run() {
+                        if (!valueTv.isAttachedToWindow) return
+                        valueTv.text = ago(lastSigMs)
+                        val elapsedSec = (System.currentTimeMillis() - lastSigMs).coerceAtLeast(0L) / 1000L
+                        valueTv.postDelayed(this, if (elapsedSec < 60L) 1000L else 15_000L)
+                    }
+                }
+                valueTv.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {
+                        v.removeCallbacks(tick)
+                        val elapsedSec = (System.currentTimeMillis() - lastSigMs).coerceAtLeast(0L) / 1000L
+                        v.postDelayed(tick, if (elapsedSec < 60L) 1000L else 15_000L)
+                    }
+
+                    override fun onViewDetachedFromWindow(v: View) {
+                        v.removeCallbacks(tick)
+                    }
+                })
+            }
+        }
+        addView(sigRow)
+    }
+
+    // -------------------------------------------------------------------------
+    // Vitrina del vehículo (Foto real / 3D) + Píldoras + 4 Botones circulares
+    // -------------------------------------------------------------------------
+
+    private fun buildShowcaseAndControlsCard(
+        activity: Activity,
+        prefs: CompanionPrefs,
+        cd: CompanionCloud.CarData?,
+        unit: UnitTelemetry.Data?,
+        cloudReady: Boolean,
+        canSend: Boolean,
+        activeVin: String,
+        onRefresh: () -> Unit,
+    ): LinearLayout = card(activity).apply {
+        setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 14))
+
+        // Barra superior: píldoras de ventanillas/puertas a la izquierda + conmutador Foto / 3D a la derecha
+        val topRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+
+        val pillsCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val winPill = when (cd?.anyWindowOpen) {
+            true -> tr("🪟 Ventanillas abiertas", "🪟 Windows open", "🪟 Fenster offen", "🪟 Finestrini aperti", "🪟 Vidros abertos") to WARN
+            false -> tr("🪟 Ventanillas cerradas", "🪟 Windows closed", "🪟 Fenster geschlossen", "🪟 Finestrini chiusi", "🪟 Vidros fechados") to OK
+            null -> tr("🪟 Ventanillas —", "🪟 Windows —", "🪟 Fenster —", "🪟 Finestrini —", "🪟 Vidros —") to FAINT
+        }
+        val anyDoorOrBootOpen = (cd?.doorsOpen?.any { it == true } == true) || cd?.bootOpen == true
+        val doorPill = when {
+            cd == null -> tr("🛡️ Puertas —", "🛡️ Doors —", "🛡️ Türen —", "🛡️ Porte —", "🛡️ Portas —") to FAINT
+            anyDoorOrBootOpen -> tr("🔓 Puerta / maletero abierto", "🔓 Door / trunk open", "🔓 Tür / Kofferraum offen", "🔓 Porta / bagagliaio aperto", "🔓 Porta / bagageira aberta") to WARN
+            else -> tr("🛡️ Puertas cerradas", "🛡️ Doors closed", "🛡️ Türen geschlossen", "🛡️ Porte chiuse", "🛡️ Portas fechadas") to OK
+        }
+        pillsCol.addView(statusChip(activity, winPill.first, winPill.second))
+        pillsCol.addView(statusChip(activity, doorPill.first, doorPill.second), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(activity, 5)
+        })
+        topRow.addView(pillsCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val cloudStore = runCatching { com.headqlink.unit.companion.cloud.CarCloudStore(activity) }.getOrNull()
+        val cardSpec = LeapmotorVehicleCatalog.resolveEffective(prefs.vehicleProfileId, cloudStore?.carType(), cloudStore?.profile())
+        val supports3d = cardSpec.family.trim().equals("C10", ignoreCase = true)
+        val modelKey = modelKeyForFamily(cardSpec.family)
+        val use3d = supports3d && !prefs.preferCloudCarPhoto
+
+        // Barra derecha: Foto | 3D (solo C10) + recarga de foto nube
+        val toggleWrap = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(activity, SURFACE_DEEP, dp(activity, 16), OUTLINE)
+            setPadding(dp(activity, 3), dp(activity, 3), dp(activity, 3), dp(activity, 3))
+        }
+        fun modeBtn(label: String, selected: Boolean, onClick: () -> Unit) = TextView(activity).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(if (selected) ON_ACCENT else DIM)
+            background = if (selected) rounded(activity, ACCENT, dp(activity, 13)) else null
+            setPadding(dp(activity, 9), dp(activity, 5), dp(activity, 9), dp(activity, 5))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        toggleWrap.addView(modeBtn("📷", !use3d) {
+            if (!prefs.preferCloudCarPhoto) {
+                prefs.preferCloudCarPhoto = true
+                onRefresh()
+            }
+        })
+        if (supports3d) {
+            toggleWrap.addView(modeBtn("3D", use3d) {
+                if (prefs.preferCloudCarPhoto) {
+                    prefs.preferCloudCarPhoto = false
+                    onRefresh()
+                }
+            })
+        }
+        if (!use3d && cloudReady && activeVin.isNotBlank()) {
+            toggleWrap.addView(modeBtn("↻", false) {
+                val reqKey = "$activeVin|${cd?.doorsOpen?.joinToString()}|${cd?.bootOpen}|${cd?.pluggedIn}"
+                photoFetchFailedKey = null
+                photoFetchInFlightKey = reqKey
+                Toast.makeText(
+                    activity,
+                    tr("Actualizando foto oficial del coche…", "Refreshing official car photo…", "Aktualisiere Fahrzeugfoto…", "Aggiorno foto dell'auto…", "A atualizar foto oficial…"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                CompanionCloud.refreshCarImage(activity, cd) { bmp ->
+                    photoFetchInFlightKey = null
+                    photoFetchFailedKey = if (bmp == null) reqKey else null
+                    onRefresh()
+                }
+            })
+        }
+        topRow.addView(toggleWrap)
+        addView(topRow)
+
+        // Escenario visual del vehículo (220dp)
+        val stage = FrameLayout(activity).apply {
+            background = rounded(activity, BG, dp(activity, 16), OUTLINE)
+            layoutParams = lp(activity, top = 8).apply { height = dp(activity, 220) }
+        }
+
+        if (use3d) {
+            val wv = obtainWebView(activity, "c10")
+            (wv.parent as? ViewGroup)?.removeView(wv)
+            stage.addView(wv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            push3d()
+        } else {
+            val cachedBmp = if (cloudReady && activeVin.isNotBlank()) {
+                CompanionCloud.cachedCarImage(activity, cd)
+            } else null
+            val displayBmp = cachedBmp ?: CompanionCloud.bundledCarPhoto(activity, modelKey)
+
+            if (displayBmp != null) {
+                val iv = ImageView(activity).apply {
+                    setImageBitmap(displayBmp)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(activity, 6), dp(activity, 4), dp(activity, 6), dp(activity, 4))
+                }
+                stage.addView(iv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                // Bundled photos are real Wikimedia Commons photos: their licence asks for the credit.
+                if (cachedBmp == null) {
+                    val credit = com.headqlink.unit.companion.cloud.CarCloudImageStore.bundledPhotoCredit(modelKey)
+                    if (credit.isNotBlank()) {
+                        stage.addView(
+                            TextView(activity).apply {
+                                text = tr("Foto: ", "Photo: ", "Foto: ", "Foto: ", "Foto: ") + credit
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
+                                setTextColor(0xCCFFFFFF.toInt())
+                                background = rounded(activity, 0x99000000.toInt(), dp(activity, 6), 0x00000000)
+                                setPadding(dp(activity, 6), dp(activity, 2), dp(activity, 6), dp(activity, 2))
+                            },
+                            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                                bottomMargin = dp(activity, 6)
+                            },
+                        )
+                    }
+                }
+            }
+
+            // TPMS discreto en las 4 esquinas cuando hay presiones de ruedas
+            val hasTpms = cd?.tyreBars?.any { !it.isNaN() } == true
+            if (hasTpms) {
+                val cornerGravities = intArrayOf(
+                    Gravity.TOP or Gravity.START,
+                    Gravity.TOP or Gravity.END,
+                    Gravity.BOTTOM or Gravity.START,
+                    Gravity.BOTTOM or Gravity.END,
+                )
+                val wheelTags = arrayOf(
+                    tr("DI", "FL", "VL", "AS", "DE"),
+                    tr("DD", "FR", "VR", "AD", "DD"),
+                    tr("TI", "RL", "HL", "PS", "TE"),
+                    tr("TD", "RR", "HR", "PD", "TD"),
+                )
+                for (i in 0..3) {
+                    val bar = cd?.tyreBars?.getOrNull(i) ?: Double.NaN
+                    if (bar.isNaN()) continue
+                    val warn = (cd?.tyreWarn?.getOrNull(i) == true) || cardSpec.tyreDeviationState(bar, i) != 0
+                    val chip = TextView(activity).apply {
+                        text = String.format(Locale.getDefault(), "%s %.2f", wheelTags[i], bar)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        setTextColor(if (warn) WARN else OK)
+                        background = rounded(activity, SURFACE_DEEP, dp(activity, 10), if (warn) WARN else OUTLINE).apply { alpha = 225 }
+                        setPadding(dp(activity, 7), dp(activity, 3), dp(activity, 7), dp(activity, 3))
+                        isClickable = true
+                        setOnClickListener { showTyreDetailDialog(activity, cd, cardSpec) }
+                    }
+                    stage.addView(
+                        chip,
+                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                            gravity = cornerGravities[i]
+                            setMargins(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8))
+                        },
+                    )
+                }
+            }
+
+            if (cachedBmp == null && cloudReady && activeVin.isNotBlank()) {
+                val reqKey = "$activeVin|${cd?.doorsOpen?.joinToString()}|${cd?.bootOpen}|${cd?.pluggedIn}"
+                if (photoFetchInFlightKey != reqKey && photoFetchFailedKey != reqKey) {
+                    photoFetchInFlightKey = reqKey
+                    CompanionCloud.loadCarImage(activity, cd) { bmp ->
+                        photoFetchInFlightKey = null
+                        if (bmp != null) {
+                            photoFetchFailedKey = null
+                            onRefresh()
+                        } else {
+                            photoFetchFailedKey = reqKey
+                            onRefresh()
+                        }
+                    }
+                }
+                val isFailed = photoFetchFailedKey == reqKey
+                val cloudChip = TextView(activity).apply {
+                    text = if (isFailed) "↻ ☁️" else "☁️ …"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(if (isFailed) WARN else DIM)
+                    background = rounded(activity, SURFACE_DEEP, dp(activity, 10), OUTLINE).apply { alpha = 215 }
+                    setPadding(dp(activity, 7), dp(activity, 3), dp(activity, 7), dp(activity, 3))
+                    if (isFailed) {
+                        isClickable = true
+                        setOnClickListener {
+                            photoFetchFailedKey = null
+                            onRefresh()
+                        }
+                    }
+                }
+                stage.addView(
+                    cloudChip,
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                        bottomMargin = dp(activity, 6)
+                    },
+                )
+            }
+        }
+        addView(stage)
+
+        // Estado centrado sobre los 4 botones
+        val vehicleCaption = when {
+            unit?.charging == true || cd?.charging == true -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar")
+            cd?.powerOn == true || ((cd?.speedKmh ?: 0.0) > 0.5) -> tr("En marcha", "Driving", "Fährt", "In marcia", "Em andamento")
+            else -> tr("Aparcado", "Parked", "Geparkt", "Parcheggiata", "Estacionado")
+        }
+        addView(text(activity, vehicleCaption, 13.5f, TEXT, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(activity, 10), 0, dp(activity, 10))
+        })
+
+        // 3 Botones circulares principales: Cierre (un solo botón: rojo = cerrado, verde = abierto) · Maletero · Ventanillas
+        val circlesRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            weightSum = 3f
+        }
+
+        fun circleBtn(
+            icon: String,
+            label: String,
+            activeGlow: Boolean = false,
+            enabled: Boolean = true,
+            glowColor: Int = OK,
+            glowFill: Int = 0xFF153624.toInt(),
+            onClick: () -> Unit,
+        ): LinearLayout {
+            val col = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                alpha = if (enabled) 1f else 0.42f
+                isClickable = enabled
+                setOnClickListener { if (enabled) onClick() }
+            }
+            val fill = if (activeGlow) glowFill else SURFACE_TOP
+            val stroke = if (activeGlow) glowColor else OUTLINE
+            val ring = FrameLayout(activity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(fill)
+                    setStroke(dp(activity, if (activeGlow) 2 else 1), stroke)
+                }
+                addView(
+                    TextView(activity).apply {
+                        text = icon
+                        gravity = Gravity.CENTER
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                        setTextColor(if (activeGlow) glowColor else TEXT)
+                    },
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+                )
+            }
+            col.addView(ring, LinearLayout.LayoutParams(dp(activity, 54), dp(activity, 54)))
+            col.addView(
+                text(activity, label, 12f, if (activeGlow) glowColor else DIM, bold = activeGlow).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(activity, 6), 0, 0)
+                },
+            )
+            return col
+        }
+
+        fun sendWithConfirm(o: CompanionCloud.Order, temp: Int = 22) {
+            showStyledConfirmDialog(
+                activity = activity,
+                title = CompanionCloud.orderLabel(o, temp),
+                message = if (o == CompanionCloud.Order.CABLE_UNLOCK) {
+                    tr(
+                        "Se detendrá la carga si estaba activa y se liberará el conector del cargador.",
+                        "Charging will stop if active and the charging connector will unlock.",
+                        "Der Ladevorgang wird gestoppt und das Ladekabel entriegelt.",
+                        "La ricarica verrà interrotta e il connettore di ricarica sarà sbloccato.",
+                        "O carregamento será parado e o cabo será libertado.",
+                    )
+                } else {
+                    tr(
+                        "¿Seguro? La orden se envía al coche por la nube de Leapmotor.",
+                        "Are you sure? This command will be sent to the car via Leapmotor Cloud.",
+                        "Sicher? Der Befehl wird über die Leapmotor-Cloud ans Fahrzeug gesendet.",
+                        "Sei sicuro? Il comando verrà inviato all'auto tramite Leapmotor Cloud.",
+                        "Tens a certeza? O comando será enviado ao carro pela nuvem da Leapmotor.",
+                    )
+                },
+                confirmLabel = tr("Enviar", "Send", "Senden", "Invia", "Enviar"),
+                onConfirm = { sendOrder(activity, o, temp, onRefresh) },
+            )
+        }
+
+        val trunkHidden = prefs.isRemoteActionHidden("trunk")
+        // Single lock toggle showing the car's current state: red = locked (tap to unlock, asks first),
+        // green = unlocked (tap to lock). Unknown state stays neutral and offers the safe action: lock.
+        val lockButton = when (cd?.locked) {
+            true -> circleBtn(
+                "🔒",
+                tr("Cerrado", "Locked", "Verriegelt", "Chiusa", "Fechado"),
+                activeGlow = true,
+                enabled = canSend && !busy,
+                glowColor = BAD,
+                glowFill = 0xFF3A1820.toInt(),
+            ) { sendWithConfirm(CompanionCloud.Order.UNLOCK) }
+            false -> circleBtn(
+                "🔓",
+                tr("Abierto", "Unlocked", "Entriegelt", "Aperta", "Aberto"),
+                activeGlow = true,
+                enabled = canSend && !busy,
+            ) { sendOrder(activity, CompanionCloud.Order.LOCK, 22, onRefresh) }
+            null -> circleBtn(
+                "🔒",
+                tr("Cerrar", "Lock", "Schließen", "Chiudi", "Fechar"),
+                enabled = canSend && !busy,
+            ) { sendOrder(activity, CompanionCloud.Order.LOCK, 22, onRefresh) }
+        }
+        circlesRow.addView(lockButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        circlesRow.addView(
+            circleBtn(
+                "🚗",
+                if (trunkHidden) tr("Maletero*", "Trunk*", "Kofferr.*", "Bagag.*", "Bagag.*") else tr("Maletero", "Trunk", "Kofferraum", "Bagagliaio", "Bagageira"),
+                enabled = canSend && !busy && !trunkHidden,
+            ) {
+                sendWithConfirm(CompanionCloud.Order.TRUNK_OPEN)
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        circlesRow.addView(
+            circleBtn("🪟", tr("Ventanillas", "Windows", "Fenster", "Finestrini", "Vidros"), enabled = canSend && !busy) {
+                showWindowsDialog(activity) { order -> sendWithConfirm(order) }
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        addView(circlesRow)
+
+        // Controles secundarios (Clima, Apagar clima, Desempañar, Localizar, Soltar cable, ⚙️ Botones)
+        addView(hairline(activity, top = 14, bottom = 10))
+        val secButtons = listOf(
+            "climate" to { pill(activity, tr("❄️ Clima 22 °C", "❄️ Climate 22 °C", "❄️ Klima 22 °C", "❄️ Clima 22 °C", "❄️ Clima 22 °C"), enabled = canSend && !busy) { sendOrder(activity, CompanionCloud.Order.CLIMATE_ON, 22, onRefresh) } },
+            "climate_off" to { pill(activity, tr("⛔ Apagar clima", "⛔ Climate off", "⛔ Klima aus", "⛔ Spegni clima", "⛔ Desligar clima"), enabled = canSend && !busy) { sendOrder(activity, CompanionCloud.Order.CLIMATE_OFF, 22, onRefresh) } },
+            "defrost" to { pill(activity, tr("🌫️ Desempañar", "🌫️ Defrost", "🌫️ Entfrosten", "🌫️ Sbrina", "🌫️ Desembaciar"), enabled = canSend && !busy) { sendOrder(activity, CompanionCloud.Order.DEFROST, 22, onRefresh) } },
+            "find" to { pill(activity, tr("📍 Localizar", "📍 Locate", "📍 Orten", "📍 Localizza", "📍 Localizar"), enabled = canSend && !busy) { sendOrder(activity, CompanionCloud.Order.FIND, 22, onRefresh) } },
+            "cable" to { pill(activity, tr("🔌 Soltar cable", "🔌 Unlock cable", "🔌 Kabel lösen", "🔌 Sblocca cavo", "🔌 Soltar cabo"), enabled = canSend && !busy && !CompanionCloud.isT03(activity)) { sendWithConfirm(CompanionCloud.Order.CABLE_UNLOCK) } },
+        ).filter { (k, _) -> !prefs.isRemoteActionHidden(k) }.map { (_, b) -> b() } +
+            listOf(pill(activity, tr("⚙️ Botones", "⚙️ Buttons", "⚙️ Tasten", "⚙️ Pulsanti", "⚙️ Botões")) {
+                showCustomizeRemoteButtonsDialog(activity, onRefresh)
+            })
+
+        secButtons.chunked(2).forEachIndexed { idx, pair ->
+            val r = if (pair.size == 2) row(activity, pair[0], pair[1]) else row(activity, pair[0])
+            if (idx > 0) r.setPadding(0, dp(activity, 8), 0, 0)
+            addView(r)
+        }
+
+        // Pie de estado de comando (como «Listo para un comando nuevo»)
+        val lastOrder = CompanionCarOrders.lastOrder(activity)
+        val cmdStatus = when {
+            busy -> tr("Enviando orden al coche…", "Sending command to the car…", "Sende Befehl ans Fahrzeug…", "Invio comando all'auto…", "A enviar comando…") to WARN
+            !cloudReady -> tr("Configura la cuenta Leapmotor abajo para enviar órdenes", "Set up your Leapmotor account below to send commands", "Richte unten dein Leapmotor-Konto ein", "Configura l'account Leapmotor sotto", "Configura a tua conta abaixo") to WARN
+            !canSend -> tr("Guarda el PIN del coche abajo para enviar órdenes", "Save your vehicle PIN below to send commands", "Speichere unten die Fahrzeug-PIN", "Salva il PIN dell'auto sotto", "Guarda o PIN do carro abaixo") to WARN
+            lastOrder.isNotBlank() -> lastOrder to DIM
+            else -> tr("Listo para un comando nuevo", "Ready for a new command", "Bereit für einen neuen Befehl", "Pronto per un nuovo comando", "Pronto para um novo comando") to OK
+        }
+        addView(text(activity, cmdStatus.first, 12f, cmdStatus.second, bold = cmdStatus.second == OK).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(activity, 12), 0, 0)
+        })
+    }
+
+    // -------------------------------------------------------------------------
+    // Última posición conocida — Minimapa bajo demanda (sin guardar ni loguear)
+    // -------------------------------------------------------------------------
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildLastPositionCard(
+        activity: Activity,
+        cloudReady: Boolean,
+        onRefresh: () -> Unit,
+    ): LinearLayout = card(activity).apply {
+        val header = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val pos = lastKnownPos
+        val titleStr = if (pos != null && pos.dataMs > 0L) {
+            tr(
+                "ÚLTIMA POSICIÓN (${ago(pos.dataMs)})",
+                "LAST POSITION (${ago(pos.dataMs)})",
+                "LETZTE POSITION (${ago(pos.dataMs)})",
+                "ULTIMA POSIZIONE (${ago(pos.dataMs)})",
+                "ÚLTIMA POSIÇÃO (${ago(pos.dataMs)})",
+            )
+        } else {
+            tr(
+                "ÚLTIMA POSICIÓN CONOCIDA",
+                "LAST KNOWN POSITION",
+                "LETZTE BEKANNTE POSITION",
+                "ULTIMA POSIZIONE NOTA",
+                "ÚLTIMA POSIÇÃO CONHECIDA",
+            )
+        }
+        header.addView(
+            text(activity, titleStr, 12f, ACCENT, bold = true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        if (pos != null) {
+            val coords = resolveSignedCoords(pos)
+            header.addView(
+                TextView(activity).apply {
+                    text = tr("Abrir Maps →", "Open Maps →", "Maps öffnen →", "Apri Maps →", "Abrir Maps →")
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(ACCENT)
+                    setPadding(dp(activity, 8), dp(activity, 4), dp(activity, 2), dp(activity, 4))
+                    isClickable = true
+                    setOnClickListener {
+                        val uri = Uri.parse(String.format(Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f(Leapmotor)", coords.first, coords.second, coords.first, coords.second))
+                        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                            .onFailure {
+                                val web = Uri.parse(String.format(Locale.US, "https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=16/%.6f/%.6f", coords.first, coords.second, coords.first, coords.second))
+                                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, web)) }
+                            }
+                    }
+                },
+            )
+        }
+        addView(header)
+
+        if (pos != null) {
+            val coords = resolveSignedCoords(pos)
+            val key = String.format(Locale.US, "%.5f,%.5f", coords.first, coords.second)
+            val mwv = obtainMapWebView(activity)
+            (mwv.parent as? ViewGroup)?.removeView(mwv)
+            if (mapLoadedKey != key) {
+                mapLoadedKey = key
+                mwv.loadDataWithBaseURL(
+                    "https://www.openstreetmap.org/",
+                    buildLeafletMapHtml(coords.first, coords.second),
+                    "text/html",
+                    "UTF-8",
+                    null,
+                )
+            }
+            val mapFrame = FrameLayout(activity).apply {
+                background = rounded(activity, BG, dp(activity, 14), OUTLINE)
+                layoutParams = lp(activity, top = 10).apply { height = dp(activity, 185) }
+            }
+            mapFrame.addView(mwv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(mapFrame)
+        }
+
+        if (mapError.isNotBlank()) {
+            addView(text(activity, mapError, 12.5f, WARN).apply { setPadding(0, dp(activity, 8), 0, 0) })
+        }
+
+        val btnLabel = when {
+            mapLoading -> tr("⏳ Consultando posición…", "⏳ Fetching location…", "⏳ Position wird geladen…", "⏳ Caricamento posizione…", "⏳ A obter localização…")
+            pos != null -> tr("🔄 Actualizar posición", "🔄 Refresh position", "🔄 Position aktualisieren", "🔄 Aggiorna posizione", "🔄 Atualizar posição")
+            else -> tr("📍 Ver última posición en el mapa", "📍 Show last position on map", "📍 Letzte Position auf Karte", "📍 Mostra ultima posizione", "📍 Ver última posição no mapa")
+        }
+        addView(
+            pill(activity, btnLabel, primary = pos == null && cloudReady, enabled = cloudReady && !mapLoading) {
+                mapLoading = true
+                mapError = ""
+                onRefresh()
+                CompanionCloud.readPosition(activity) { res ->
+                    mapLoading = false
+                    res.onFailure { err ->
+                        mapError = CompanionCloud.describe(err)
+                    }.onSuccess { found ->
+                        if (found == null) {
+                            mapError = tr(
+                                "El coche no ha enviado coordenadas GPS todavía.",
+                                "The car has not reported GPS coordinates yet.",
+                                "Das Fahrzeug hat noch keine GPS-Daten gesendet.",
+                                "L'auto non ha ancora inviato coordinate GPS.",
+                                "O carro ainda não enviou coordenadas GPS.",
+                            )
+                        } else {
+                            lastKnownPos = found
+                            mapError = ""
+                        }
+                    }
+                    onRefresh()
+                }
+            },
+            lp(activity, top = 10),
+        )
+
+        addView(hairline(activity, top = 12, bottom = 10))
+        val memo = ParkingMemoStore.load(activity)
+        if (memo == null) {
+            addView(
+                pill(
+                    activity,
+                    tr(
+                        "🅿️ Guardar plaza / parquímetro",
+                        "🅿️ Save parking spot / timer",
+                        "🅿️ Parkplatz / Parkuhr speichern",
+                        "🅿️ Salva posto / parcometro",
+                        "🅿️ Guardar lugar / parquímetro",
+                    ),
+                ) {
+                    showParkingMemoDialog(activity, null, onRefresh)
+                },
+            )
+        } else {
+            val nowMs = System.currentTimeMillis()
+            val elapsedMin = ((nowMs - memo.parkedAtMs).coerceAtLeast(0L) / 60_000L).toInt()
+            val rem = ParkingMemoStore.remainingMinutes(memo, nowMs)
+            val memoCard = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(activity, SURFACE_DEEP, dp(activity, 14), if (rem != Int.MIN_VALUE && rem <= 10) WARN else OUTLINE)
+                setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+            }
+            val headText = if (memo.note.isNotBlank()) "🅿️ ${memo.note}" else tr("🅿️ Plaza guardada", "🅿️ Saved spot", "🅿️ Gespeicherter Platz", "🅿️ Posto salvato", "🅿️ Lugar guardado")
+            memoCard.addView(text(activity, headText, 13.5f, TEXT, bold = true))
+            val timerLine = when {
+                rem == Int.MIN_VALUE -> tr(
+                    "Aparcado hace $elapsedMin min",
+                    "Parked $elapsedMin min ago",
+                    "Vor $elapsedMin Min. geparkt",
+                    "Parcheggiata $elapsedMin min fa",
+                    "Estacionado há $elapsedMin min",
+                )
+                rem <= 0 -> tr(
+                    "Aparcado hace $elapsedMin min · ⚠️ Tiempo agotado (${-rem} min)",
+                    "Parked $elapsedMin min ago · ⚠️ Expired (${-rem} min)",
+                    "Vor $elapsedMin Min. · ⚠️ Abgelaufen (${-rem} Min.)",
+                    "Parcheggiata $elapsedMin min fa · ⚠️ Scaduto (${-rem} min)",
+                    "Estacionado há $elapsedMin min · ⚠️ Esgotado (${-rem} min)",
+                )
+                else -> tr(
+                    "Aparcado hace $elapsedMin min · ⏱️ Quedan $rem min",
+                    "Parked $elapsedMin min ago · ⏱️ $rem min left",
+                    "Vor $elapsedMin Min. · ⏱️ Noch $rem Min.",
+                    "Parcheggiata $elapsedMin min fa · ⏱️ Mancano $rem min",
+                    "Estacionado há $elapsedMin min · ⏱️ Faltam $rem min",
+                )
+            }
+            memoCard.addView(text(activity, timerLine, 12f, if (rem != Int.MIN_VALUE && rem <= 10) WARN else DIM).apply {
+                setPadding(0, dp(activity, 3), 0, dp(activity, 8))
+            })
+            val memoBtns = row(
+                activity,
+                pill(activity, tr("✏️ Editar", "✏️ Edit", "✏️ Bearbeiten", "✏️ Modifica", "✏️ Editar")) {
+                    showParkingMemoDialog(activity, memo, onRefresh)
+                },
+                pill(activity, tr("✕ Borrar", "✕ Clear", "✕ Löschen", "✕ Cancella", "✕ Limpar")) {
+                    ParkingMemoStore.clear(activity)
+                    onRefresh()
+                },
+            )
+            memoCard.addView(memoBtns)
+            addView(memoCard)
+        }
+    }
+
+    private fun showDepartureRoutineDialog(activity: Activity, onRefresh: () -> Unit) {
+        val current = DepartureRoutineStore.load(activity)
+        var enabled = current.enabled
+        var weekdaysOnly = current.weekdaysOnly
+        val hourEt = EditText(activity).apply {
+            setText(String.format(Locale.US, "%02d", current.hour))
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(TEXT)
+            gravity = Gravity.CENTER
+            background = rounded(activity, SURFACE_DEEP, dp(activity, 12), OUTLINE)
+            setPadding(dp(activity, 10), dp(activity, 9), dp(activity, 10), dp(activity, 9))
+        }
+        val minEt = EditText(activity).apply {
+            setText(String.format(Locale.US, "%02d", current.minute))
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(TEXT)
+            gravity = Gravity.CENTER
+            background = rounded(activity, SURFACE_DEEP, dp(activity, 12), OUTLINE)
+            setPadding(dp(activity, 10), dp(activity, 9), dp(activity, 10), dp(activity, 9))
+        }
+
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16))
+        }
+        root.addView(text(activity, tr("⏰ Rutina de salida", "⏰ Departure routine", "⏰ Abfahrtsroutine", "⏰ Routine di partenza", "⏰ Rotina de saída"), 17.5f, TEXT, bold = true))
+        root.addView(text(activity, tr("Te avisa 15 min antes para pre-climatizar con 1 toque.", "Reminds you 15 min before to pre-climate in 1 tap.", "Erinnert dich 15 Min. vorher zum Vorklimatisieren.", "Ti avvisa 15 min prima per pre-climatizzare.", "Avisa 15 min antes para pré-climatizar num toque."), 12f, DIM).apply {
+            setPadding(0, dp(activity, 3), 0, dp(activity, 12))
+        })
+
+        @SuppressLint("UseSwitchCompatOrMaterialCode")
+        val enSwitch = Switch(activity).apply {
+            isChecked = enabled
+            text = tr("Activar recordatorio", "Enable reminder", "Erinnerung aktivieren", "Attiva promemoria", "Ativar lembrete")
+            setTextColor(TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setOnCheckedChangeListener { _, isChecked -> enabled = isChecked }
+        }
+        root.addView(enSwitch)
+
+        val presets = listOf(7 to 30, 7 to 45, 8 to 0, 8 to 30)
+        val preRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = lp(activity, top = 10)
+        }
+        presets.forEachIndexed { idx, (hh, mm) ->
+            val lbl = String.format(Locale.getDefault(), "%02d:%02d", hh, mm)
+            val chip = TextView(activity).apply {
+                text = lbl
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(TEXT)
+                background = rounded(activity, SURFACE_TOP, dp(activity, 10), OUTLINE)
+                setPadding(dp(activity, 6), dp(activity, 7), dp(activity, 6), dp(activity, 7))
+                isClickable = true
+                setOnClickListener {
+                    hourEt.setText(String.format(Locale.US, "%02d", hh))
+                    minEt.setText(String.format(Locale.US, "%02d", mm))
+                    enSwitch.isChecked = true
+                }
+            }
+            preRow.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx < presets.lastIndex) rightMargin = dp(activity, 5)
+            })
+        }
+        root.addView(preRow)
+
+        val timeRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(activity, 10), 0, dp(activity, 10))
+        }
+        timeRow.addView(hourEt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        timeRow.addView(text(activity, " : ", 18f, TEXT, bold = true))
+        timeRow.addView(minEt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(timeRow)
+
+        val wdBtn = pill(activity, tr("Lunes a Viernes", "Mon–Fri", "Mo–Fr", "Lun–Ven", "Seg–Sex"), primary = weekdaysOnly) {}
+        val allBtn = pill(activity, tr("Todos los días", "Every day", "Täglich", "Tutti i giorni", "Todos os dias"), primary = !weekdaysOnly) {}
+        fun refreshDays() {
+            wdBtn.background = rounded(activity, if (weekdaysOnly) ACCENT else SURFACE_TOP, dp(activity, 24), if (weekdaysOnly) ACCENT else OUTLINE)
+            wdBtn.setTextColor(if (weekdaysOnly) ON_ACCENT else TEXT)
+            allBtn.background = rounded(activity, if (!weekdaysOnly) ACCENT else SURFACE_TOP, dp(activity, 24), if (!weekdaysOnly) ACCENT else OUTLINE)
+            allBtn.setTextColor(if (!weekdaysOnly) ON_ACCENT else TEXT)
+        }
+        wdBtn.setOnClickListener { weekdaysOnly = true; refreshDays() }
+        allBtn.setOnClickListener { weekdaysOnly = false; refreshDays() }
+        refreshDays()
+        root.addView(row(activity, wdBtn, allBtn))
+
+        val d = android.app.Dialog(activity)
+        root.addView(
+            row(
+                activity,
+                pill(activity, tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar")) { d.dismiss() },
+                pill(activity, tr("Guardar", "Save", "Speichern", "Salva", "Guardar"), primary = true) {
+                    val h = (hourEt.text?.toString()?.toIntOrNull() ?: current.hour).coerceIn(0, 23)
+                    val m = (minEt.text?.toString()?.toIntOrNull() ?: current.minute).coerceIn(0, 59)
+                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                        activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 11)
+                    }
+                    DepartureRoutineStore.save(activity, DepartureRoutineStore.DepartureRoutine(enabled, h, m, weekdaysOnly))
+                    d.dismiss()
+                    onRefresh()
+                },
+            ).apply { setPadding(0, dp(activity, 14), 0, 0) },
+        )
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val w = (activity.resources.displayMetrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(activity, 420))
+            setLayout(w, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.68f)
+        }
+        d.show()
+    }
+
+    private fun showParkingMemoDialog(
+        activity: Activity,
+        existing: ParkingMemoStore.ParkingMemo?,
+        onRefresh: () -> Unit,
+    ) {
+        val noteEt = EditText(activity).apply {
+            setText(existing?.note.orEmpty())
+            hint = tr(
+                "Ej. Planta -2 · Columna B14",
+                "e.g. Level -2 · Bay B14",
+                "z. B. Ebene -2 · Platz B14",
+                "Es. Piano -2 · Colonna B14",
+                "Ex. Piso -2 · Lugar B14",
+            )
+            setTextColor(TEXT)
+            setHintTextColor(FAINT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            background = rounded(activity, SURFACE_DEEP, dp(activity, 12), OUTLINE)
+            setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+        }
+        var selectedMin = existing?.durationMin ?: 0
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16))
+        }
+        root.addView(text(activity, tr("🅿️ Dónde aparqué", "🅿️ Parking spot & timer", "🅿️ Parkplatz & Parkuhr", "🅿️ Dove ho parcheggiato", "🅿️ Onde estacionei"), 17.5f, TEXT, bold = true))
+        root.addView(noteEt, lp(activity, top = 10))
+
+        val quickSpots = listOf(
+            tr("Planta -1", "Level -1", "Ebene -1", "Piano -1", "Piso -1"),
+            tr("Planta -2", "Level -2", "Ebene -2", "Piano -2", "Piso -2"),
+            tr("Planta -3", "Level -3", "Ebene -3", "Piano -3", "Piso -3"),
+            tr("Exterior", "Street", "Außen", "Esterno", "Exterior"),
+        )
+        val spotRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = lp(activity, top = 8)
+        }
+        quickSpots.forEachIndexed { idx, lbl ->
+            val chip = TextView(activity).apply {
+                text = lbl
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(TEXT)
+                background = rounded(activity, SURFACE_TOP, dp(activity, 10), OUTLINE)
+                setPadding(dp(activity, 8), dp(activity, 6), dp(activity, 8), dp(activity, 6))
+                isClickable = true
+                setOnClickListener { noteEt.setText(lbl) }
+            }
+            spotRow.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx < quickSpots.lastIndex) rightMargin = dp(activity, 6)
+            })
+        }
+        root.addView(spotRow)
+
+        root.addView(text(activity, tr("PARQUÍMETRO (aviso 10 min antes)", "TIMER ALERT (10 min before)", "PARKUHR (Hinweis 10 Min. vorher)", "PARCOMETRO (avviso 10 min prima)", "PARQUÍMETRO (aviso 10 min antes)"), 11f, FAINT, bold = true).apply {
+            setPadding(0, dp(activity, 12), 0, dp(activity, 6))
+        })
+        val durations = listOf(0, 30, 60, 120, 180)
+        val durLabels = listOf(
+            tr("Sin aviso", "None", "Kein", "No", "Sem"),
+            "30m",
+            "1h",
+            "2h",
+            "3h",
+        )
+        val durRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        val durViews = ArrayList<TextView>(durations.size)
+        fun refreshDurChips() {
+            durViews.forEachIndexed { idx, tv ->
+                val sel = durations[idx] == selectedMin
+                tv.setTextColor(if (sel) ON_ACCENT else DIM)
+                tv.background = rounded(activity, if (sel) ACCENT else SURFACE_TOP, dp(activity, 10), if (sel) ACCENT else OUTLINE)
+            }
+        }
+        durations.forEachIndexed { idx, mins ->
+            val chip = TextView(activity).apply {
+                text = durLabels[idx]
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setPadding(dp(activity, 6), dp(activity, 7), dp(activity, 6), dp(activity, 7))
+                isClickable = true
+                setOnClickListener {
+                    selectedMin = mins
+                    refreshDurChips()
+                }
+            }
+            durViews += chip
+            durRow.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx < durations.lastIndex) rightMargin = dp(activity, 5)
+            })
+        }
+        refreshDurChips()
+        root.addView(durRow)
+
+        val d = android.app.Dialog(activity)
+        root.addView(
+            row(
+                activity,
+                pill(activity, tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar")) { d.dismiss() },
+                pill(activity, tr("Guardar", "Save", "Speichern", "Salva", "Guardar"), primary = true) {
+                    ParkingMemoStore.save(activity, noteEt.text?.toString().orEmpty(), selectedMin)
+                    d.dismiss()
+                    onRefresh()
+                },
+            ).apply { setPadding(0, dp(activity, 14), 0, 0) },
+        )
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val w = (activity.resources.displayMetrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(activity, 420))
+            setLayout(w, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.68f)
+        }
+        d.show()
+    }
+
+    private fun resolveSignedCoords(pos: CompanionCloud.CarPosition): Pair<Double, Double> {
+        if (pos.signed) return pos.lat to pos.lon
+        val tz = TimeZone.getDefault().id.lowercase(Locale.ROOT)
+        val latHint = if (tz.contains("america/argentina") || tz.contains("australia") || tz.contains("pacific/auckland")) -34.0 else 40.4
+        val lonHint = if (tz.contains("madrid") || tz.contains("lisbon") || tz.contains("london") || tz.contains("dublin") || tz.contains("america/")) -3.7 else 10.0
+        val near = pos.near(latHint, lonHint)
+        return near[0] to near[1]
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun obtainMapWebView(activity: Activity): WebView {
+        mapWebView?.let { if (it.context === activity) return it }
+        val wv = WebView(activity).apply {
+            setBackgroundColor(BG)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+        }
+        mapWebView = wv
+        return wv
+    }
+
+    private fun buildLeafletMapHtml(lat: Double, lon: Double): String {
+        val latS = String.format(Locale.US, "%.6f", lat)
+        val lonS = String.format(Locale.US, "%.6f", lon)
+        return """
+            <!doctype html>
+            <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+            <style>html,body,#m{margin:0;padding:0;width:100%;height:100%;background:#0a0e14;font-family:sans-serif;}</style>
+            </head><body><div id="m"></div>
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <script>
+              if(window.L){
+                var map=L.map('m',{zoomControl:true,attributionControl:false}).setView([$latS,$lonS],15);
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+                L.circleMarker([$latS,$lonS],{radius:9,color:'#00E5C7',weight:3,fillColor:'#4CFF9F',fillOpacity:0.95}).addTo(map);
+              }else{
+                document.getElementById('m').innerHTML='<div style="color:#a3b3c2;padding:18px;text-align:center">Lat $latS · Lon $lonS</div>';
+              }
+            </script></body></html>
+        """.trimIndent()
+    }
+
+    // -------------------------------------------------------------------------
+    // Diálogos: cambio rápido de vehículo, ventanillas, TPMS 4 ruedas
+    // -------------------------------------------------------------------------
+
+    private fun showQuickVehicleSwitcherDialog(
+        activity: Activity,
+        prefs: CompanionPrefs,
+        curSpec: LeapmotorVehicleCatalog.VehicleSpec,
+        curVinTail: String,
+        onRefresh: () -> Unit,
+    ) {
+        val d = android.app.Dialog(activity)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 14))
+        }
+        root.addView(text(
+            activity,
+            tr("🚗 Elegir vehículo", "🚗 Switch vehicle", "🚗 Fahrzeug wechseln", "🚗 Cambia veicolo", "🚗 Escolher veículo"),
+            18f, TEXT, bold = true,
+        ))
+        val loadingView = text(
+            activity,
+            tr("Cargando garaje de tu cuenta…", "Loading garage from your account…", "Lade Fahrzeuge aus deinem Konto…", "Caricamento garage dal tuo account…", "A carregar garagem…"),
+            12.5f, DIM,
+        ).apply { setPadding(0, dp(activity, 6), 0, dp(activity, 10)) }
+        root.addView(loadingView)
+
+        val listCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(listCol)
+
+        root.addView(
+            pill(activity, tr("📘 Ficha técnica y batería (${curSpec.name})", "📘 Tech specs & battery (${curSpec.name})", "📘 Technische Daten (${curSpec.name})", "📘 Scheda tecnica (${curSpec.name})", "📘 Ficha técnica (${curSpec.name})")) {
+                d.dismiss()
+                showVehicleCatalogDialog(activity, prefs, curSpec, onRefresh)
+            },
+            lp(activity, top = 12),
+        )
+        root.addView(
+            TextView(activity).apply {
+                text = tr("Cerrar", "Close", "Schließen", "Chiudi", "Fechar")
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextColor(DIM)
+                setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 4))
+                setOnClickListener { d.dismiss() }
+            },
+            lp(activity, top = 4),
+        )
+
+        CompanionCloud.vehicles { res ->
+            if (!d.isShowing || activity.isFinishing) return@vehicles
+            res.onFailure { err ->
+                loadingView.text = CompanionCloud.describe(err)
+                loadingView.setTextColor(WARN)
+            }.onSuccess { cars ->
+                if (cars.isEmpty()) {
+                    loadingView.text = tr("No hay vehículos en la cuenta.", "No vehicles found.", "Keine Fahrzeuge gefunden.", "Nessun veicolo trovato.", "Sem veículos.")
+                    return@onSuccess
+                }
+                loadingView.visibility = View.GONE
+                val activeVin = CompanionCloud.activeVin(activity)
+                cars.forEachIndexed { idx, v ->
+                    val isCurrent = v.vin == activeVin || (activeVin.isBlank() && curVinTail.endsWith(v.vin.takeLast(4)))
+                    val rowBtn = LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = rounded(activity, if (isCurrent) 0xFF0E2C30.toInt() else SURFACE_TOP, dp(activity, 14), if (isCurrent) ACCENT else OUTLINE)
+                        setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12))
+                        setOnClickListener {
+                            d.dismiss()
+                            if (!isCurrent) {
+                                // Resetea el perfil manual si estaba en modo auto o al cambiar de familia
+                                prefs.vehicleProfileId = ""
+                                CompanionCloud.chooseVehicle(v) { chRes ->
+                                    chRes.onFailure { e ->
+                                        Toast.makeText(activity, CompanionCloud.describe(e), Toast.LENGTH_LONG).show()
+                                    }
+                                    onRefresh()
+                                }
+                            }
+                        }
+                    }
+                    rowBtn.addView(
+                        text(activity, v.label, 14.5f, if (isCurrent) ACCENT else TEXT, bold = true),
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                    rowBtn.addView(text(activity, if (isCurrent) "●" else "○", 15f, if (isCurrent) ACCENT else FAINT, bold = true))
+                    listCol.addView(rowBtn, lp(activity, top = if (idx > 0) 8 else 2))
+                }
+            }
+        }
+
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val w = (activity.resources.displayMetrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(activity, 420))
+            setLayout(w, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.68f)
+        }
+        d.show()
+    }
+
+    private fun showWindowsDialog(activity: Activity, onChoose: (CompanionCloud.Order) -> Unit) {
+        val d = android.app.Dialog(activity)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 22), dp(activity, 20), dp(activity, 22), dp(activity, 16))
+        }
+        root.addView(text(activity, tr("🪟 Ventanillas", "🪟 Windows", "🪟 Fenster", "🪟 Finestrini", "🪟 Vidros"), 18.5f, TEXT, bold = true))
+        root.addView(text(
+            activity,
+            tr(
+                "Elige si quieres bajar ligeramente las ventanillas para ventilar el coche o cerrarlas por completo.",
+                "Choose whether to slightly lower the windows to vent the cabin or close them completely.",
+                "Wähle, ob die Fenster zum Lüften leicht geöffnet oder komplett geschlossen werden sollen.",
+                "Scegli se abbassare leggermente i finestrini per arieggiare o chiuderli del tutto.",
+                "Escolhe entre ventilar ligeiramente os vidros ou fechá-los por completo.",
+            ),
+            13f, DIM,
+        ).apply { setPadding(0, dp(activity, 6), 0, dp(activity, 14)) })
+        root.addView(pill(activity, tr("🌬️ Ventilar (abrir un poco)", "🌬️ Vent windows", "🌬️ Lüften (leicht öffnen)", "🌬️ Arieggia (apri poco)", "🌬️ Ventilar vidros"), primary = true) {
+            d.dismiss()
+            onChoose(CompanionCloud.Order.WINDOWS_OPEN)
+        })
+        root.addView(pill(activity, tr("⬆️ Cerrar ventanillas", "⬆️ Close windows", "⬆️ Fenster schließen", "⬆️ Chiudi finestrini", "⬆️ Fechar vidros")) {
+            d.dismiss()
+            onChoose(CompanionCloud.Order.WINDOWS_CLOSE)
+        }, lp(activity, top = 8))
+        root.addView(TextView(activity).apply {
+            text = tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar")
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(DIM)
+            setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 6))
+            setOnClickListener { d.dismiss() }
+        }, lp(activity, top = 6))
+
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val w = (activity.resources.displayMetrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(activity, 420))
+            setLayout(w, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.68f)
+        }
+        d.show()
+    }
+
+    private fun showTyreDetailDialog(
+        activity: Activity,
+        cd: CompanionCloud.CarData?,
+        spec: LeapmotorVehicleCatalog.VehicleSpec,
+    ) {
+        val tags = arrayOf(
+            tr("Delantera izq.", "Front left", "Vorne links", "Ant. sin.", "Diant. esq."),
+            tr("Delantera der.", "Front right", "Vorne rechts", "Ant. des.", "Diant. dir."),
+            tr("Trasera izq.", "Rear left", "Hinten links", "Post. sin.", "Tras. esq."),
+            tr("Trasera der.", "Rear right", "Hinten rechts", "Post. des.", "Tras. dir."),
+        )
+        val normalText = if (spec.tyreBarFrontCold == spec.tyreBarRearCold) {
+            tr(
+                String.format(Locale.getDefault(), "Normal: %.1f bar (4 ruedas)", spec.tyreBarFrontCold),
+                String.format(Locale.getDefault(), "Normal: %.1f bar (all 4 wheels)", spec.tyreBarFrontCold),
+                String.format(Locale.getDefault(), "Normal: %.1f bar (alle 4 Räder)", spec.tyreBarFrontCold),
+                String.format(Locale.getDefault(), "Normale: %.1f bar (4 ruote)", spec.tyreBarFrontCold),
+                String.format(Locale.getDefault(), "Normal: %.1f bar (4 rodas)", spec.tyreBarFrontCold),
+            )
+        } else {
+            tr(
+                String.format(Locale.getDefault(), "Normal: Del. %.1f bar · Tras. %.1f bar", spec.tyreBarFrontCold, spec.tyreBarRearCold),
+                String.format(Locale.getDefault(), "Normal: Front %.1f bar · Rear %.1f bar", spec.tyreBarFrontCold, spec.tyreBarRearCold),
+                String.format(Locale.getDefault(), "Normal: Vorne %.1f bar · Hinten %.1f bar", spec.tyreBarFrontCold, spec.tyreBarRearCold),
+                String.format(Locale.getDefault(), "Normale: Ant. %.1f bar · Post. %.1f bar", spec.tyreBarFrontCold, spec.tyreBarRearCold),
+                String.format(Locale.getDefault(), "Normal: Diant. %.1f bar · Tras. %.1f bar", spec.tyreBarFrontCold, spec.tyreBarRearCold),
+            )
+        }
+        val loadedText = if (spec.tyreBarFrontLoaded == spec.tyreBarRearLoaded) {
+            tr(
+                String.format(Locale.getDefault(), "Plena carga: %.1f bar", spec.tyreBarFrontLoaded),
+                String.format(Locale.getDefault(), "Full load: %.1f bar", spec.tyreBarFrontLoaded),
+                String.format(Locale.getDefault(), "Volllast: %.1f bar", spec.tyreBarFrontLoaded),
+                String.format(Locale.getDefault(), "Pieno carico: %.1f bar", spec.tyreBarFrontLoaded),
+                String.format(Locale.getDefault(), "Carga máxima: %.1f bar", spec.tyreBarFrontLoaded),
+            )
+        } else {
+            tr(
+                String.format(Locale.getDefault(), "Plena carga: Del. %.1f bar · Tras. %.1f bar", spec.tyreBarFrontLoaded, spec.tyreBarRearLoaded),
+                String.format(Locale.getDefault(), "Full load: Front %.1f bar · Rear %.1f bar", spec.tyreBarFrontLoaded, spec.tyreBarRearLoaded),
+                String.format(Locale.getDefault(), "Volllast: Vorne %.1f bar · Hinten %.1f bar", spec.tyreBarFrontLoaded, spec.tyreBarRearLoaded),
+                String.format(Locale.getDefault(), "Pieno carico: Ant. %.1f bar · Post. %.1f bar", spec.tyreBarFrontLoaded, spec.tyreBarRearLoaded),
+                String.format(Locale.getDefault(), "Carga máxima: Diant. %.1f bar · Tras. %.1f bar", spec.tyreBarFrontLoaded, spec.tyreBarRearLoaded),
+            )
+        }
+
+        val d = android.app.Dialog(activity)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 22), dp(activity, 20), dp(activity, 22), dp(activity, 16))
+        }
+        root.addView(text(activity, tr("🛞 Presión de los neumáticos", "🛞 Tyre pressures", "🛞 Reifendruck", "🛞 Pressione pneumatici", "🛞 Pressão dos pneus"), 18f, TEXT, bold = true))
+        val subText = if (spec.tyres.isNotBlank()) "${spec.name} · ${spec.tyres}" else spec.name
+        root.addView(text(activity, subText, 12f, DIM).apply { setPadding(0, dp(activity, 3), 0, dp(activity, 10)) })
+
+        val recBox = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(activity, SURFACE_DEEP, dp(activity, 14), OUTLINE)
+            setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+        }
+        recBox.addView(text(activity, tr("PRESIÓN RECOMENDADA (EN FRÍO)", "RECOMMENDED COLD PRESSURE", "EMPFOHLENER KALTDRUCK", "PRESSIONE CONSIGLIATA (A FREDDO)", "PRESSÃO RECOMENDADA (A FRIO)"), 10.5f, ACCENT, bold = true))
+        recBox.addView(text(activity, normalText, 13f, TEXT, bold = true).apply { setPadding(0, dp(activity, 4), 0, 0) })
+        recBox.addView(text(activity, loadedText, 12.5f, DIM).apply { setPadding(0, dp(activity, 2), 0, 0) })
+        recBox.addView(
+            text(
+                activity,
+                tr(
+                    "Medir en frío · Comprueba la pegatina del pilar B de tu puerta.",
+                    "Measure cold · Check the B-pillar sticker inside your door.",
+                    "Kalt messen · Prüfe den Aufkleber an der B-Säule.",
+                    "Misura a freddo · Controlla l'adesivo sul montante B.",
+                    "Medir a frio · Confirma o autocolante no pilar B da porta.",
+                ),
+                11f, FAINT,
+            ).apply { setPadding(0, dp(activity, 4), 0, 0) },
+        )
+        root.addView(recBox, lp(activity).apply { bottomMargin = dp(activity, 10) })
+
+        for (i in 0..3) {
+            val bar = cd?.tyreBars?.getOrNull(i) ?: Double.NaN
+            val tpmsWarn = cd?.tyreWarn?.getOrNull(i) == true
+            val dev = spec.tyreDeviationState(bar, i)
+            val rec = spec.recommendedTyreBar(i)
+            val actualStr = if (bar.isNaN()) "—" else String.format(Locale.getDefault(), "%.2f bar", bar)
+            val targetStr = String.format(Locale.getDefault(), "rec. %.1f", rec)
+            val (badge, col) = when {
+                bar.isNaN() -> "—" to DIM
+                dev < 0 -> tr("⚠️ Baja ($targetStr)", "⚠️ Low ($targetStr)", "⚠️ Niedrig ($targetStr)", "⚠️ Bassa ($targetStr)", "⚠️ Baixa ($targetStr)") to WARN
+                dev > 0 -> tr("⚠️ Alta ($targetStr)", "⚠️ High ($targetStr)", "⚠️ Hoch ($targetStr)", "⚠️ Alta ($targetStr)", "⚠️ Alta ($targetStr)") to WARN
+                tpmsWarn -> tr("⚠️ TPMS ($targetStr)", "⚠️ TPMS ($targetStr)", "⚠️ TPMS ($targetStr)", "⚠️ TPMS ($targetStr)", "⚠️ TPMS ($targetStr)") to WARN
+                else -> tr("✓ OK ($targetStr)", "✓ OK ($targetStr)", "✓ OK ($targetStr)", "✓ OK ($targetStr)", "✓ OK ($targetStr)") to OK
+            }
+            val rowLine = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(activity, 2), dp(activity, 4), dp(activity, 2), dp(activity, 4))
+                addView(text(activity, tags[i], 13f, DIM), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(text(activity, "$actualStr  $badge", 13f, col, bold = true))
+            }
+            root.addView(rowLine)
+        }
+
+        root.addView(pill(activity, tr("Cerrar", "Close", "Schließen", "Chiudi", "Fechar"), primary = true) { d.dismiss() }, lp(activity, top = 12))
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val w = (activity.resources.displayMetrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(activity, 420))
+            setLayout(w, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.68f)
+        }
+        d.show()
+    }
+
+    // -------------------------------------------------------------------------
+    // Carga en directo y órdenes remotas
+    // -------------------------------------------------------------------------
+
+    /** Live-charge parts that [buildHeroTelemetryCard] places around its battery bar and target selector. */
+    private class ChargingSection(
+        val borderColor: Int,
+        val header: View,
+        val details: List<View>,
+        val footer: List<View>,
+        val onTargetChange: (Int) -> Unit,
+    )
+
+    private fun buildChargingSection(
+        activity: Activity,
+        cd: CompanionCloud.CarData?,
+        unit: UnitTelemetry.Data?,
+        cloud: CompanionCloud.Snapshot,
+        onRefresh: () -> Unit,
+    ): ChargingSection? {
+        val chg = ChargingUiFormatter.resolve(cd, unit)
+        val ready = cloud.state !in setOf(
+            CompanionCloud.State.NO_CERT, CompanionCloud.State.NO_ACCOUNT,
+            CompanionCloud.State.NEEDS_VEHICLE, CompanionCloud.State.EXPIRED,
+        )
+        val canSend = ready && cloud.hasPin
+        if (chg.phase == ChargingUiFormatter.Phase.UNPLUGGED) return null
+
+        val borderColor = if (chg.phase == ChargingUiFormatter.Phase.PLUGGED_PAUSED) WARN else OK
+
+        // Header: "⚡ CARGANDO CA · hace 31 s"
+        val topRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(activity, 10))
+        }
+        val badgeText = when (chg.phase) {
+            ChargingUiFormatter.Phase.CHARGING_DC -> tr(
+                "⚡ CARGANDO CC · RÁPIDA",
+                "⚡ DC FAST CHARGING",
+                "⚡ DC-SCHNELLLADEN",
+                "⚡ RICARICA RAPIDA DC",
+                "⚡ CARREGAMENTO RÁPIDO CC",
+            )
+            ChargingUiFormatter.Phase.CHARGING_AC -> tr(
+                "⚡ CARGANDO CA",
+                "⚡ AC CHARGING",
+                "⚡ AC-LADEN",
+                "⚡ RICARICA CA",
+                "⚡ CARREGAMENTO CA",
+            )
+            ChargingUiFormatter.Phase.COMPLETED -> tr(
+                "✅ CARGA COMPLETADA",
+                "✅ CHARGING COMPLETE",
+                "✅ LADEVORGANG BEENDET",
+                "✅ RICARICA COMPLETATA",
+                "✅ CARREGAMENTO CONCLUÍDO",
+            )
+            ChargingUiFormatter.Phase.PLUGGED_PAUSED -> tr(
+                "🔌 CABLE CONECTADO · EN ESPERA",
+                "🔌 PLUGGED IN · PAUSED",
+                "🔌 ANGESTECKT · PAUSIERT",
+                "🔌 CAVO COLLEGATO · IN PAUSA",
+                "🔌 CABO LIGADO · EM PAUSA",
+            )
+            ChargingUiFormatter.Phase.UNPLUGGED -> ""
+        }
+        val badgeColor = if (chg.phase == ChargingUiFormatter.Phase.PLUGGED_PAUSED) WARN else OK
+        topRow.addView(
+            text(activity, badgeText, 12.5f, badgeColor, bold = true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        val ts = chg.updatedAtMs.takeIf { it > 0L } ?: cloud.fetchedAtMs
+        if (ts > 0L) topRow.addView(text(activity, ago(ts), 11.5f, FAINT))
+
+        // Details under the battery bar: "2,4 kW · 713 V · 3,4 A" + time left.
+        val details = ArrayList<View>()
+        val kwStr = ChargingUiFormatter.formatPowerKw(chg.powerKw)
+        val vaStr = ChargingUiFormatter.formatVoltsAmps(chg.voltageV, chg.currentA)
+        if (kwStr.isNotEmpty() || vaStr.isNotEmpty()) {
+            details += LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.BOTTOM
+                setPadding(0, dp(activity, 8), 0, 0)
+                if (kwStr.isNotEmpty()) addView(text(activity, kwStr, 22f, TEXT, bold = true))
+                if (vaStr.isNotEmpty()) {
+                    addView(text(activity, if (kwStr.isNotEmpty()) "  ·  $vaStr" else vaStr, 12.5f, DIM).apply {
+                        setPadding(0, 0, 0, dp(activity, 3))
+                    })
+                }
+            }
+        }
+        val durStr = ChargingUiFormatter.formatDurationMin(chg.remainMin)
+        val etaStr = ChargingUiFormatter.formatEtaClock(chg.remainMin, System.currentTimeMillis())
+        val statusDetail = when {
+            durStr.isNotEmpty() && etaStr.isNotEmpty() -> tr(
+                "⏱️ $durStr restantes · Fin aprox. $etaStr",
+                "⏱️ $durStr left · Est. done $etaStr",
+                "⏱️ Noch $durStr · Fertig ca. $etaStr",
+                "⏱️ $durStr rimanenti · Fine circa $etaStr",
+                "⏱️ $durStr restantes · Fim aprox. $etaStr",
+            )
+            durStr.isNotEmpty() -> tr(
+                "⏱️ $durStr restantes",
+                "⏱️ $durStr left",
+                "⏱️ Noch $durStr",
+                "⏱️ $durStr rimanenti",
+                "⏱️ $durStr restantes",
+            )
+            chg.phase == ChargingUiFormatter.Phase.COMPLETED -> tr(
+                "Batería lista: puedes desbloquear y retirar el cable.",
+                "Battery ready: you can unlock and unplug the cable.",
+                "Batterie fertig: Du kannst das Ladekabel jetzt entriegeln.",
+                "Batteria pronta: puoi sbloccare e scollegare il cavo.",
+                "Bateria pronta: podes destrancar e retirar o cabo.",
+            )
+            chg.phase == ChargingUiFormatter.Phase.PLUGGED_PAUSED -> tr(
+                "Sin flujo de potencia activo en este momento.",
+                "No active charging power flowing right now.",
+                "Derzeit fließt keine Ladeleistung.",
+                "Nessuna potenza di ricarica attiva in questo momento.",
+                "Sem potência de carregamento ativa neste momento.",
+            )
+            else -> tr(
+                "Leyendo tiempo restante desde el BMS…",
+                "Reading remaining time from BMS…",
+                "Lese verbleibende Ladezeit vom BMS…",
+                "Lettura tempo rimanente dal BMS…",
+                "A ler tempo restante do BMS…",
+            )
+        }
+        details += text(activity, statusDetail, 13f, TEXT).apply { setPadding(0, dp(activity, 4), 0, 0) }
+
+        // Footer under the target selector: cost to reach the target + cable / refresh buttons.
+        val prefs = CompanionPrefs(activity)
+        val cloudStore = runCatching { com.headqlink.unit.companion.cloud.CarCloudStore(activity) }.getOrNull()
+        val spec = LeapmotorVehicleCatalog.resolveEffective(prefs.vehicleProfileId, cloudStore?.carType(), cloudStore?.profile())
+        val pricing = LeapCompanionHub.loadEnergyPricing(activity)
+        val targetPct = prefs.chargeTargetPct
+        val estTv = text(activity, "", 11.5f, DIM)
+        fun updateChargeEst(pct: Int) {
+            val est = ChargeSessionJournal.estimateToTarget(chg.socPct, pct, spec.nominalKwh, pricing.homeElecEurKwh, pricing.dcFastElecEurKwh)
+            if (est == null) {
+                estTv.visibility = View.GONE
+                return
+            }
+            estTv.visibility = View.VISIBLE
+            if (est.missingPct <= 0.1) {
+                estTv.text = tr("🎯 Objetivo del $pct % alcanzado", "🎯 $pct% target reached", "🎯 Ladeziel $pct % erreicht", "🎯 Obiettivo $pct% raggiunto", "🎯 Alvo dos $pct % atingido")
+                estTv.setTextColor(OK)
+            } else {
+                estTv.text = String.format(
+                    Locale.getDefault(),
+                    tr(
+                        "Hasta %d %%: +%.1f kWh · ~%.2f € casa / ~%.2f € CC",
+                        "To %d%%: +%.1f kWh · ~%.2f € home / ~%.2f € DC",
+                        "Bis %d %%: +%.1f kWh · ~%.2f € Haus / ~%.2f € DC",
+                        "Fino al %d%%: +%.1f kWh · ~%.2f € casa / ~%.2f € DC",
+                        "Até %d %%: +%.1f kWh · ~%.2f € casa / ~%.2f € CC",
+                    ),
+                    pct, est.missingKwh, est.homeCostEur, est.dcCostEur,
+                )
+                estTv.setTextColor(DIM)
+            }
+        }
+        updateChargeEst(targetPct)
+
+        val canCable = canSend && !busy && !CompanionCloud.isT03(activity)
+        val btnUnlockCable = pill(
+            activity,
+            tr("🔌 Desbloquear cable", "🔌 Unlock cable", "🔌 Kabel entriegeln", "🔌 Sblocca cavo", "🔌 Soltar cabo"),
+            primary = canCable,
+            enabled = canCable,
+        ) {
+            showStyledConfirmDialog(
+                activity = activity,
+                title = CompanionCloud.orderLabel(CompanionCloud.Order.CABLE_UNLOCK),
+                message = tr(
+                    "Se detendrá la carga si estaba activa y se liberará el conector del cargador.",
+                    "Charging will stop if active and the charging connector will unlock.",
+                    "Der Ladevorgang wird gestoppt und das Ladekabel entriegelt.",
+                    "La ricarica verrà interrotta e il connettore di ricarica sarà sbloccato.",
+                    "O carregamento será parado e o cabo será libertado.",
+                ),
+                confirmLabel = tr("Soltar cable", "Unlock", "Entriegeln", "Sblocca", "Soltar"),
+            ) {
+                sendOrder(activity, CompanionCloud.Order.CABLE_UNLOCK, 22, onRefresh)
+            }
+        }
+        val btnRefreshCharge = pill(
+            activity,
+            tr("🔄 Actualizar", "🔄 Refresh", "🔄 Aktualisieren", "🔄 Aggiorna", "🔄 Atualizar"),
+            enabled = !CompanionCloud.unitIsMaster,
+        ) {
+            CompanionCloud.readNow { ok ->
+                Toast.makeText(
+                    activity,
+                    if (ok) tr("✓ Carga actualizada", "✓ Charge status updated", "✓ Ladestatus aktualisiert", "✓ Stato ricarica aggiornato", "✓ Carregamento atualizado")
+                    else CompanionCloud.current.message,
+                    Toast.LENGTH_SHORT,
+                ).show()
+                onRefresh()
+            }
+        }
+        val buttons = row(activity, btnUnlockCable, btnRefreshCharge).apply {
+            setPadding(0, dp(activity, 10), 0, dp(activity, 4))
+        }
+
+        return ChargingSection(
+            borderColor = borderColor,
+            header = topRow,
+            details = details,
+            footer = listOf(estTv, buttons),
+            onTargetChange = { pct -> updateChargeEst(pct) },
+        )
+    }
+
+    private fun sendOrder(activity: Activity, o: CompanionCloud.Order, temp: Int, onRefresh: () -> Unit) {
+        busy = true
+        onRefresh()
+        kotlin.concurrent.thread(name = "mycar-order", isDaemon = true) {
+            val label = CompanionCloud.orderLabel(o, temp)
+            val r = runCatching {
+                CompanionCarOrders.sendBlocking(activity, o, temp)
+            }
+            val msg = r.fold(
+                onSuccess = { ok ->
+                    if (ok) {
+                        tr(
+                            "✓ $label: confirmado por el coche",
+                            "✓ $label: confirmed by the car",
+                            "✓ $label: vom Fahrzeug bestätigt",
+                            "✓ $label: confirmado pelo carro",
+                        )
+                    } else {
+                        tr(
+                            "$label: enviada, pero el coche no la confirmó a tiempo",
+                            "$label: sent, but the car did not confirm in time",
+                            "$label: gesendet, aber das Fahrzeug hat nicht rechtzeitig bestätigt",
+                            "$label: enviado, mas o carro não confirmou a tempo",
+                        )
+                    }
+                },
+                onFailure = { e -> "✗ $label: ${CompanionCloud.describe(e)}" },
+            )
+            CompanionCarOrders.setLastOrder(
+                activity,
+                if (r.isSuccess) "✓ $label" else "✗ $label",
+            )
+            activity.runOnUiThread {
+                busy = false
+                Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                if (r.getOrNull() == true && !CompanionCloud.unitIsMaster) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ CompanionCloud.readNow() }, 4_000L)
+                }
+                onRefresh()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- cuenta
+
+    private fun accountCard(activity: Activity, onRefresh: () -> Unit) = card(activity).apply {
+        val c = CompanionCloud.current
+        addView(text(
+            activity,
+            tr("CUENTA LEAPMOTOR", "LEAPMOTOR ACCOUNT", "LEAPMOTOR-KONTO", "ACCOUNT LEAPMOTOR", "CONTA LEAPMOTOR"),
+            12.5f, ACCENT, bold = true,
+        ))
+        val (statusText, color) = when (c.state) {
+            CompanionCloud.State.NO_CERT -> tr(
+                "Paso 1 de 3: importa el certificado de cliente",
+                "Step 1 of 3: import client certificate",
+                "Schritt 1 von 3: Client-Zertifikat importieren",
+                "Passo 1 de 3: importa o certificado de cliente",
+            ) to WARN
+            CompanionCloud.State.NO_ACCOUNT -> tr(
+                "Paso 2 de 3: entra con tu cuenta",
+                "Step 2 of 3: sign in to your account",
+                "Schritt 2 von 3: mit deinem Konto anmelden",
+                "Passo 2 de 3: entra com a tua conta",
+            ) to WARN
+            CompanionCloud.State.NEEDS_VEHICLE -> tr(
+                "Paso 3 de 3: elige tu coche",
+                "Step 3 of 3: select your car",
+                "Schritt 3 von 3: Fahrzeug auswählen",
+                "Passo 3 de 3: escolhe o teu carro",
+            ) to WARN
+            CompanionCloud.State.EXPIRED -> tr(
+                "Sesión caducada: vuelve a entrar",
+                "Session expired: sign in again",
+                "Sitzung abgelaufen: neu anmelden",
+                "Sessão expirada: volta a iniciar sessão",
+            ) to BAD
+            CompanionCloud.State.SERVER_KEY -> tr(
+                "Clave del servidor desconocida",
+                "Unknown server key",
+                "Unbekannter Serverschlüssel",
+                "Chave do servidor desconhecida",
+            ) to BAD
+            CompanionCloud.State.ERROR -> tr(
+                "Último intento fallido",
+                "Last attempt failed",
+                "Letzter Versuch fehlgeschlagen",
+                "Última tentativa falhou",
+            ) to WARN
+            CompanionCloud.State.PAUSED_BY_UNIT -> tr(
+                "Activa · en pausa mientras manda Qonecta Unit",
+                "Active · paused while Qonecta Unit is live",
+                "Aktiv · pausiert solange Qonecta Unit verbunden ist",
+                "Ativa · em pausa enquanto o Qonecta Unit está ligado",
+            ) to OK
+            CompanionCloud.State.WAITING -> tr(
+                "Activa · leyendo…",
+                "Active · reading…",
+                "Aktiv · lese Daten…",
+                "Ativa · a ler…",
+            ) to ACCENT
+            CompanionCloud.State.OK -> tr(
+                "Activa · ${c.maskedEmail}",
+                "Active · ${c.maskedEmail}",
+                "Aktiv · ${c.maskedEmail}",
+                "Ativa · ${c.maskedEmail}",
+            ) to OK
+        }
+        addView(text(activity, statusText, 15f, color, bold = true).apply { setPadding(0, dp(activity, 4), 0, 0) })
+        if (c.message.isNotBlank()) addView(text(activity, c.message, 13f, DIM).apply { setPadding(0, dp(activity, 2), 0, dp(activity, 8)) })
+
+        when (c.state) {
+            CompanionCloud.State.NO_CERT -> {
+                addView(text(
+                    activity,
+                    tr(
+                        "Es el mismo certificado que usas en Qonecta+. Elige el .crt y el .key a la vez, o un único .p12/.pfx.",
+                        "Same client certificate used in Qonecta+. Select both .crt and .key together, or a single .p12/.pfx file.",
+                        "Dasselbe Zertifikat wie in Qonecta+. Wähle .crt und .key gleichzeitig oder eine einzelne .p12/.pfx-Datei.",
+                        "É o mesmo certificado que usas no Qonecta+. Seleciona o .crt e o .key ao mesmo tempo, ou um único .p12/.pfx.",
+                    ),
+                    12.5f, FAINT,
+                ).apply { setPadding(0, 0, 0, dp(activity, 8)) })
+                addView(pill(
+                    activity,
+                    tr("📄 Importar certificado", "📄 Import certificate", "📄 Zertifikat importieren", "📄 Importa certificato", "📄 Importar certificado"),
+                    primary = true,
+                ) { pickCertificate(activity) })
+            }
+            CompanionCloud.State.NO_ACCOUNT, CompanionCloud.State.EXPIRED -> {
+                addView(pill(
+                    activity,
+                    tr("🔑 Entrar con mi cuenta Leapmotor", "🔑 Sign in to Leapmotor", "🔑 Mit Leapmotor-Konto anmelden", "🔑 Accedi a Leapmotor", "🔑 Entrar na conta Leapmotor"),
+                    primary = true,
+                ) { showLogin(activity, onRefresh) })
+                addView(pill(
+                    activity,
+                    tr("📄 Cambiar certificado", "📄 Change certificate", "📄 Zertifikat ändern", "📄 Cambia certificato", "📄 Alterar certificado"),
+                ) { pickCertificate(activity) }, lp(activity, top = 8))
+            }
+            CompanionCloud.State.NEEDS_VEHICLE -> addView(pill(
+                activity,
+                tr("🚗 Elegir coche", "🚗 Select car", "🚗 Fahrzeug wählen", "🚗 Seleziona auto", "🚗 Escolher carro"),
+                primary = true,
+            ) { pickVehicle(activity, onRefresh) })
+            CompanionCloud.State.SERVER_KEY -> addView(pill(
+                activity,
+                tr(
+                    "Confiar en la clave nueva (${c.serverKeyFingerprint.take(17)}…)",
+                    "Trust new server key (${c.serverKeyFingerprint.take(17)}…)",
+                    "Neuem Schlüssel vertrauen (${c.serverKeyFingerprint.take(17)}…)",
+                    "Confiar na chave nova (${c.serverKeyFingerprint.take(17)}…)",
+                ),
+                primary = true,
+            ) {
+                AlertDialog.Builder(activity)
+                    .setTitle(tr("Clave del servidor de Leapmotor", "Leapmotor server key", "Leapmotor-Serverschlüssel", "Chiave del server Leapmotor", "Chave do servidor da Leapmotor"))
+                    .setMessage(tr(
+                        "El servidor presenta otra clave (huella ${c.serverKeyFingerprint}). Acéptala solo si sabes que Leapmotor ha cambiado su certificado.",
+                        "The server presented a different key (fingerprint ${c.serverKeyFingerprint}). Accept it only if you know Leapmotor rotated its certificate.",
+                        "Der Server präsentiert einen anderen Schlüssel (Fingerabdruck ${c.serverKeyFingerprint}). Nur akzeptieren, wenn Leapmotor sein Zertifikat erneuert hat.",
+                        "O servidor apresenta outra chave (impressão ${c.serverKeyFingerprint}). Aceita-a apenas se souberes que a Leapmotor alterou o certificado.",
+                    ))
+                    .setPositiveButton(tr("Confiar", "Trust", "Vertrauen", "Fidati", "Confiar")) { _, _ -> CompanionCloud.acceptServerKey { onRefresh() } }
+                    .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
+                    .show()
+            })
+            else -> {
+                addView(row(
+                    activity,
+                    pill(
+                        activity,
+                        if (c.hasPin) tr("🔢 Cambiar PIN", "🔢 Change PIN", "🔢 PIN ändern", "🔢 Cambia PIN", "🔢 Alterar PIN")
+                        else tr("🔢 Guardar PIN", "🔢 Save PIN", "🔢 PIN speichern", "🔢 Salva PIN", "🔢 Guardar PIN"),
+                        primary = !c.hasPin,
+                    ) { showPin(activity, onRefresh) },
+                    pill(
+                        activity,
+                        tr("🔄 Leer ahora", "🔄 Refresh now", "🔄 Jetzt abrufen", "🔄 Aggiorna ora", "🔄 Ler agora"),
+                        enabled = !CompanionCloud.unitIsMaster,
+                    ) {
+                        CompanionCloud.readNow { ok ->
+                            Toast.makeText(
+                                activity,
+                                if (ok) tr("Estado leído", "Status updated", "Status aktualisiert", "Stato aggiornato", "Estado atualizado") else CompanionCloud.current.message,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            onRefresh()
+                        }
+                    },
+                ))
+                addView(row(
+                    activity,
+                    pill(activity, tr("🚗 Cambiar coche", "🚗 Change car", "🚗 Fahrzeug wechseln", "🚗 Cambia auto", "🚗 Mudar de carro")) { pickVehicle(activity, onRefresh) },
+                    pill(activity, tr("Cerrar sesión", "Sign out", "Abmelden", "Esci", "Terminar sessão")) {
+                        AlertDialog.Builder(activity)
+                            .setTitle(tr("¿Cerrar la sesión de Leapmotor?", "Sign out of Leapmotor?", "Bei Leapmotor abmelden?", "Uscire da Leapmotor?", "Terminar sessão da Leapmotor?"))
+                            .setMessage(tr(
+                                "El certificado se queda guardado. Tendrás que volver a poner tu contraseña.",
+                                "Your client certificate stays saved. You will need to enter your password again next time.",
+                                "Das Zertifikat bleibt gespeichert. Du musst beim nächsten Mal dein Passwort erneut eingeben.",
+                                "O certificado fica guardado. Terás de voltar a introduzir a tua palavra-passe.",
+                            ))
+                            .setPositiveButton(tr("Cerrar sesión", "Sign out", "Abmelden", "Esci", "Terminar sessão")) { _, _ -> CompanionCloud.logout() }
+                            .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
+                            .show()
+                    },
+                ).apply { setPadding(0, dp(activity, 8), 0, 0) })
+
+                val companionPrefs = CompanionPrefs(activity)
+                fun addNotificationToggleRow(
+                    titleText: String,
+                    subtitleText: String,
+                    checked: Boolean,
+                    onToggle: (Boolean) -> Unit,
+                ) {
+                    val toggleRow = LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = rounded(activity, SURFACE_TOP, dp(activity, 14), OUTLINE)
+                        setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+                        layoutParams = lp(activity, top = 10)
+                        isClickable = false
+                    }
+                    val textCol = LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(text(activity, titleText, 13f, TEXT, bold = true))
+                        addView(text(activity, subtitleText, 11.5f, DIM))
+                    }
+                    toggleRow.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        rightMargin = dp(activity, 8)
+                    })
+                    @SuppressLint("UseSwitchCompatOrMaterialCode")
+                    val sw = Switch(activity).apply {
+                        isChecked = checked
+                        fun tintSwitch(on: Boolean) {
+                            thumbTintList = ColorStateList.valueOf(if (on) OK else DIM)
+                            trackTintList = ColorStateList.valueOf(if (on) 0x554CFF9F else OUTLINE)
+                        }
+                        tintSwitch(isChecked)
+                        setOnCheckedChangeListener { _, isChecked ->
+                            tintSwitch(isChecked)
+                            if (isChecked && Build.VERSION.SDK_INT >= 33 &&
+                                activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 11)
+                            }
+                            onToggle(isChecked)
+                        }
+                    }
+                    toggleRow.addView(sw)
+                    addView(toggleRow)
+                }
+
+                addNotificationToggleRow(
+                    titleText = tr(
+                        "🔔 Notificación de carga en tiempo real",
+                        "🔔 Real-time charging notification",
+                        "🔔 Echtzeit-Ladebenachrichtigung",
+                        "🔔 Notifica ricarica in tempo reale",
+                        "🔔 Notificação de carregamento em direto",
+                    ),
+                    subtitleText = tr(
+                        "kW, % y aviso al terminar con botón para soltar cable",
+                        "Live kW, % and finished alert with cable unlock button",
+                        "Live-kW, % und Fertig-Hinweis inkl. Kabel-Entriegelung",
+                        "kW, % e avviso di fine con tasto per sbloccare il cavo",
+                        "kW, % e alerta de fim com botão para soltar o cabo",
+                    ),
+                    checked = companionPrefs.chargeNotificationsEnabled,
+                ) { isChecked ->
+                    companionPrefs.chargeNotificationsEnabled = isChecked
+                    if (isChecked) {
+                        ChargingLiveMonitor.syncJobSchedule(activity)
+                        CompanionCloud.readNow {
+                            ChargingLiveMonitor.onStateUpdated(activity, CompanionCloud.current.data, UnitTelemetry.current)
+                            onRefresh()
+                        }
+                        Toast.makeText(
+                            activity,
+                            tr(
+                                "🔔 Notificación de carga activada",
+                                "🔔 Live charging notification enabled",
+                                "🔔 Ladebenachrichtigung aktiviert",
+                                "🔔 Notifica ricarica attivata",
+                                "🔔 Notificação de carregamento ativada",
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        ChargingLiveMonitor.onStateUpdated(activity, null, null)
+                        Toast.makeText(
+                            activity,
+                            tr(
+                                "🔕 Notificación de carga desactivada",
+                                "🔕 Live charging notification disabled",
+                                "🔕 Ladebenachrichtigung deaktiviert",
+                                "🔕 Notifica ricarica disattivata",
+                                "🔕 Notificação de carregamento desativada",
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+
+                addNotificationToggleRow(
+                    titleText = tr(
+                        "🛞 Aviso de presión baja en neumáticos",
+                        "🛞 Low tyre pressure alert",
+                        "🛞 Reifendruck-Warnung",
+                        "🛞 Avviso pressione pneumatici bassa",
+                        "🛞 Alerta de pressão baixa nos pneus",
+                    ),
+                    subtitleText = tr(
+                        "Notificación al móvil si alguna rueda baja de la presión recomendada",
+                        "Mobile alert when any tyre drops below recommended pressure",
+                        "Handy-Hinweis, wenn ein Reifen unter den Sollwert fällt",
+                        "Notifica sullo smartphone se una gomma scende sotto la soglia",
+                        "Aviso no telemóvel se algum pneu baixar da pressão recomendada",
+                    ),
+                    checked = companionPrefs.tyreAlertNotificationsEnabled,
+                ) { isChecked ->
+                    companionPrefs.tyreAlertNotificationsEnabled = isChecked
+                    ChargingLiveMonitor.syncJobSchedule(activity)
+                    if (isChecked) {
+                        TyrePressureAlertMonitor.onStateUpdated(activity, CompanionCloud.current.data)
+                        CompanionCloud.readNow {
+                            TyrePressureAlertMonitor.onStateUpdated(activity, CompanionCloud.current.data)
+                            onRefresh()
+                        }
+                        Toast.makeText(
+                            activity,
+                            tr(
+                                "🔔 Aviso de neumáticos activado",
+                                "🔔 Tyre pressure alert enabled",
+                                "🔔 Reifendruck-Warnung aktiviert",
+                                "🔔 Avviso pneumatici attivato",
+                                "🔔 Alerta de pneus ativado",
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        TyrePressureAlertMonitor.onStateUpdated(activity, null)
+                        Toast.makeText(
+                            activity,
+                            tr(
+                                "🔕 Aviso de neumáticos desactivado",
+                                "🔕 Tyre pressure alert disabled",
+                                "🔕 Reifendruck-Warnung deaktiviert",
+                                "🔕 Avviso pneumatici disattivato",
+                                "🔕 Alerta de pneus desativado",
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+
+                addNotificationToggleRow(
+                    titleText = tr(
+                        "🔓 Aviso de coche sin cerrar / abierto",
+                        "🔓 Unlocked / open car alert",
+                        "🔓 Warnung: Fahrzeug offen / unverschlossen",
+                        "🔓 Avviso auto aperta o sbloccata",
+                        "🔓 Alerta de carro aberto ou destrancado",
+                    ),
+                    subtitleText = tr(
+                        "Tras 5 min aparcado con puertas, ventanillas o maletero abiertos (+ botones de cierre)",
+                        "After 5 min parked with unlocked doors, open windows or trunk (+ lock actions)",
+                        "Nach 5 Min. Parken mit offenen Türen, Fenstern oder Kofferraum",
+                        "Dopo 5 min di sosta con porte, finestrini o bagagliaio aperti",
+                        "Após 5 min estacionado com portas, vidros ou bagageira abertos",
+                    ),
+                    checked = companionPrefs.safetyOpenAlertsEnabled,
+                ) { isChecked ->
+                    companionPrefs.safetyOpenAlertsEnabled = isChecked
+                    ChargingLiveMonitor.syncJobSchedule(activity)
+                    VehicleSafetyAlertMonitor.onStateUpdated(activity, CompanionCloud.current.data, UnitTelemetry.current)
+                    if (isChecked) {
+                        CompanionCloud.readNow { onRefresh() }
+                    }
+                }
+
+                addNotificationToggleRow(
+                    titleText = tr(
+                        "⚡ Aviso de carga interrumpida",
+                        "⚡ Interrupted charging alert",
+                        "⚡ Warnung bei Ladeabbruch",
+                        "⚡ Avviso ricarica interrotta",
+                        "⚡ Alerta de carregamento interrompido",
+                    ),
+                    subtitleText = tr(
+                        "Si la carga CA/CC se detiene inesperadamente antes de tu objetivo (${companionPrefs.chargeTargetPct} %)",
+                        "If AC/DC charging stops unexpectedly before your ${companionPrefs.chargeTargetPct}% target",
+                        "Wenn AC/DC-Laden unerwartet vor deinem Ziel (${companionPrefs.chargeTargetPct} %) abbricht",
+                        "Se la ricarica CA/DC si ferma prima del target (${companionPrefs.chargeTargetPct}%)",
+                        "Se o carregamento CA/CC parar antes do teu limite (${companionPrefs.chargeTargetPct} %)",
+                    ),
+                    checked = companionPrefs.chargeInterruptedAlertsEnabled,
+                ) { isChecked ->
+                    companionPrefs.chargeInterruptedAlertsEnabled = isChecked
+                    ChargingLiveMonitor.syncJobSchedule(activity)
+                    VehicleSafetyAlertMonitor.onStateUpdated(activity, CompanionCloud.current.data, UnitTelemetry.current)
+                }
+
+                addNotificationToggleRow(
+                    titleText = tr(
+                        "❄️ Aviso de clima olvidado y batería baja",
+                        "❄️ Climate left on & low battery alert",
+                        "❄️ Klima-Vergessen- & Niedrigakku-Hinweis",
+                        "❄️ Avviso clima acceso e batteria bassa",
+                        "❄️ Alerta de clima ligado e bateria baixa",
+                    ),
+                    subtitleText = tr(
+                        "Clima encendido >15 min sin cable (botón apagar) o batería <15 % aparcado",
+                        "Climate running >15 min unplugged (off button) or battery <15% parked",
+                        "Klima >15 Min. ohne Kabel aktiv oder Akku <15 % geparkt",
+                        "Clima acceso >15 min senza cavo o batteria <15% in sosta",
+                        "Clima ligado >15 min sem cabo ou bateria <15 % estacionado",
+                    ),
+                    checked = companionPrefs.climateLeftOnAlertsEnabled,
+                ) { isChecked ->
+                    companionPrefs.climateLeftOnAlertsEnabled = isChecked
+                    ChargingLiveMonitor.syncJobSchedule(activity)
+                    VehicleSafetyAlertMonitor.onStateUpdated(activity, CompanionCloud.current.data, UnitTelemetry.current)
+                    if (isChecked) {
+                        CompanionCloud.readNow { onRefresh() }
+                    }
+                }
+
+                addNotificationToggleRow(
+                    titleText = tr(
+                        "🎯 Aviso de objetivo de carga",
+                        "🎯 Charge target alert",
+                        "🎯 Ladeziel-Erinnerung",
+                        "🎯 Avviso obiettivo ricarica",
+                        "🎯 Alerta de limite de carga",
+                    ),
+                    subtitleText = tr(
+                        "Avisa ~10 min antes y al alcanzar tu límite configurado (${companionPrefs.chargeTargetPct} %)",
+                        "Alerts ~10 min before and upon reaching your ${companionPrefs.chargeTargetPct}% target",
+                        "Erinnert ~10 Min. vor und bei Erreichen von ${companionPrefs.chargeTargetPct} %",
+                        "Avvisa ~10 min prima e al raggiungimento del ${companionPrefs.chargeTargetPct}%",
+                        "Avisa ~10 min antes e ao atingir os ${companionPrefs.chargeTargetPct} %",
+                    ),
+                    checked = companionPrefs.chargeTargetAlertEnabled,
+                ) { isChecked ->
+                    companionPrefs.chargeTargetAlertEnabled = isChecked
+                    ChargingLiveMonitor.syncJobSchedule(activity)
+                }
+
+                val routine = DepartureRoutineStore.load(activity)
+                val routineStateText = if (routine.enabled) {
+                    val days = if (routine.weekdaysOnly) tr("L–V", "Mon–Fri", "Mo–Fr", "Lun–Ven", "Seg–Sex") else tr("Todos los días", "Every day", "Täglich", "Tutti i giorni", "Todos os dias")
+                    String.format(Locale.getDefault(), "%s · %02d:%02d", days, routine.hour, routine.minute)
+                } else {
+                    tr("Desactivada ›", "Off ›", "Aus ›", "Disattiva ›", "Desativada ›")
+                }
+                val routineRow = LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = rounded(activity, SURFACE_TOP, dp(activity, 14), OUTLINE)
+                    setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+                    layoutParams = lp(activity, top = 10)
+                    isClickable = true
+                    setOnClickListener { showDepartureRoutineDialog(activity, onRefresh) }
+                }
+                val routineCol = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(text(activity, tr("⏰ Rutina de salida (pre-climatizar)", "⏰ Departure routine (pre-climate)", "⏰ Abfahrtsroutine (Vorklima)", "⏰ Routine di partenza (pre-clima)", "⏰ Rotina de saída (pré-clima)"), 13f, TEXT, bold = true))
+                    addView(text(activity, tr("Aviso 15 min antes con botones de clima y desempañado", "15-min reminder with climate & defrost actions", "Erinnerung 15 Min. vorher inkl. Klima-Tasten", "Promemoria 15 min prima con tasti clima", "Lembrete 15 min antes com botões de clima"), 11.5f, DIM))
+                }
+                routineRow.addView(routineCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) })
+                routineRow.addView(text(activity, routineStateText, 12f, if (routine.enabled) OK else FAINT, bold = routine.enabled))
+                addView(routineRow)
+            }
+        }
+        addView(text(
+            activity,
+            tr(
+                "La contraseña no se guarda. El certificado, la sesión y el PIN se guardan cifrados con el Keystore del móvil.",
+                "Your password is never stored. Certificate, session and PIN are encrypted with Android Keystore.",
+                "Das Passwort wird nicht gespeichert. Zertifikat, Sitzung und PIN werden verschlüsselt im Android-Keystore gesichert.",
+                "A palavra-passe não é guardada. O certificado, a sessão e o PIN são guardados cifrados no Keystore do telemóvel.",
+            ),
+            11.5f, FAINT,
+        ).apply { setPadding(0, dp(activity, 10), 0, 0) })
+    }
+
+    private fun pickCertificate(activity: Activity) {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        runCatching { activity.startActivityForResult(i, REQ_CERT) }
+            .onFailure {
+                Toast.makeText(
+                    activity,
+                    tr("No hay selector de archivos en este móvil", "No file picker found on this phone", "Kein Dateimanager auf diesem Smartphone gefunden", "Nessun selettore di file trovato su questo telefono", "Não existe seletor de ficheiros neste telemóvel"),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+    }
+
+    fun onCertPicked(activity: Activity, data: Intent?, onRefresh: () -> Unit) {
+        val uris = mutableListOf<Uri>()
+        data?.clipData?.let { cd -> for (i in 0 until cd.itemCount) cd.getItemAt(i).uri?.let(uris::add) }
+        if (uris.isEmpty()) data?.data?.let(uris::add)
+        if (uris.isEmpty()) return
+        val files = uris.mapNotNull { u -> runCatching { displayName(activity, u) to readUri(activity, u) }.getOrNull() }
+        if (files.isEmpty()) {
+            Toast.makeText(
+                activity,
+                tr("No se pudo leer el archivo", "Could not read file", "Datei konnte nicht gelesen werden", "Impossibile leggere il file", "Não foi possível ler o ficheiro"),
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        importWith(activity, files, null, onRefresh)
+    }
+
+    private fun importWith(activity: Activity, files: List<Pair<String, ByteArray>>, pw: CharArray?, onRefresh: () -> Unit) {
+        CompanionCloud.importCertificate(files, pw) { r ->
+            when (r) {
+                CompanionCloud.ImportResult.Ok -> Toast.makeText(
+                    activity,
+                    tr("✓ Certificado guardado", "✓ Certificate saved", "✓ Zertifikat gespeichert", "✓ Certificato salvato", "✓ Certificado guardado"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                CompanionCloud.ImportResult.NeedsPassword, CompanionCloud.ImportResult.WrongPassword -> {
+                    val et = EditText(activity).apply {
+                        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                        hint = tr("Contraseña del certificado", "Certificate password", "Zertifikatspasswort", "Password del certificato", "Palavra-passe do certificado")
+                    }
+                    AlertDialog.Builder(activity)
+                        .setTitle(
+                            if (r == CompanionCloud.ImportResult.WrongPassword) {
+                                tr("Contraseña incorrecta", "Incorrect password", "Falsches Passwort", "Password errata", "Palavra-passe incorreta")
+                            } else {
+                                tr("El certificado tiene contraseña", "Certificate is password-protected", "Zertifikat ist passwortgeschützt", "Il certificato è protetto da password", "O certificado tem palavra-passe")
+                            }
+                        )
+                        .setView(et)
+                        .setPositiveButton(tr("Probar", "Try", "Prüfen", "Prova", "Tentar")) { _, _ -> importWith(activity, files, et.text.toString().toCharArray(), onRefresh) }
+                        .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
+                        .show()
+                }
+                is CompanionCloud.ImportResult.Failed -> Toast.makeText(activity, r.why, Toast.LENGTH_LONG).show()
+            }
+            onRefresh()
+        }
+    }
+
+    private fun showLogin(activity: Activity, onRefresh: () -> Unit) {
+        val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 20), 0) }
+        val email = EditText(activity).apply {
+            hint = tr("Correo de Leapmotor", "Leapmotor email", "Leapmotor-E-Mail", "Email Leapmotor", "E-mail da Leapmotor")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val pass = EditText(activity).apply {
+            hint = tr("Contraseña", "Password", "Passwort", "Password", "Palavra-passe")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        box.addView(email)
+        box.addView(pass)
+        AlertDialog.Builder(activity)
+            .setTitle(tr("Entrar en Leapmotor", "Sign in to Leapmotor", "Bei Leapmotor anmelden", "Accedi a Leapmotor", "Iniciar sessão na Leapmotor"))
+            .setView(box)
+            .setPositiveButton(tr("Entrar", "Sign in", "Anmelden", "Accedi", "Entrar")) { _, _ ->
+                val m = email.text.toString().trim()
+                val p = pass.text.toString()
+                if (m.isEmpty() || p.isEmpty()) {
+                    Toast.makeText(
+                        activity,
+                        tr("Escribe correo y contraseña", "Enter email and password", "Bitte E-Mail und Passwort eingeben", "Inserisci email e password", "Introduz e-mail e palavra-passe"),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setPositiveButton
+                }
+                Toast.makeText(
+                    activity,
+                    tr("Entrando…", "Signing in…", "Anmeldung läuft…", "Accesso in corso…", "A iniciar sessão…"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                CompanionCloud.login(m, p) { r ->
+                    r.onSuccess { cars ->
+                        when {
+                            cars.isEmpty() -> Toast.makeText(
+                                activity,
+                                tr("La cuenta no tiene coches", "No vehicles found on this account", "Keine Fahrzeuge in diesem Konto gefunden", "Nessun veicolo trovato su questo account", "A conta não tem veículos"),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            cars.size > 1 -> pickFrom(activity, cars, onRefresh)
+                            else -> Toast.makeText(
+                                activity,
+                                tr(
+                                    "✓ Sesión iniciada · ${cars[0].label}",
+                                    "✓ Signed in · ${cars[0].label}",
+                                    "✓ Angemeldet · ${cars[0].label}",
+                                    "✓ Sessão iniciada · ${cars[0].label}",
+                                ),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }.onFailure { e ->
+                        Toast.makeText(
+                            activity,
+                            tr(
+                                "No se pudo entrar: ${CompanionCloud.describe(e)}",
+                                "Could not sign in: ${CompanionCloud.describe(e)}",
+                                "Anmeldung fehlgeschlagen: ${CompanionCloud.describe(e)}",
+                                "Não foi possível entrar: ${CompanionCloud.describe(e)}",
+                            ),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                    onRefresh()
+                }
+            }
+            .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
+            .show()
+    }
+
+    private fun pickVehicle(activity: Activity, onRefresh: () -> Unit) {
+        CompanionCloud.vehicles { r ->
+            r.onSuccess { pickFrom(activity, it, onRefresh) }
+                .onFailure { e -> Toast.makeText(activity, CompanionCloud.describe(e), Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private fun pickFrom(activity: Activity, cars: List<CompanionCloud.Vehicle>, onRefresh: () -> Unit) {
+        AlertDialog.Builder(activity)
+            .setTitle(tr("¿Cuál es tu coche?", "Which car is yours?", "Welches ist dein Fahrzeug?", "Qual è la tua auto?", "Qual é o teu carro?"))
+            .setItems(cars.map { it.label }.toTypedArray()) { _, i ->
+                CompanionPrefs(activity).vehicleProfileId = ""
+                CompanionCloud.chooseVehicle(cars[i]) { r ->
+                    r.onFailure { e -> Toast.makeText(activity, CompanionCloud.describe(e), Toast.LENGTH_LONG).show() }
+                    onRefresh()
+                }
+            }
+            .show()
+    }
+
+    private fun showPin(activity: Activity, onRefresh: () -> Unit) {
+        val et = EditText(activity).apply {
+            hint = tr("PIN del coche (app Leapmotor)", "Vehicle PIN (Leapmotor app)", "Fahrzeug-PIN (Leapmotor-App)", "PIN del veicolo (app Leapmotor)", "PIN do carro (app Leapmotor)")
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(tr("PIN de las órdenes remotas", "Remote command PIN", "PIN für Fernbefehle", "PIN per i comandi remoti", "PIN para comandos remotos"))
+            .setMessage(tr(
+                "El mismo PIN que pide la app oficial de Leapmotor para abrir, cerrar o poner el clima. Se guarda cifrado.",
+                "The same PIN requested by the official Leapmotor app to lock, unlock or start climate. Stored encrypted.",
+                "Dieselbe PIN wie in der offiziellen Leapmotor-App zum Öffnen, Schließen oder Klimatisieren. Wird verschlüsselt gespeichert.",
+                "O mesmo PIN pedido pela app oficial da Leapmotor para abrir, fechar ou ligar a climatização. Guardado cifrado.",
+            ))
+            .setView(et)
+            .setPositiveButton(tr("Guardar", "Save", "Speichern", "Salva", "Guardar")) { _, _ ->
+                val ok = CompanionCloud.savePin(et.text.toString().trim())
+                Toast.makeText(
+                    activity,
+                    if (ok) tr("✓ PIN guardado", "✓ PIN saved", "✓ PIN gespeichert", "✓ PIN salvato", "✓ PIN guardado")
+                    else tr("El PIN son de 4 a 12 cifras", "PIN must be 4 to 12 digits", "Die PIN muss 4 bis 12 Ziffern haben", "Il PIN deve avere da 4 a 12 cifre", "O PIN deve ter entre 4 e 12 dígitos"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                onRefresh()
+            }
+            .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
+            .show()
+    }
+
+    // ---------------------------------------------------------------- 3D
+
+    private fun modelKeyForFamily(family: String): String = when (family.trim().uppercase(Locale.ROOT)) {
+        "B10" -> "b10"
+        "B05" -> "b05"
+        "B03X", "A10" -> "b03x"
+        "T03" -> "t03"
+        "C16" -> "c16"
+        else -> "c10"
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun obtainWebView(activity: Activity, modelKey: String): WebView {
+        val url = "file:///android_asset/car3d.html?model=$modelKey"
+        webView?.let { existing ->
+            if (existing.context === activity) {
+                if (webModelKey != modelKey) {
+                    webModelKey = modelKey
+                    webReady = false
+                    existing.loadUrl(url)
+                }
+                return existing
+            }
+        }
+        webModelKey = modelKey
+        webReady = false
+        val wv = WebView(activity).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = true
+            @Suppress("DEPRECATION")
+            settings.allowFileAccessFromFileURLs = true
+            addJavascriptInterface(object {
+                @JavascriptInterface fun ready() {
+                    webReady = true
+                    paintHex = CompanionVehicleState.current.paintHex
+                    post { push3d() }
+                }
+                @JavascriptInterface fun color(hex: String?) {
+                    if (!hex.isNullOrBlank()) {
+                        paintHex = hex.lowercase()
+                        CompanionVehicleState.update(activity) { it.copy(paintHex = paintHex) }
+                        BridgeService.sendConfigSyncToCar(activity, car3dColor = paintHex)
+                    }
+                }
+                @JavascriptInterface fun doorToggled(@Suppress("UNUSED_PARAMETER") i: Int, @Suppress("UNUSED_PARAMETER") open: Boolean) { post { push3d() } }
+                @JavascriptInterface fun bootToggled(@Suppress("UNUSED_PARAMETER") open: Boolean) { post { push3d() } }
+                @JavascriptInterface fun snapshot(@Suppress("UNUSED_PARAMETER") d: String?) {}
+                @JavascriptInterface fun failed(@Suppress("UNUSED_PARAMETER") why: String?) {}
+            }, "HQL")
+            loadUrl(url)
+        }
+        webView = wv
+        return wv
+    }
+
+    fun push3d() {
+        val wv = webView ?: return
+        if (!webReady) return
+        val cd = CompanionCloud.current.data
+        val tags = arrayOf(
+            tr("Del. izq", "Front L", "Vorne L", "Ant. S", "Fr. esq"),
+            tr("Del. der", "Front R", "Vorne R", "Ant. D", "Fr. dir"),
+            tr("Tras. izq", "Rear L", "Hinten L", "Post. S", "Tr. esq"),
+            tr("Tras. der", "Rear R", "Hinten R", "Post. D", "Tr. dir"),
+        )
+        val tyres = JSONArray()
+        for (i in 0..3) {
+            val bar = cd?.tyreBars?.getOrNull(i) ?: Double.NaN
+            tyres.put(
+                JSONObject()
+                    .put("text", if (bar.isNaN()) "—" else String.format(Locale.getDefault(), "%.2f", bar))
+                    .put("unit", "bar")
+                    .put("warn", cd?.tyreWarn?.getOrNull(i) == true)
+                    .put("tag", tags[i]),
+            )
+        }
+        val doors = JSONArray()
+        for (i in 0..3) doors.put(cd?.doorsOpen?.getOrNull(i) == true)
+        val payload = JSONObject()
+            .put("tyres", tyres)
+            .put("doors", doors)
+            .put("boot", cd?.bootOpen == true)
+            .put("color", paintHex)
+            .put("hint", "")
+        wv.evaluateJavascript("if(window.update)update($payload);", null)
+    }
+
+    // ---------------------------------------------------------------- utilidades
+
+    private fun statusChip(ctx: Context, label: String, color: Int): TextView = TextView(ctx).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        setTextColor(color)
+        val fill = (color and 0x00FFFFFF) or 0x1E000000
+        val stroke = (color and 0x00FFFFFF) or 0x55000000
+        background = rounded(ctx, fill, dp(ctx, 12), stroke)
+        setPadding(dp(ctx, 10), dp(ctx, 4), dp(ctx, 10), dp(ctx, 4))
+    }
+
+    private fun inlineInfoRow(ctx: Context, label: String, value: String, valueColor: Int): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(text(ctx, label, 13f, DIM), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(text(ctx, value, 13.5f, valueColor, bold = valueColor != DIM))
+    }
+
+    private fun hairline(ctx: Context, top: Int = 10, bottom: Int = 10): View = View(ctx).apply {
+        setBackgroundColor(OUTLINE)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 1).coerceAtLeast(1)).apply {
+            topMargin = dp(ctx, top)
+            bottomMargin = dp(ctx, bottom)
+        }
+    }
+
+    private fun ago(ms: Long): String {
+        if (ms <= 0) return "—"
+        val s = (System.currentTimeMillis() - ms).coerceAtLeast(0) / 1000
+        return when {
+            s < 60 -> tr("hace ${s} s", "${s}s ago", "vor ${s} s", "${s} s fa", "há ${s} s")
+            s < 3600 -> {
+                val m = s / 60
+                tr("hace $m min", "${m}m ago", "vor $m Min.", "$m min fa", "há $m min")
+            }
+            s < 172800 -> {
+                val h = s / 3600
+                tr("hace $h h", "${h}h ago", "vor $h Std.", "$h h fa", "há $h h")
+            }
+            else -> {
+                val d = s / 86400
+                tr("hace $d d", "${d}d ago", "vor $d T.", "$d g fa", "há $d d")
+            }
+        }
+    }
+
+    private fun displayName(ctx: Context, u: Uri): String = runCatching {
+        ctx.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull() ?: (u.lastPathSegment ?: "file")
+
+    private fun readUri(ctx: Context, u: Uri): ByteArray {
+        ctx.contentResolver.openInputStream(u).use { input ->
+            requireNotNull(input)
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                out.write(buf, 0, n)
+                if (out.size() > 512 * 1024) break
+            }
+            return out.toByteArray()
+        }
+    }
+
+    private fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
+
+    private fun lp(ctx: Context, top: Int = 0) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(ctx, top) }
+
+    private fun text(ctx: Context, s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
+        text = s
+        setTextColor(color)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+
+    private fun rounded(ctx: Context, fill: Int, radius: Int, stroke: Int = Color.TRANSPARENT) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = radius.toFloat()
+        if (stroke != Color.TRANSPARENT) setStroke(dp(ctx, 1), stroke)
+    }
+
+    private fun card(ctx: Context) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(ctx, SURFACE, dp(ctx, 20), OUTLINE)
+        setPadding(dp(ctx, 16), dp(ctx, 14), dp(ctx, 16), dp(ctx, 14))
+        layoutParams = lp(ctx, top = 12)
+    }
+
+    private fun pill(ctx: Context, label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) = TextView(ctx).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        setTextColor(if (primary) ON_ACCENT else TEXT)
+        background = if (primary) rounded(ctx, ACCENT, dp(ctx, 24)) else rounded(ctx, SURFACE_TOP, dp(ctx, 24), OUTLINE)
+        setPadding(dp(ctx, 12), dp(ctx, 11), dp(ctx, 12), dp(ctx, 11))
+        alpha = if (enabled) 1f else 0.4f
+        isEnabled = enabled
+        isClickable = enabled
+        setOnClickListener { if (enabled) onClick() }
+    }
+
+    private fun showCustomizeRemoteButtonsDialog(activity: Activity, onRefresh: () -> Unit) {
+        val prefs = CompanionPrefs(activity)
+        val draftHidden = prefs.hiddenRemoteActions.toMutableSet()
+
+        val items = listOf(
+            "lock" to tr("🔒 Cerrar coche", "🔒 Lock car", "🔒 Verriegeln", "🔒 Blocca auto", "🔒 Trancar carro"),
+            "unlock" to tr("🔓 Abrir coche", "🔓 Unlock car", "🔓 Entriegeln", "🔓 Sblocca auto", "🔓 Destrancar carro"),
+            "trunk" to tr("🧳 Abrir maletero", "🧳 Open trunk", "🧳 Kofferraum öffnen", "🧳 Apri bagagliaio", "🧳 Abrir bagageira"),
+            "climate" to tr("❄️ Clima", "❄️ Climate", "❄️ Klima", "❄️ Clima", "❄️ Clima"),
+            "climate_off" to tr("⛔ Apagar clima", "⛔ Climate off", "⛔ Klima aus", "⛔ Spegni clima", "⛔ Desligar clima"),
+            "defrost" to tr("🌫️ Desempañar", "🌫️ Defrost", "🌫️ Entfrosten", "🌫️ Sbrina", "🌫️ Desembaciar"),
+            "find" to tr("📍 Localizar", "📍 Locate", "📍 Orten", "📍 Localizza", "📍 Localizar"),
+            "cable" to tr("🔌 Soltar cable", "🔌 Unlock cable", "🔌 Kabel lösen", "🔌 Sblocca cavo", "🔌 Soltar cabo"),
+        )
+
+        val d = android.app.Dialog(activity)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16))
+        }
+
+        root.addView(text(
+            activity,
+            tr(
+                "⚙️ Botones de control remoto",
+                "⚙️ Remote control buttons",
+                "⚙️ Fernbedienungstasten",
+                "⚙️ Pulsanti controllo remoto",
+                "⚙️ Botões de controlo remoto",
+            ),
+            18f, TEXT, bold = true,
+        ))
+        root.addView(text(
+            activity,
+            tr(
+                "Activa o desactiva los botones que quieras ver (se aplica a esta pantalla y al Widget). Útil para ocultar «Abrir maletero» si aparcas pegado a una pared.",
+                "Show or hide individual buttons (applies to this tab and the Home screen widget). Great for hiding 'Open trunk' if you park close to a wall.",
+                "Blende einzelne Tasten ein oder aus (gilt für diese Ansicht und das Widget). Ideal, um „Kofferraum“ beim Parken an einer Wand auszublenden.",
+                "Mostra o nascondi i singoli pulsanti (vale per questa scheda e per il Widget). Ideale per nascondere «Apri bagagliaio» se parcheggi vicino a un muro.",
+                "Mostra ou oculta botões individuais (aplica-se a este ecrã e ao Widget). Útil para ocultar «Abrir bagageira» se estacionas junto a uma parede.",
+            ),
+            12.5f, DIM,
+        ).apply {
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, dp(activity, 6), 0, dp(activity, 12))
+        })
+
+        val scroll = android.widget.ScrollView(activity)
+        val listCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        for ((key, label) in items) {
+            val rowBox = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+                background = rounded(activity, SURFACE_TOP, dp(activity, 14), OUTLINE)
+            }
+            val lblTv = text(activity, label, 14.5f, TEXT, bold = true)
+            val stateTv = TextView(activity).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setPadding(dp(activity, 10), dp(activity, 5), dp(activity, 10), dp(activity, 5))
+            }
+            fun paintRow() {
+                val visible = key !in draftHidden
+                lblTv.alpha = if (visible) 1f else 0.45f
+                stateTv.text = if (visible) {
+                    tr("Visible", "Visible", "Sichtbar", "Visibile", "Visível")
+                } else {
+                    tr("Oculto", "Hidden", "Aus", "Nascosto", "Oculto")
+                }
+                stateTv.setTextColor(if (visible) ON_ACCENT else DIM)
+                stateTv.background = if (visible) {
+                    rounded(activity, ACCENT, dp(activity, 10))
+                } else {
+                    rounded(activity, BG, dp(activity, 10), OUTLINE)
+                }
+            }
+            paintRow()
+            rowBox.addView(lblTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            rowBox.addView(stateTv)
+            rowBox.setOnClickListener {
+                if (key in draftHidden) draftHidden.remove(key) else draftHidden.add(key)
+                paintRow()
+            }
+            listCol.addView(rowBox, lp(activity, top = 7))
+        }
+        scroll.addView(listCol)
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+            height = dp(activity, 330)
+        })
+
+        val saveBtn = pill(
+            activity,
+            tr("Guardar cambios", "Save changes", "Speichern", "Salva modifiche", "Guardar"),
+            primary = true,
+        ) {
+            prefs.hiddenRemoteActions = draftHidden
+            com.headqlink.unit.companion.widget.CompanionWidgetUpdater.forceRefresh(activity)
+            d.dismiss()
+            onRefresh()
+        }
+        val cancelBtn = TextView(activity).apply {
+            text = tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar")
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(DIM)
+            setPadding(dp(activity, 12), dp(activity, 11), dp(activity, 12), dp(activity, 6))
+            setOnClickListener { d.dismiss() }
+        }
+        root.addView(saveBtn, lp(activity, top = 14))
+        root.addView(cancelBtn, lp(activity, top = 4))
+
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val w = (activity.resources.displayMetrics.widthPixels * 0.92f).toInt().coerceAtMost(dp(activity, 430))
+            setLayout(w, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.68f)
+        }
+        d.show()
+    }
+
+    private fun showStyledConfirmDialog(
+        activity: Activity,
+        title: String,
+        message: String,
+        confirmLabel: String,
+        onConfirm: () -> Unit,
+    ) {
+        val d = android.app.Dialog(activity)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 22), dp(activity, 20), dp(activity, 22), dp(activity, 16))
+        }
+        root.addView(text(activity, title, 19f, TEXT, bold = true))
+        root.addView(text(activity, message, 14f, DIM).apply {
+            setLineSpacing(0f, 1.25f)
+            setPadding(0, dp(activity, 8), 0, dp(activity, 16))
+        })
+        root.addView(pill(activity, confirmLabel, primary = true) {
+            d.dismiss()
+            onConfirm()
+        })
+        root.addView(TextView(activity).apply {
+            text = tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar")
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            setTextColor(DIM)
+            setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 6))
+            setOnClickListener { d.dismiss() }
+        }, lp(activity, top = 6))
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val w = (activity.resources.displayMetrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(activity, 420))
+            setLayout(w, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.68f)
+        }
+        d.show()
+    }
+
+    private fun row(ctx: Context, vararg views: TextView) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        views.forEachIndexed { i, v ->
+            addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) leftMargin = dp(ctx, 8) })
+        }
+    }
+
+    private fun showVehicleCatalogDialog(
+        activity: Activity,
+        prefs: CompanionPrefs,
+        curSpec: LeapmotorVehicleCatalog.VehicleSpec,
+        onRefresh: () -> Unit,
+    ) {
+        val d = android.app.Dialog(activity)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(SURFACE)
+                cornerRadius = dp(activity, 24).toFloat()
+                setStroke(dp(activity, 1).coerceAtLeast(2), ACCENT)
+            }
+            setPadding(dp(activity, 18), dp(activity, 18), dp(activity, 18), dp(activity, 14))
+        }
+
+        root.addView(text(
+            activity,
+            tr("🚗 Modelo Leapmotor y Ficha Técnica", "🚗 Leapmotor Model & Tech Specs", "🚗 Leapmotor-Modell & Daten", "🚗 Modello Leapmotor e Scheda", "🚗 Modelo Leapmotor e Ficha Técnica"),
+            17.5f, TEXT, bold = true,
+        ))
+        val z100 = String.format(Locale.getDefault(), "%.2f", curSpec.zeroTo100Sec).trimEnd('0').trimEnd('.', ',')
+        val acLine = "${curSpec.acMode3Label} · M2 ${curSpec.acMode2Label}"
+        val sheet = buildString {
+            appendLine("${curSpec.name} (${curSpec.trim})")
+            appendLine("🔋 ${curSpec.nominalKwh} kWh · WLTP ${curSpec.wltpRangeKm} km · ${curSpec.wltpKwhPer100} kWh/100 km")
+            appendLine("⚡ DC ${curSpec.dcMaxKw.roundToInt()} kW (${curSpec.dcFastLabel}) · OBC ${curSpec.obcMaxKw} kW")
+            appendLine("🔌 AC: $acLine")
+            appendLine("🏎️ ${curSpec.horsePowerCv} CV (${curSpec.motorKw.roundToInt()} kW) · ${curSpec.torqueNm} Nm · ${curSpec.drivetrain} · 0–100 ${z100} s · ${curSpec.topSpeedKmh} km/h")
+            appendLine("📐 ${curSpec.dimensionsMm} · Batalla ${curSpec.wheelbaseMm} mm · Altura libre ${curSpec.groundClearanceMm} mm")
+            append("🧳 Maletero ${curSpec.trunkLiters} · ${curSpec.weightKg} kg · ${curSpec.tyres}")
+        }
+        root.addView(
+            text(activity, sheet, 12.5f, DIM).apply {
+                setLineSpacing(0f, 1.25f)
+                background = rounded(activity, SURFACE_TOP, dp(activity, 14), OUTLINE)
+                setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(activity, 8)
+                    bottomMargin = dp(activity, 10)
+                }
+            },
+        )
+
+        val scroll = android.widget.ScrollView(activity)
+        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val selectedId = prefs.vehicleProfileId
+        val cloudStore = runCatching { com.headqlink.unit.companion.cloud.CarCloudStore(activity) }.getOrNull()
+        val autoSpec = LeapmotorVehicleCatalog.resolveEffective("", cloudStore?.carType(), cloudStore?.profile())
+        val entries: List<Pair<String, String>> = listOf("" to tr("🌐 Automático (según nube / ${autoSpec.name})", "🌐 Automatic (cloud / ${autoSpec.name})", "🌐 Automatisch (${autoSpec.name})", "🌐 Automatico (${autoSpec.name})", "🌐 Automático (${autoSpec.name})")) +
+            LeapmotorVehicleCatalog.ALL.map { s ->
+                val dcBadge = "${s.dcMaxKw.roundToInt()} kW"
+                s.id to "${s.name} · ${s.nominalKwh} kWh · ${s.horsePowerCv} CV · DC $dcBadge"
+            }
+
+        for ((id, label) in entries) {
+            val active = selectedId.equals(id, ignoreCase = true)
+            val rowBtn = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+                background = rounded(activity, if (active) 0xFF0E2C30.toInt() else SURFACE_TOP, dp(activity, 12), if (active) ACCENT else OUTLINE)
+                setOnClickListener {
+                    prefs.vehicleProfileId = id
+                    if (id.isNotBlank()) {
+                        runCatching {
+                            com.headqlink.unit.companion.cloud.CarCloudStore(activity)
+                                .setProfile(LeapmotorVehicleCatalog.cloudStoreProfileFor(id), 0.0)
+                        }
+                    }
+                    d.dismiss()
+                    onRefresh()
+                }
+            }
+            rowBtn.addView(
+                text(activity, (if (active) "✓ " else "") + label, 13f, if (active) ACCENT else TEXT, bold = active),
+            )
+            col.addView(rowBtn, lp(activity, top = 6))
+        }
+        scroll.addView(col)
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+            height = dp(activity, 280)
+        })
+
+        val closeBtn = TextView(activity).apply {
+            text = tr("Cerrar", "Close", "Schließen", "Chiudi", "Fechar")
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(DIM)
+            setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 4))
+            setOnClickListener { d.dismiss() }
+        }
+        root.addView(closeBtn)
+
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout((activity.resources.displayMetrics.widthPixels * 0.92f).roundToInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        d.show()
+    }
+
+    /** Estima la autonomía en km al alcanzar [targetPct] (50–100 %) a partir del SOC y rango actuales. */
+    internal fun estimateRangeAtTargetKm(
+        currentSoc: Double?,
+        currentRangeKm: Double?,
+        targetPct: Int,
+        wltpRangeKm: Int,
+    ): Int? {
+        if (currentSoc == null || currentSoc.isNaN() || currentSoc < 5.0) return null
+        if (currentRangeKm == null || currentRangeKm.isNaN() || currentRangeKm <= 0.0) return null
+        val clampedPct = targetPct.coerceIn(50, 100)
+        val maxKm = (wltpRangeKm * 1.5).roundToInt().coerceAtLeast(1)
+        return ((currentRangeKm * clampedPct) / currentSoc).roundToInt().coerceIn(0, maxKm)
+    }
+
+    /** Barra de batería con degradado + marcador vertical dorado del objetivo ajustable en vivo. */
+    private class BatteryTargetBarView(
+        context: Context,
+        private val socRatio: Float,
+        initialTargetPct: Int,
+        private val fillStartColor: Int,
+        private val fillEndColor: Int,
+    ) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rect = RectF()
+        private var targetRatio: Float = initialTargetPct.coerceIn(50, 100) / 100f
+
+        fun setTargetPct(pct: Int) {
+            targetRatio = pct.coerceIn(50, 100) / 100f
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val radius = h / 2f
+
+            paint.style = Paint.Style.FILL
+            paint.shader = null
+            paint.color = SURFACE_TOP
+            rect.set(0f, 0f, w, h)
+            canvas.drawRoundRect(rect, radius, radius, paint)
+
+            val clampedSoc = socRatio.coerceIn(0f, 1f)
+            if (clampedSoc > 0.005f) {
+                val fillW = (w * clampedSoc).coerceAtLeast(h)
+                paint.shader = LinearGradient(0f, 0f, fillW, 0f, fillStartColor, fillEndColor, Shader.TileMode.CLAMP)
+                rect.set(0f, 0f, fillW, h)
+                canvas.drawRoundRect(rect, radius, radius, paint)
+            }
+
+            paint.shader = null
+            val d = resources.displayMetrics.density
+            val glowHalfW = 3.5f * d
+            val barHalfW = 1.5f * d
+            val limX = (w * targetRatio).coerceIn(glowHalfW, (w - glowHalfW).coerceAtLeast(glowHalfW))
+
+            paint.color = 0x55FFD166.toInt()
+            rect.set(limX - glowHalfW, 0f, limX + glowHalfW, h)
+            canvas.drawRoundRect(rect, glowHalfW, glowHalfW, paint)
+
+            paint.color = GOLD
+            rect.set(limX - barHalfW, 0f, limX + barHalfW, h)
+            canvas.drawRoundRect(rect, barHalfW, barHalfW, paint)
+        }
+    }
+
+    /** Selector integrado en línea 50–100 % con deslizador continuo en tiempo real + chips rápidos 70 / 80 / 90 / 100 %. */
+    @SuppressLint("ClickableViewAccessibility")
+    internal fun buildChargeTargetSelectorRow(
+        activity: Activity,
+        prefs: CompanionPrefs,
+        spec: LeapmotorVehicleCatalog.VehicleSpec,
+        currentSoc: Double?,
+        currentRangeKm: Double?,
+        label: String,
+        chipUnselectedBg: Int = SURFACE_TOP,
+        topPadDp: Int = 4,
+        bottomPadDp: Int = 4,
+        onLiveTargetChange: ((Int) -> Unit)? = null,
+        onRefresh: () -> Unit,
+    ): LinearLayout {
+        var selectedPct = prefs.chargeTargetPct.coerceIn(50, 100)
+        val presets = listOf(70, 80, 90, 100)
+        val box = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(activity, topPadDp), 0, dp(activity, bottomPadDp))
+        }
+        if (topPadDp > 0) {
+            box.addView(
+                View(activity).apply { setBackgroundColor(0x2294B3D4.toInt()) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+                    bottomMargin = dp(activity, 8)
+                },
+            )
+        }
+
+        val headerRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        headerRow.addView(
+            text(activity, "⚡ $label · 50–100 %", 11.5f, DIM, bold = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = dp(activity, 8)
+            },
+        )
+        val targetBadgeTv = text(activity, "", 12.5f, GOLD, bold = true).apply {
+            maxLines = 1
+            gravity = Gravity.END
+        }
+        headerRow.addView(targetBadgeTv)
+        box.addView(headerRow)
+
+        val chipViews = LinkedHashMap<Int, TextView>()
+        fun updateHeaderAndChips(pct: Int) {
+            val estKm = estimateRangeAtTargetKm(currentSoc, currentRangeKm, pct, spec.wltpRangeKm)
+            targetBadgeTv.text = if (estKm != null) "🎯 $pct % · ~$estKm km" else "🎯 $pct %"
+            chipViews.forEach { (presetPct, tv) ->
+                val sel = presetPct == pct
+                tv.setTextColor(if (sel) ON_ACCENT else DIM)
+                tv.background = rounded(activity, if (sel) ACCENT else chipUnselectedBg, dp(activity, 8), if (sel) ACCENT else OUTLINE)
+            }
+        }
+
+        val thumbSize = dp(activity, 20)
+        val thumbDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setSize(thumbSize, thumbSize)
+            setColor(0xFF5B6778.toInt())
+            setStroke(dp(activity, 2).coerceAtLeast(2), 0xFFF1F5F9.toInt())
+        }
+        val seekBar = SeekBar(activity).apply {
+            max = 50
+            progress = selectedPct - 50
+            splitTrack = false
+            thumb = thumbDrawable
+            thumbOffset = thumbSize / 2
+            progressTintList = ColorStateList.valueOf(OK)
+            progressBackgroundTintList = ColorStateList.valueOf(0xFF2D3C4E.toInt())
+            setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6))
+            setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    val nextPct = (50 + p).coerceIn(50, 100)
+                    if (nextPct == selectedPct) return
+                    selectedPct = nextPct
+                    updateHeaderAndChips(nextPct)
+                    onLiveTargetChange?.invoke(nextPct)
+                }
+
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    if (prefs.chargeTargetPct != selectedPct) {
+                        prefs.chargeTargetPct = selectedPct
+                        onRefresh()
+                    }
+                }
+            })
+        }
+        box.addView(seekBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(activity, 2)
+            bottomMargin = dp(activity, 4)
+        })
+
+        val presetRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        presets.forEachIndexed { idx, pctOpt ->
+            val chip = TextView(activity).apply {
+                text = "$pctOpt%"
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setPadding(dp(activity, 4), dp(activity, 4), dp(activity, 4), dp(activity, 4))
+                isClickable = true
+                setOnClickListener {
+                    selectedPct = pctOpt
+                    seekBar.progress = pctOpt - 50
+                    updateHeaderAndChips(pctOpt)
+                    onLiveTargetChange?.invoke(pctOpt)
+                    if (prefs.chargeTargetPct != pctOpt) {
+                        prefs.chargeTargetPct = pctOpt
+                        onRefresh()
+                    }
+                }
+            }
+            chipViews[pctOpt] = chip
+            presetRow.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx < presets.lastIndex) rightMargin = dp(activity, 5)
+            })
+        }
+        box.addView(presetRow)
+        updateHeaderAndChips(selectedPct)
+        return box
+    }
+}

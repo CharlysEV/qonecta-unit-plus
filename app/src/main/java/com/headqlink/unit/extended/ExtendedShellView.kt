@@ -1,0 +1,354 @@
+package com.headqlink.unit.extended
+
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import com.andrerinas.openheadunit.utils.Settings
+import com.headqlink.unit.extended.plus.PlusGamesView
+import com.headqlink.unit.extended.plus.PlusGuideView
+import com.headqlink.unit.extended.plus.PlusHomeAssistantView
+import com.headqlink.unit.extended.plus.PlusKaraokeView
+import com.headqlink.unit.extended.plus.PlusRadioView
+import com.headqlink.unit.extended.plus.PlusSettingsView
+import com.headqlink.unit.extended.plus.PlusTvView
+import com.headqlink.unit.extended.plus.PlusWebView
+
+/**
+ * Contenedor unificado de todas las pantallas de **Qonecta Unit+** (Coche · Radio · TV · Web ·
+ * Juegos · Karaoke · Guía · Casa · Ajustes Qonecta).
+ *
+ * - Crea cada pantalla bajo demanda (lazy) y propaga automáticamente [setCompactMode] para que
+ *   tanto pantalla completa como Pantalla Dividida 50/50 se vean nítidas y sin recortes.
+ * - Gestiona el ciclo de vida estricto (`onShown` / `onHidden` / `destroy`) de cada WebView,
+ *   ExoPlayer de TV y bucle de juegos/karaoke.
+ */
+class ExtendedShellView(
+    context: Context,
+    private val settings: Settings,
+    private val settingsCallbacks: PlusSettingsView.Callbacks,
+    private val onTvTrueFullscreenChanged: (Boolean) -> Unit = {},
+    private val onPickEmuRomFolder: ((android.net.Uri?) -> Unit) -> Unit = { it(null) },
+) : FrameLayout(context) {
+
+    private var carHubView: CarHubView? = null
+    private var radioView: PlusRadioView? = null
+    private var tvView: PlusTvView? = null
+    private var webView: PlusWebView? = null
+    private var gamesView: PlusGamesView? = null
+    private var karaokeView: PlusKaraokeView? = null
+    private var guideView: PlusGuideView? = null
+    private var homeView: PlusHomeAssistantView? = null
+    private var settingsView: PlusSettingsView? = null
+
+    var activeTab: DriverSideRailView.Tab = DriverSideRailView.Tab.CAR
+        private set
+
+    private var hostVisible: Boolean = false
+    private var compactMode: Boolean = false
+    private var lastSnapshot: SafeLeapBatteryProbe.VehicleSnapshot? = null
+
+    // Night Panel (manual from Personalización / long press on ⚙, or automatic at night while driving)
+    private var nightPanelView: NightPanelView? = null
+    private var nightAutoActive = false
+    private var nightAutoDismissed = false
+
+    init {
+        setBackgroundColor(PanelFormat.BG)
+        isClickable = true
+        isFocusable = false
+    }
+
+    fun setCompactMode(compact: Boolean) {
+        if (compactMode == compact) return
+        compactMode = compact
+        carHubView?.setCompactMode(compact)
+        radioView?.setCompactMode(compact)
+        tvView?.setCompactMode(compact)
+        webView?.setCompactMode(compact)
+        karaokeView?.setCompactMode(compact)
+        guideView?.setCompactMode(compact)
+        homeView?.setCompactMode(compact)
+        settingsView?.setCompactMode(compact)
+    }
+
+    fun selectTab(tab: DriverSideRailView.Tab) {
+        val target = if (tab == DriverSideRailView.Tab.AUTO) DriverSideRailView.Tab.CAR else tab
+        if (activeTab == target && viewFor(target) != null) {
+            syncVisibilityAndLifecycle()
+            return
+        }
+        pauseCurrentIfNeeded()
+        activeTab = target
+        ensureCreated(target)
+        syncVisibilityAndLifecycle()
+        lastSnapshot?.let { bind(it) }
+    }
+
+    fun selectCarSubTab(subTab: CarHubView.SubTab) {
+        selectTab(DriverSideRailView.Tab.CAR)
+        carHubView?.selectTab(subTab)
+    }
+
+    fun selectGame(kind: PlusGamesView.GameKind) {
+        selectTab(DriverSideRailView.Tab.GAMES)
+        gamesView?.selectGame(kind)
+    }
+
+    fun setHostVisible(visible: Boolean) {
+        hostVisible = visible
+        syncVisibilityAndLifecycle()
+    }
+
+    fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot, nowMs: Long = System.currentTimeMillis()) {
+        lastSnapshot = snap
+        updateNightAuto(snap)
+        nightPanelView?.bind(snap)
+        when (activeTab) {
+            DriverSideRailView.Tab.CAR -> carHubView?.bind(snap, nowMs)
+            DriverSideRailView.Tab.TV -> tvView?.bindTelemetry(snap)
+            DriverSideRailView.Tab.GAMES -> gamesView?.bindTelemetry(snap)
+            DriverSideRailView.Tab.KARAOKE -> karaokeView?.bindTelemetry(snap)
+            DriverSideRailView.Tab.GUIDE -> guideView?.bindTelemetry(snap)
+            else -> Unit
+        }
+    }
+
+    fun refreshFreshness(nowMs: Long = System.currentTimeMillis()) {
+        if (activeTab == DriverSideRailView.Tab.CAR) {
+            carHubView?.refreshFreshness(nowMs)
+        }
+    }
+
+    fun handleBack(): Boolean {
+        if (activeTab == DriverSideRailView.Tab.WEB) {
+            return webView?.handleBack() == true
+        }
+        if (activeTab == DriverSideRailView.Tab.TV) {
+            return tvView?.handleBack() == true
+        }
+        if (activeTab == DriverSideRailView.Tab.GAMES) {
+            return gamesView?.handleBack() == true
+        }
+        return false
+    }
+
+    /** Night Panel on/off from the rail (long press on ⚙) or from Personalización. */
+    fun toggleNightPanel() {
+        if (nightPanelShowing()) {
+            dismissNightPanel()
+        } else {
+            PanelLook.setNightPanel(context, true)
+            refreshNightPanel()
+        }
+    }
+
+    fun refreshNightPanel() {
+        val show = PanelLook.nightPanelOn || nightAutoActive
+        if (show) {
+            val v = nightPanelView ?: NightPanelView(context) { dismissNightPanel() }.also {
+                nightPanelView = it
+                addView(it, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                it.flashHint()
+            }
+            v.bringToFront()
+            v.visibility = View.VISIBLE
+            lastSnapshot?.let { v.bind(it) }
+        } else {
+            nightPanelView?.let { removeView(it) }
+            nightPanelView = null
+        }
+    }
+
+    private fun nightPanelShowing(): Boolean = nightPanelView != null
+
+    private fun dismissNightPanel() {
+        if (nightAutoActive) {
+            nightAutoActive = false
+            nightAutoDismissed = true
+        }
+        if (PanelLook.nightPanelOn) PanelLook.setNightPanel(context, false)
+        refreshNightPanel()
+    }
+
+    /** Automatic mode: goes dark at night once driving (≥ 20 km/h) and comes back when the car stops. */
+    private fun updateNightAuto(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
+        if (!PanelLook.nightPanelAuto || snap.isDemo || snap.speedKmh.isNaN()) {
+            if (nightAutoActive) {
+                nightAutoActive = false
+                refreshNightPanel()
+            }
+            return
+        }
+        val speed = snap.speedKmh
+        if (speed < NIGHT_STOP_KMH) {
+            nightAutoDismissed = false
+            if (nightAutoActive) {
+                nightAutoActive = false
+                refreshNightPanel()
+            }
+        } else if (!nightAutoActive && !nightAutoDismissed && PanelFormat.isNight && speed >= NIGHT_START_KMH &&
+            activeTab != DriverSideRailView.Tab.TV
+        ) {
+            nightAutoActive = true
+            refreshNightPanel()
+        }
+    }
+
+    /** Reconstruye las vistas activas tras un cambio entre tema Oscuro y Día. */
+    fun rebuildForTheme() {
+        val wasVisible = hostVisible
+        val tab = activeTab
+        val carSub = carHubView?.currentTab
+        setBackgroundColor(PanelFormat.BG)
+        destroy()
+        removeAllViews()
+        nightPanelView = null
+        hostVisible = wasVisible
+        activeTab = tab
+        ensureCreated(tab)
+        if (tab == DriverSideRailView.Tab.CAR && carSub != null) {
+            carHubView?.selectTab(carSub)
+        }
+        syncVisibilityAndLifecycle()
+        lastSnapshot?.let { bind(it) }
+        refreshNightPanel()
+    }
+
+    fun destroy() {
+        hostVisible = false
+        carHubView?.destroy(); carHubView = null
+        radioView?.destroy(); radioView = null
+        tvView?.destroy(); tvView = null
+        webView?.destroy(); webView = null
+        gamesView?.destroy(); gamesView = null
+        karaokeView?.destroy(); karaokeView = null
+        guideView?.destroy(); guideView = null
+        homeView?.destroy(); homeView = null
+        settingsView = null
+    }
+
+    private fun ensureCreated(tab: DriverSideRailView.Tab): View {
+        val match = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        return when (tab) {
+            DriverSideRailView.Tab.CAR, DriverSideRailView.Tab.AUTO -> {
+                carHubView ?: CarHubView(
+                    context = context,
+                    settings = settings,
+                    onVariantChanged = { settingsCallbacks.onExtendedSettingsChanged() },
+                ).also {
+                    it.setCompactMode(compactMode)
+                    carHubView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.RADIO -> {
+                radioView ?: PlusRadioView(context, settings).also {
+                    it.setCompactMode(compactMode)
+                    radioView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.TV -> {
+                tvView ?: PlusTvView(context, settings, onTvTrueFullscreenChanged).also {
+                    it.setCompactMode(compactMode)
+                    tvView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.WEB -> {
+                webView ?: PlusWebView(context, settings, onTvTrueFullscreenChanged).also {
+                    it.setCompactMode(compactMode)
+                    webView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.GAMES -> {
+                gamesView ?: PlusGamesView(
+                    context = context,
+                    settings = settings,
+                    onPickEmuRomFolder = onPickEmuRomFolder,
+                    onFullscreenChanged = onTvTrueFullscreenChanged,
+                ).also {
+                    gamesView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.KARAOKE -> {
+                karaokeView ?: PlusKaraokeView(context, settings, onTvTrueFullscreenChanged).also {
+                    it.setCompactMode(compactMode)
+                    karaokeView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.GUIDE -> {
+                guideView ?: PlusGuideView(context, settings).also {
+                    it.setCompactMode(compactMode)
+                    guideView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.HOME -> {
+                homeView ?: PlusHomeAssistantView(context, settings).also {
+                    it.setCompactMode(compactMode)
+                    homeView = it
+                    addView(it, match)
+                }
+            }
+            DriverSideRailView.Tab.SETTINGS -> {
+                settingsView ?: PlusSettingsView(context, settings, settingsCallbacks).also {
+                    it.setCompactMode(compactMode)
+                    settingsView = it
+                    addView(it, match)
+                }
+            }
+        }
+    }
+
+    private fun viewFor(tab: DriverSideRailView.Tab): View? = when (tab) {
+        DriverSideRailView.Tab.CAR, DriverSideRailView.Tab.AUTO -> carHubView
+        DriverSideRailView.Tab.RADIO -> radioView
+        DriverSideRailView.Tab.TV -> tvView
+        DriverSideRailView.Tab.WEB -> webView
+        DriverSideRailView.Tab.GAMES -> gamesView
+        DriverSideRailView.Tab.KARAOKE -> karaokeView
+        DriverSideRailView.Tab.GUIDE -> guideView
+        DriverSideRailView.Tab.HOME -> homeView
+        DriverSideRailView.Tab.SETTINGS -> settingsView
+    }
+
+    private fun pauseCurrentIfNeeded() {
+        carHubView?.setHostVisible(false)
+        radioView?.onHidden()
+        tvView?.onHidden()
+        webView?.onHidden()
+        gamesView?.onHidden()
+        karaokeView?.onHidden()
+        guideView?.onHidden()
+        homeView?.onHidden()
+    }
+
+    private fun syncVisibilityAndLifecycle() {
+        val activeView = ensureCreated(activeTab)
+        val allViews = listOfNotNull(carHubView, radioView, tvView, webView, gamesView, karaokeView, guideView, homeView, settingsView)
+        for (v in allViews) {
+            v.visibility = if (v === activeView) View.VISIBLE else View.GONE
+        }
+
+        carHubView?.setHostVisible(hostVisible && activeTab == DriverSideRailView.Tab.CAR)
+        if (hostVisible && activeTab == DriverSideRailView.Tab.RADIO) radioView?.onShown() else radioView?.onHidden()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.TV) tvView?.onShown() else tvView?.onHidden()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.WEB) webView?.onShown() else webView?.onHidden()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.GAMES) gamesView?.onShown() else gamesView?.onHidden()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.KARAOKE) karaokeView?.onShown() else karaokeView?.onHidden()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.GUIDE) guideView?.onShown() else guideView?.onHidden()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) settingsView?.onShown()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.HOME) homeView?.onShown() else homeView?.onHidden()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) settingsView?.onShown()
+    }
+
+    private companion object {
+        const val NIGHT_START_KMH = 20.0
+        const val NIGHT_STOP_KMH = 3.0
+    }
+}

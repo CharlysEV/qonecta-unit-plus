@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/qc_widget_bg"
+    android:clipToOutline="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingStart="10dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="10dp"
+    tools:targetApi="31">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/qc_w_open_car"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/qc_w_cycle_bg"
+            android:contentDescription="Mi coche"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/qc_ln_car"
+            android:tint="@color/qc_accent" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:id="@+id/qc_w_link_cycle"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/qc_w_cycle_bg"
+            android:contentDescription="Cambiar transporte"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/qc_ln_auto"
+            android:tint="@color/qc_accent" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/qc_w_power"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@drawable/qc_w_press"
+        android:padding="2dp">
+
+        <ImageView
+            android:id="@+id/qc_w_power_icon"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:maxWidth="96dp"
+            android:maxHeight="96dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/qc_w_power_off" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/qc_w_title"
+        style="@style/QC.Widget.Title"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:maxLines="2"
+        android:text="En espera"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/qc_w_detail"
+        style="@style/QC.Widget.Detail"
+        android:gravity="center"
+        android:text="Toca para conectar"
+        android:textSize="12sp" />
+</LinearLayout>

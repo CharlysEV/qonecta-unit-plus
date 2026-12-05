@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="sc_climate"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_charge"
+        android:shortcutShortLabel="@string/sc_climate_short"
+        android:shortcutLongLabel="@string/sc_climate_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.headqlink.unit.companion"
+            android:targetClass="com.headqlink.unit.companion.MainActivity">
+            <extra android:name="shortcut_order" android:value="climate" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_lock"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_charge"
+        android:shortcutShortLabel="@string/sc_lock_short"
+        android:shortcutLongLabel="@string/sc_lock_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.headqlink.unit.companion"
+            android:targetClass="com.headqlink.unit.companion.MainActivity">
+            <extra android:name="shortcut_order" android:value="lock" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_trunk"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_charge"
+        android:shortcutShortLabel="@string/sc_trunk_short"
+        android:shortcutLongLabel="@string/sc_trunk_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.headqlink.unit.companion"
+            android:targetClass="com.headqlink.unit.companion.MainActivity">
+            <extra android:name="shortcut_order" android:value="trunk" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_find"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_charge"
+        android:shortcutShortLabel="@string/sc_find_short"
+        android:shortcutLongLabel="@string/sc_find_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.headqlink.unit.companion"
+            android:targetClass="com.headqlink.unit.companion.MainActivity">
+            <extra android:name="shortcut_order" android:value="find" />
+        </intent>
+    </shortcut>
+</shortcuts>

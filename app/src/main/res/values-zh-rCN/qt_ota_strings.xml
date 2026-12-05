@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Companion OTA progress messages (generated). -->
+<resources>
+    <string name="qt_ota_wifi">正在通过 Wi-Fi 接收：%1$s%%…</string>
+    <string name="qt_ota_bt_start">正在通过蓝牙接收 APK…</string>
+    <string name="qt_ota_bt">正在通过蓝牙接收：%1$s%%…</string>
+    <string name="qt_ota_verifying">正在校验 SHA-256 完整性…</string>
+    <string name="qt_ota_sha_mismatch">⚠️ SHA-256 校验不一致，文件已丢弃。</string>
+    <string name="qt_ota_error">⚠️ 更新出错：%1$s</string>
+</resources>

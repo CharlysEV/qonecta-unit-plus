@@ -1,0 +1,616 @@
+package com.headqlink.unit.extended.plus
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.Settings
+import com.headqlink.unit.bridgehost.PhoneInternetRoute
+import com.headqlink.unit.extended.PanelFormat
+import com.headqlink.unit.extended.PanelScale
+import com.headqlink.unit.extended.PanelScale.setScaledTextSize
+import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
+import com.headqlink.unit.extended.PanelLook
+
+/**
+ * Navegador Web Inteligente + Portal de accesos rápidos de **Qonecta Unit+**:
+ * - Portada con tarjetas 2.5K (YouTube, Netflix, Prime Video, Disney+, Twitch, Spotify Web,
+ *   ABRP, Electromaps, Chargemap, Wikipedia, Google y Foro LPMFF).
+ * - Bloqueador ligero de anuncios/rastreadores con contador en vivo, botón Modo Escritorio y Pantalla Completa.
+ * - Seguridad LeapOS: el WebView solo vive en primer plano, pausa al ocultarse y se destruye limpiamente.
+ */
+class PlusWebView(
+    context: Context,
+    private val settings: Settings,
+    private val onFullscreenChanged: (Boolean) -> Unit = {},
+) : LinearLayout(context) {
+
+    private data class QuickTile(val title: String, val subtitle: String, val url: String, val c1: Int, val c2: Int)
+
+    private val sf = PanelScale.factor(context)
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val blockedCount = AtomicInteger(0)
+
+    /** When the current main-frame load started (elapsedRealtime), 0 if none is pending: for the report. */
+    private var pageStartMs = 0L
+
+    private val toolbar: LinearLayout
+    private val urlInput: EditText
+    private val adBlockPill: TextView
+    private lateinit var desktopBtn: TextView
+    private lateinit var ytQualityBtn: TextView
+    private val exitFullscreenPill: TextView
+    private val progressBar: ProgressBar
+    private val contentHost: FrameLayout
+    private val homeGridScroll: ScrollView
+    private lateinit var homeGrid: GridLayout
+    private var webView: WebView? = null
+
+    private var showingHome = true
+    private var desktopMode = prefs.getBoolean(KEY_DESKTOP, false)
+    private var ytQuality = prefs.getInt(KEY_YT_QUALITY, 0)
+    private var pageFullscreen = false
+    private var customVideoView: View? = null
+    private var customVideoCallback: WebChromeClient.CustomViewCallback? = null
+    private var compactMode = false
+    private var destroyed = false
+
+    private val quickTiles = listOf(
+        QuickTile("YouTube", context.getString(R.string.qy_web_yt), "https://m.youtube.com", 0xFFFF2D55.toInt(), 0xFFB91C1C.toInt()),
+        QuickTile("Netflix", context.getString(R.string.qy_web_netflix), "https://www.netflix.com", 0xFFE50914.toInt(), 0xFF7F1D1D.toInt()),
+        QuickTile("Prime Video", "Amazon Prime", "https://www.primevideo.com", 0xFF00A8E1.toInt(), 0xFF1E3A8A.toInt()),
+        QuickTile("Disney+", context.getString(R.string.qy_web_disney), "https://www.disneyplus.com", 0xFF2563EB.toInt(), 0xFF1E1B4B.toInt()),
+        QuickTile("Twitch", context.getString(R.string.qy_web_twitch), "https://m.twitch.tv", 0xFF9146FF.toInt(), 0xFF4C1D95.toInt()),
+        QuickTile("Spotify Web", context.getString(R.string.qy_web_spotify), "https://open.spotify.com", 0xFF1DB954.toInt(), 0xFF065F46.toInt()),
+        QuickTile("ABRP", context.getString(R.string.qy_web_ev_planner), "https://abetterrouteplanner.com", 0xFF00E5C7.toInt(), 0xFF0F766E.toInt()),
+        QuickTile("Electromaps", context.getString(R.string.qy_web_ev_chargers), "https://www.electromaps.com/mapa", 0xFF10B981.toInt(), 0xFF064E3B.toInt()),
+        QuickTile("Chargemap", context.getString(R.string.qy_web_eu_map), "https://chargemap.com/map", 0xFF38BDF8.toInt(), 0xFF0369A1.toInt()),
+        QuickTile("Google", context.getString(R.string.qy_web_search), "https://www.google.com", 0xFF4285F4.toInt(), 0xFF1D4ED8.toInt()),
+        QuickTile("Wikipedia", context.getString(R.string.qy_web_wiki), "https://es.wikipedia.org", 0xFF64748B.toInt(), 0xFF1E293B.toInt()),
+        QuickTile(context.getString(R.string.qy_web_forum), context.getString(R.string.qy_web_community), "https://www.lpmff.de", 0xFFF59E0B.toInt(), 0xFFB45309.toInt()),
+    )
+
+    init {
+        orientation = VERTICAL
+        setBackgroundColor(PanelFormat.BG)
+        setPadding(u(16), u(12), u(16), u(14))
+        isClickable = true
+
+        // Barra superior del navegador
+        toolbar = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(10), u(8), u(10), u(8))
+            background = cardBg(PanelFormat.SURFACE)
+        }
+        toolbar.addView(navBtn("🏠") { showHome() })
+        toolbar.addView(navBtn("◀") { if (webView?.canGoBack() == true) webView?.goBack() else showHome() })
+        toolbar.addView(navBtn("▶") { if (webView?.canGoForward() == true) webView?.goForward() })
+        toolbar.addView(navBtn("↻") { webView?.reload() })
+
+        urlInput = EditText(context).apply {
+            hint = context.getString(R.string.qu_plus_web_hint)
+            setTextColor(PanelFormat.TEXT)
+            setHintTextColor(PanelFormat.FAINT)
+            setScaledTextSize(sf, 15.5f)
+            setSingleLine(true)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = PanelLook.corner(u(14).toFloat())
+                setColor(PanelFormat.SURFACE_HI)
+                setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
+            }
+            setPadding(u(14), u(8), u(14), u(8))
+            imeOptions = EditorInfo.IME_ACTION_GO
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                    openUrl(PlusAdBlocker.resolveInputToUrl(text.toString()))
+                    true
+                } else false
+            }
+        }
+        toolbar.addView(urlInput, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = u(8)
+            marginEnd = u(8)
+        })
+
+        adBlockPill = pillBtn("🛡 ON", accent = settings.webAdBlockEnabled) {
+            settings.webAdBlockEnabled = !settings.webAdBlockEnabled
+            updateAdBlockPill()
+        }
+        toolbar.addView(adBlockPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
+
+        ytQualityBtn = pillBtn(ytQualityLabel(), accent = ytQuality > 0) {
+            val choices = intArrayOf(0, 360, 480, 720)
+            ytQuality = choices[(choices.indexOf(ytQuality).coerceAtLeast(0) + 1) % choices.size]
+            prefs.edit().putInt(KEY_YT_QUALITY, ytQuality).apply()
+            ytQualityBtn.text = ytQualityLabel()
+            stylePill(ytQualityBtn, ytQuality > 0)
+            webView?.evaluateJavascript(PlusWebScripts.youtubeQualityJs(ytQuality), null)
+        }
+        toolbar.addView(ytQualityBtn, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
+
+        desktopBtn = pillBtn("🖥", accent = desktopMode) {
+            desktopMode = !desktopMode
+            prefs.edit().putBoolean(KEY_DESKTOP, desktopMode).apply()
+            applyUserAgent()
+            webView?.reload()
+            stylePill(desktopBtn, desktopMode)
+        }
+        toolbar.addView(desktopBtn, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
+
+        toolbar.addView(pillBtn("⛶", accent = false) { if (!showingHome) setPageFullscreen(true) })
+
+        addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+        progressBar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.INVISIBLE
+        }
+        addView(progressBar, LayoutParams(LayoutParams.MATCH_PARENT, u(3).coerceAtLeast(3)).apply {
+            topMargin = u(4)
+            bottomMargin = u(6)
+        })
+
+        contentHost = FrameLayout(context)
+        homeGridScroll = buildHomeGrid()
+        contentHost.addView(homeGridScroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(contentHost, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // Same exit as TV / karaoke fullscreen: a pill on top of the page, always reachable.
+        exitFullscreenPill = pillBtn(context.getString(R.string.qy_web_exit_full), accent = true) { exitFullscreen() }.apply {
+            visibility = View.GONE
+            elevation = u(8).toFloat()
+        }
+        contentHost.addView(
+            exitFullscreenPill,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+                topMargin = u(10)
+                marginEnd = u(14)
+            },
+        )
+
+        updateAdBlockPill()
+    }
+
+    fun setCompactMode(compact: Boolean) {
+        if (compactMode == compact) return
+        compactMode = compact
+        val pad = if (compact) u(10) else u(16)
+        setPadding(pad, u(10), pad, u(10))
+        rebuildQuickGrid(if (compact) 3 else if (resources.displayMetrics.widthPixels >= 2000) 4 else 3)
+    }
+
+    fun onShown() {
+        if (!showingHome) {
+            webView?.onResume()
+            webView?.resumeTimers()
+        }
+    }
+
+    fun onHidden() {
+        exitFullscreen()
+        webView?.onPause()
+        webView?.pauseTimers()
+    }
+
+    fun handleBack(): Boolean {
+        if (customVideoView != null || pageFullscreen) {
+            exitFullscreen()
+            return true
+        }
+        if (!showingHome) {
+            if (webView?.canGoBack() == true) {
+                webView?.goBack()
+            } else {
+                showHome()
+            }
+            return true
+        }
+        return false
+    }
+
+    fun destroy() {
+        exitFullscreen()
+        destroyed = true
+        val w = webView ?: return
+        webView = null
+        contentHost.removeView(w)
+        runCatching {
+            w.stopLoading()
+            w.onPause()
+            w.destroy()
+        }
+    }
+
+    private fun buildHomeGrid(): ScrollView {
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val wrap = LinearLayout(context).apply {
+            orientation = VERTICAL
+            setPadding(u(4), u(6), u(4), u(12))
+        }
+        wrap.addView(
+            TextView(context).apply {
+                text = context.getString(R.string.qu_plus_web_quick_title)
+                setTextColor(PanelFormat.TEXT)
+                setScaledTextSize(sf, 20f)
+                typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+            },
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(12) },
+        )
+
+        val cols = if (resources.displayMetrics.widthPixels >= 2000) 4 else 3
+        homeGrid = GridLayout(context).apply {
+            columnCount = cols
+        }
+        rebuildQuickGrid(cols)
+        continueCard = buildContinueCard()
+        wrap.addView(continueCard, LayoutParams(LayoutParams.MATCH_PARENT, u(64)).apply { bottomMargin = u(10) })
+        refreshContinueCard()
+        wrap.addView(homeGrid, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        scroll.addView(wrap)
+        return scroll
+    }
+
+    private lateinit var continueCard: LinearLayout
+    private lateinit var continueText: TextView
+
+    /** «Seguir donde lo dejaste»: the last page opened, like the 0.1.6 browser. */
+    private fun buildContinueCard(): LinearLayout = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(u(16), 0, u(16), 0)
+        isClickable = true
+        background = cardBg(PanelFormat.SURFACE_HI)
+        continueText = TextView(context).apply {
+            setTextColor(PanelFormat.TEXT)
+            setScaledTextSize(sf, 16f)
+            typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        addView(continueText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        setOnClickListener { prefs.getString(KEY_LAST_URL, null)?.let { openUrl(it) } }
+    }
+
+    private fun refreshContinueCard() {
+        if (!::continueCard.isInitialized) return
+        val last = prefs.getString(KEY_LAST_URL, null)
+        if (last.isNullOrBlank()) {
+            continueCard.visibility = View.GONE
+            return
+        }
+        val host = runCatching { android.net.Uri.parse(last).host?.removePrefix("www.")?.removePrefix("m.") }.getOrNull() ?: last
+        continueText.text = context.getString(R.string.qy_web_resume, host)
+        continueCard.visibility = View.VISIBLE
+    }
+
+    private fun rebuildQuickGrid(cols: Int) {
+        homeGrid.removeAllViews()
+        homeGrid.columnCount = cols
+        for (tile in quickTiles) {
+            val card = LinearLayout(context).apply {
+                orientation = VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(u(14), u(14), u(14), u(14))
+                isClickable = true
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(tile.c1, tile.c2)).apply {
+                    cornerRadius = PanelLook.corner(u(18).toFloat())
+                    setStroke(u(1).coerceAtLeast(1), 0x44FFFFFF)
+                }
+                setOnClickListener { openUrl(tile.url) }
+            }
+            card.addView(
+                TextView(context).apply {
+                    text = tile.title
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setScaledTextSize(sf, 17.5f)
+                    typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+            )
+            card.addView(
+                TextView(context).apply {
+                    text = tile.subtitle
+                    setTextColor(0xDDFFFFFF.toInt())
+                    setScaledTextSize(sf, 13.5f)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) },
+            )
+            val glp = GridLayout.LayoutParams().apply {
+                width = 0
+                height = u(96)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(u(5), u(5), u(5), u(5))
+            }
+            homeGrid.addView(card, glp)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun ensureWebView(): WebView {
+        webView?.let { return it }
+        val w = WebView(context).apply {
+            setBackgroundColor(Color.parseColor("#0A0E14"))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    progressBar.progress = newProgress
+                    progressBar.visibility = when {
+                        pageFullscreen -> View.GONE
+                        newProgress in 1..99 -> View.VISIBLE
+                        else -> View.INVISIBLE
+                    }
+                }
+
+                // YouTube's ⛶ (and any HTML5 video's fullscreen) hands us its video view here;
+                // without this the button does nothing in a WebView.
+                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                    if (view == null || destroyed) {
+                        callback?.onCustomViewHidden()
+                        return
+                    }
+                    customVideoView?.let { contentHost.removeView(it) }
+                    customVideoView = view
+                    customVideoCallback = callback
+                    view.setBackgroundColor(Color.BLACK)
+                    contentHost.addView(view, contentHost.indexOfChild(exitFullscreenPill), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    setPageFullscreen(true)
+                }
+
+                override fun onHideCustomView() {
+                    removeCustomVideo(notifyPage = false)
+                    setPageFullscreen(false)
+                }
+
+                // Netflix, Prime Video, Disney+… need Widevine (protected media); nothing else is granted.
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    val req = request ?: return
+                    if (req.resources.contains(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) {
+                        req.grant(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
+                    } else {
+                        req.deny()
+                    }
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    if (!url.isNullOrBlank() && url.startsWith("http")) prefs.edit().putString(KEY_LAST_URL, url).apply()
+                    if (this@PlusWebView.settings.webAdBlockEnabled) view?.evaluateJavascript(PlusWebScripts.ADBLOCK_JS, null)
+                    pageStartMs = android.os.SystemClock.elapsedRealtime()
+                }
+
+                // #116: pages that "sometimes don't load" left nothing in the report. Log the main
+                // frame only (host, never the full address), with the time and the route it took.
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame != true) return
+                    AppLog.w(
+                        "PlusWeb: page ${hostOf(request.url?.toString())} failed: " +
+                            "${error?.errorCode} ${error?.description} after ${pageElapsedMs()} ms (${routeTag()})",
+                    )
+                }
+
+                override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    if (request?.isForMainFrame != true) return
+                    AppLog.w("PlusWeb: page ${hostOf(request.url?.toString())} HTTP ${errorResponse?.statusCode} (${routeTag()})")
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (pageStartMs > 0L) {
+                        AppLog.i("PlusWeb: page ${hostOf(url)} finished in ${pageElapsedMs()} ms (${routeTag()})")
+                        pageStartMs = 0L
+                    }
+                    if (!url.isNullOrBlank()) urlInput.setText(url)
+                    if (this@PlusWebView.settings.webAdBlockEnabled) view?.evaluateJavascript(PlusWebScripts.ADBLOCK_JS, null)
+                    if (isYouTube(url) && ytQuality > 0) view?.evaluateJavascript(PlusWebScripts.youtubeQualityJs(ytQuality), null)
+                }
+
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    if (this@PlusWebView.settings.webAdBlockEnabled && PlusAdBlocker.isBlockedUrl(request?.url?.toString())) {
+                        val n = blockedCount.incrementAndGet()
+                        post { if (!destroyed) adBlockPill.text = "🛡 $n" }
+                        return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+            }
+        }
+        webView = w
+        // The browser runs on the car's own WebView, which the car maker may never update: log it,
+        // since an old engine is the usual reason pages feel slow here and fast in Qonecta+.
+        runCatching {
+            val pkg = if (android.os.Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage() else null
+            com.andrerinas.openheadunit.utils.AppLog.i(
+                "PlusWeb: WebView engine ${pkg?.packageName ?: "?"} ${pkg?.versionName ?: "?"} · UA ${WebSettings.getDefaultUserAgent(context)}",
+            )
+        }
+        applyUserAgent()
+        contentHost.addView(w, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        return w
+    }
+
+    private fun openUrl(url: String) {
+        if (destroyed) return
+        showingHome = false
+        homeGridScroll.visibility = View.GONE
+        val w = ensureWebView()
+        w.visibility = View.VISIBLE
+        w.onResume()
+        w.resumeTimers()
+        urlInput.setText(url)
+        w.loadUrl(url)
+    }
+
+    private fun showHome() {
+        exitFullscreen()
+        refreshContinueCard()
+        showingHome = true
+        webView?.onPause()
+        webView?.visibility = View.GONE
+        homeGridScroll.visibility = View.VISIBLE
+        progressBar.visibility = View.INVISIBLE
+        urlInput.setText("")
+    }
+
+    /**
+     * Page fullscreen: the toolbar goes and the page (or the video) fills the tab; in 50/50 it fills
+     * its half, otherwise the side rail hides too, like TV and karaoke.
+     */
+    private fun setPageFullscreen(full: Boolean) {
+        if (pageFullscreen == full || destroyed) return
+        pageFullscreen = full
+        toolbar.visibility = if (full) View.GONE else View.VISIBLE
+        progressBar.visibility = if (full) View.GONE else View.INVISIBLE
+        if (full) setPadding(0, 0, 0, 0) else {
+            val pad = if (compactMode) u(10) else u(16)
+            setPadding(pad, u(10), pad, u(10))
+        }
+        exitFullscreenPill.visibility = if (full) View.VISIBLE else View.GONE
+        exitFullscreenPill.bringToFront()
+        if (!compactMode || !full) onFullscreenChanged(full)
+        requestLayout()
+    }
+
+    private fun exitFullscreen() {
+        removeCustomVideo(notifyPage = true)
+        setPageFullscreen(false)
+    }
+
+    private fun removeCustomVideo(notifyPage: Boolean) {
+        val v = customVideoView ?: return
+        customVideoView = null
+        contentHost.removeView(v)
+        val cb = customVideoCallback
+        customVideoCallback = null
+        // Tells the page its video left fullscreen (only when we, not the page, ended it).
+        if (notifyPage) runCatching { cb?.onCustomViewHidden() }
+    }
+
+    private fun ytQualityLabel() = "🎬 " + if (ytQuality == 0) "Auto" else "${ytQuality}p"
+
+    private fun hostOf(url: String?): String =
+        runCatching { android.net.Uri.parse(url ?: "").host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "?"
+
+    private fun pageElapsedMs(): Long =
+        if (pageStartMs > 0L) android.os.SystemClock.elapsedRealtime() - pageStartMs else -1L
+
+    /** Which internet the page used: the phone's (Companion gateway) or the car's own. */
+    private fun routeTag(): String = if (PhoneInternetRoute.isActive) "via=phone-gateway" else "via=car"
+
+    private fun isYouTube(url: String?): Boolean {
+        val host = runCatching { android.net.Uri.parse(url ?: "").host?.lowercase() }.getOrNull() ?: return false
+        return host == "youtu.be" || host.endsWith("youtube.com")
+    }
+
+    private fun applyUserAgent() {
+        val w = webView ?: return
+        w.settings.userAgentString = if (desktopMode) {
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        } else {
+            WebSettings.getDefaultUserAgent(context)
+        }
+    }
+
+    private fun updateAdBlockPill() {
+        val on = settings.webAdBlockEnabled
+        val n = blockedCount.get()
+        adBlockPill.text = if (on) (if (n > 0) "🛡 $n" else "🛡 ON") else "🛡 OFF"
+        stylePill(adBlockPill, on)
+    }
+
+    private fun navBtn(label: String, onClick: () -> Unit): TextView = TextView(context).apply {
+        text = label
+        setTextColor(PanelFormat.TEXT)
+        setScaledTextSize(sf, 17f)
+        gravity = Gravity.CENTER
+        val sz = u(38)
+        layoutParams = LayoutParams(sz, sz).apply { marginEnd = u(5) }
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(PanelFormat.SURFACE_HI)
+        }
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun pillBtn(label: String, accent: Boolean, onClick: () -> Unit): TextView = TextView(context).apply {
+        text = label
+        setScaledTextSize(sf, 14f)
+        typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        setPadding(u(12), u(8), u(12), u(8))
+        isClickable = true
+        stylePill(this, accent)
+        setOnClickListener { onClick() }
+    }
+
+    private fun stylePill(tv: TextView, accent: Boolean) {
+        tv.setTextColor(if (accent) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
+        tv.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = PanelLook.corner(u(16).toFloat())
+            if (accent) setColor(PanelFormat.TAB_ACTIVE_BG)
+            else {
+                setColor(PanelFormat.SURFACE_HI)
+                setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
+            }
+        }
+    }
+
+    private fun cardBg(color: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = PanelLook.corner(u(16).toFloat())
+        setColor(color)
+        setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
+    }
+
+    private fun u(v: Int): Int = (v * sf).roundToInt()
+
+    private companion object {
+        const val PREFS = "qu_plus_web"
+        const val KEY_LAST_URL = "last_url"
+        const val KEY_DESKTOP = "desktop_mode"
+        const val KEY_YT_QUALITY = "yt_quality"
+    }
+}

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qonecta look: themes, home-screen editor, background and start-on-boot notice. Generated: keep the six languages in step. -->
+<resources>
+    <string name="ql_font_system">System</string>
+    <string name="ql_font_road">Straße</string>
+    <string name="ql_font_legible">Gut lesbar</string>
+    <string name="ql_font_sport">Sport</string>
+    <string name="ql_font_tech">Technisch</string>
+    <string name="ql_theme_title">Design</string>
+    <string name="ql_theme_custom">Eigenes</string>
+    <string name="ql_theme_qonecta">Qonecta</string>
+    <string name="ql_theme_qonecta_desc">Das ursprüngliche Aussehen.</string>
+    <string name="ql_theme_cabin">Cockpit</string>
+    <string name="ql_theme_cabin_desc">Schrift wie auf Verkehrsschildern, C10-Cyan und kantigere Ecken.</string>
+    <string name="ql_theme_legible">Groß &amp; klar</string>
+    <string name="ql_theme_legible_desc">Die am leichtesten lesbare Schrift, alles eine Nummer größer.</string>
+    <string name="ql_theme_night">Bernstein-Nacht</string>
+    <string name="ql_theme_night_desc">Bernstein-Akzent und Straßenschild-Schrift: schont die Augen bei Nachtfahrten.</string>
+    <string name="ql_theme_sport">Sport</string>
+    <string name="ql_theme_sport_desc">Rennsport-Schrift, roter Akzent und kantige Ecken.</string>
+    <string name="ql_theme_minimal">Minimal</string>
+    <string name="ql_theme_minimal_desc">Schmale Schrift, Wörter statt Symbole und runde Ecken.</string>
+    <string name="ql_theme_section_single">Einzeln anpassen</string>
+    <string name="ql_opt_font">Schrift</string>
+    <string name="ql_opt_icons">Symbole</string>
+    <string name="ql_opt_corners">Ecken</string>
+    <string name="ql_opt_accent">Farbe</string>
+    <string name="ql_opt_size">Größe</string>
+    <string name="ql_icons_emoji">Emoji</string>
+    <string name="ql_icons_line">Linien</string>
+    <string name="ql_icons_text">Nur Text</string>
+    <string name="ql_corner_rounded">Abgerundet</string>
+    <string name="ql_corner_sport">Kantig</string>
+    <string name="ql_corner_capsule">Kapsel</string>
+    <string name="ql_bg_title">Hintergrund</string>
+    <string name="ql_bg_none">Keiner</string>
+    <string name="ql_bg_aurora">Nachtlicht</string>
+    <string name="ql_bg_road">Straße</string>
+    <string name="ql_bg_contour">Karte</string>
+    <string name="ql_bg_image">Dein Bild</string>
+    <string name="ql_bg_pick">Bild auswählen…</string>
+    <string name="ql_bg_pick_hint">Von einem USB-Stick oder dem Fahrzeugspeicher.</string>
+    <string name="ql_bg_dim" formatted="true">Abdunkeln: %1$d %%</string>
+    <string name="ql_bg_failed">Das Bild konnte nicht geöffnet werden.</string>
+    <string name="ql_bg_no_picker">Das Fahrzeug hat keine Dateiauswahl für Bilder.</string>
+    <string name="ql_edit_title">Startseite bearbeiten</string>
+    <string name="ql_edit_hint">Auge antippen zum Ein- oder Ausblenden. Halten und ziehen zum Verschieben.</string>
+    <string name="ql_edit_theme">Design</string>
+    <string name="ql_edit_background">Hintergrund</string>
+    <string name="ql_edit_reset">Zurücksetzen</string>
+    <string name="ql_edit_done">Fertig</string>
+    <string name="ql_edit_reset_title">Startseite zurücksetzen?</string>
+    <string name="ql_edit_reset_msg">Alles wird wieder angezeigt, in der ursprünglichen Reihenfolge und ohne Hintergrund. Das Design bleibt.</string>
+    <string name="ql_btn_files">Dateien</string>
+    <string name="ql_btn_coffee">Kaffee</string>
+    <string name="ql_home_customize">Startseite anpassen</string>
+    <string name="ql_home_customize_desc">Schaltflächen ein- und ausblenden, verschieben und einen Hintergrund wählen. Geht auch mit langem Druck auf die Startseite.</string>
+    <string name="ql_theme_row_desc">Schrift, Farbe, Ecken, Symbole und Größe der Startseite. Das Extended-Panel wird separat angepasst.</string>
+    <string name="ql_theme_row_desc_panel">Schrift, Farbe, Ecken, Ränder und Größe des Extended-Panels. Die Startseite wird separat angepasst.</string>
+    <string name="ql_startup_autostart_on">Unit+ öffnet sich beim Start des Fahrzeugs von selbst.</string>
+    <string name="ql_startup_autostart_title">Beim Fahrzeugstart von selbst öffnen</string>
+    <string name="ql_startup_autostart_overlay">Damit sich Unit+ beim Fahrzeugstart von selbst öffnet, braucht es die Berechtigung, über anderen Apps angezeigt zu werden.</string>
+    <string name="ql_startup_autostart_grant">Erlauben</string>
+    <string name="ql_startup_autostart_later">Nicht jetzt</string>
+</resources>

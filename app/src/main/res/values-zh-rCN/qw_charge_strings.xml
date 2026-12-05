@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Charge tab: curve headline, power unit, AC/DC, battery temperature (generated). -->
+<resources>
+    <string name="qw_hp_unit">马力</string>
+    <string name="qw_reev_name">增程版 (REEV)</string>
+    <string name="qw_dc_curve_headline">直流曲线 · %1$s（峰值 %2$d kW）</string>
+    <string name="qw_peak_ref">参考峰值 %1$d kW · %2$dV · 30–80%% %3$d 分钟</string>
+    <string name="qw_live_metrics">⚡ %1$.1f kW · 峰值 %2$.0f kW · %3$d 分钟 · ~%4$.2f €</string>
+    <string name="qw_session_metrics">峰值 %1$.1f kW · 平均 %2$.1f kW · %3$d 分钟 · %4$.2f €</string>
+    <string name="qw_dc">直流</string>
+    <string name="qw_ac">交流</string>
+    <string name="qw_batt_none">🔋 电池 —</string>
+    <string name="qw_batt_unknown">🔋 电池 — (云端)</string>
+    <string name="qw_batt_cool">🌡️ 电池 %1$s °C · 偏凉</string>
+    <string name="qw_batt_hot">🔥 电池 %1$s °C · 偏热</string>
+</resources>

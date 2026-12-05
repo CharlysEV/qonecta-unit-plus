@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drive tab: power bar, sport dial, G-force meter (generated). -->
+<resources>
+    <string name="qv_bar_regen">◀ 回收</string>
+    <string name="qv_bar_power">功率 ▶</string>
+    <string name="qv_reset">重置</string>
+    <string name="qv_g_brake">制动</string>
+    <string name="qv_g_accel">加速</string>
+    <string name="qv_g_left">左</string>
+    <string name="qv_g_right">右</string>
+    <string name="qv_g_now">当前</string>
+    <string name="qv_g_peak">峰值</string>
+    <string name="qv_dial_trip">行程</string>
+    <string name="qv_dial_avg">平均</string>
+    <string name="qv_dial_steer">方向</string>
+    <string name="qv_trip_distance">距离</string>
+    <string name="qv_trip_avg_speed">平均速度</string>
+    <string name="qv_trip_consumption">能耗</string>
+    <string name="qv_trip_cost_saving">费用 / 节省</string>
+    <string name="qv_trip_co2_avoided">减少 CO₂</string>
+</resources>

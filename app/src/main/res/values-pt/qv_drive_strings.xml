@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drive tab: power bar, sport dial, G-force meter (generated). -->
+<resources>
+    <string name="qv_bar_regen">◀ REGEN</string>
+    <string name="qv_bar_power">POTÊNCIA ▶</string>
+    <string name="qv_reset">Repor</string>
+    <string name="qv_g_brake">TRAVÃO</string>
+    <string name="qv_g_accel">ACEL</string>
+    <string name="qv_g_left">ESQ</string>
+    <string name="qv_g_right">DIR</string>
+    <string name="qv_g_now">AGORA</string>
+    <string name="qv_g_peak">PICO</string>
+    <string name="qv_dial_trip">VIAGEM</string>
+    <string name="qv_dial_avg">MÉDIA</string>
+    <string name="qv_dial_steer">VOL</string>
+    <string name="qv_trip_distance">DISTÂNCIA</string>
+    <string name="qv_trip_avg_speed">VEL. MÉDIA</string>
+    <string name="qv_trip_consumption">CONSUMO</string>
+    <string name="qv_trip_cost_saving">CUSTO / POUPANÇA</string>
+    <string name="qv_trip_co2_avoided">CO₂ EVITADO</string>
+</resources>

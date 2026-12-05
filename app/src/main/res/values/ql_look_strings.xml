@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qonecta look: themes, home-screen editor, background and start-on-boot notice. Generated: keep the six languages in step. -->
+<resources>
+    <string name="ql_font_system">System</string>
+    <string name="ql_font_road">Road</string>
+    <string name="ql_font_legible">Legible</string>
+    <string name="ql_font_sport">Sport</string>
+    <string name="ql_font_tech">Technical</string>
+    <string name="ql_theme_title">Theme</string>
+    <string name="ql_theme_custom">Custom</string>
+    <string name="ql_theme_qonecta">Qonecta</string>
+    <string name="ql_theme_qonecta_desc">The original look.</string>
+    <string name="ql_theme_cabin">Cabin</string>
+    <string name="ql_theme_cabin_desc">Road-sign lettering, C10 cyan and sharper corners.</string>
+    <string name="ql_theme_legible">Big &amp; clear</string>
+    <string name="ql_theme_legible_desc">The easiest letters to read, everything a size larger.</string>
+    <string name="ql_theme_night">Amber night</string>
+    <string name="ql_theme_night_desc">Amber accent and road-sign lettering: easy on the eyes when driving at night.</string>
+    <string name="ql_theme_sport">Sport</string>
+    <string name="ql_theme_sport_desc">Race-dash lettering, red accent and sharp corners.</string>
+    <string name="ql_theme_minimal">Minimal</string>
+    <string name="ql_theme_minimal_desc">Narrow lettering, words instead of icons and round corners.</string>
+    <string name="ql_theme_section_single">Fine-tune</string>
+    <string name="ql_opt_font">Lettering</string>
+    <string name="ql_opt_icons">Icons</string>
+    <string name="ql_opt_corners">Corners</string>
+    <string name="ql_opt_accent">Colour</string>
+    <string name="ql_opt_size">Size</string>
+    <string name="ql_icons_emoji">Emoji</string>
+    <string name="ql_icons_line">Line icons</string>
+    <string name="ql_icons_text">Text only</string>
+    <string name="ql_corner_rounded">Rounded</string>
+    <string name="ql_corner_sport">Sharp</string>
+    <string name="ql_corner_capsule">Capsule</string>
+    <string name="ql_bg_title">Background</string>
+    <string name="ql_bg_none">None</string>
+    <string name="ql_bg_aurora">Night glow</string>
+    <string name="ql_bg_road">Road</string>
+    <string name="ql_bg_contour">Map</string>
+    <string name="ql_bg_image">Your picture</string>
+    <string name="ql_bg_pick">Choose a picture…</string>
+    <string name="ql_bg_pick_hint">From a USB stick or the car\'s storage.</string>
+    <string name="ql_bg_dim" formatted="true">Darken: %1$d %%</string>
+    <string name="ql_bg_failed">Could not open that picture.</string>
+    <string name="ql_bg_no_picker">The car has no file picker for pictures.</string>
+    <string name="ql_edit_title">Edit home screen</string>
+    <string name="ql_edit_hint">Tap the eye to show or hide. Hold and drag to move.</string>
+    <string name="ql_edit_theme">Theme</string>
+    <string name="ql_edit_background">Background</string>
+    <string name="ql_edit_reset">Reset</string>
+    <string name="ql_edit_done">Done</string>
+    <string name="ql_edit_reset_title">Reset the home screen?</string>
+    <string name="ql_edit_reset_msg">Everything shows again, in the original order and without a background. The theme stays.</string>
+    <string name="ql_btn_files">Files</string>
+    <string name="ql_btn_coffee">Coffee</string>
+    <string name="ql_home_customize">Customise home screen</string>
+    <string name="ql_home_customize_desc">Show, hide and move buttons, and pick a background. You can also hold a finger on the home screen.</string>
+    <string name="ql_theme_row_desc">Lettering, colour, corners, icons and size of the home screen. The Extended panel is customised separately.</string>
+    <string name="ql_theme_row_desc_panel">Lettering, colour, corners, borders and size of the Extended panel. The home screen is customised separately.</string>
+    <string name="ql_startup_autostart_on">Unit+ will open by itself when the car starts.</string>
+    <string name="ql_startup_autostart_title">Open by itself when the car starts</string>
+    <string name="ql_startup_autostart_overlay">To open by itself when the car starts, Unit+ needs permission to appear over other apps.</string>
+    <string name="ql_startup_autostart_grant">Allow</string>
+    <string name="ql_startup_autostart_later">Not now</string>
+</resources>

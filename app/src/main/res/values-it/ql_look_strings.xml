@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qonecta look: themes, home-screen editor, background and start-on-boot notice. Generated: keep the six languages in step. -->
+<resources>
+    <string name="ql_font_system">Sistema</string>
+    <string name="ql_font_road">Strada</string>
+    <string name="ql_font_legible">Leggibile</string>
+    <string name="ql_font_sport">Sportiva</string>
+    <string name="ql_font_tech">Tecnica</string>
+    <string name="ql_theme_title">Tema</string>
+    <string name="ql_theme_custom">Personalizzato</string>
+    <string name="ql_theme_qonecta">Qonecta</string>
+    <string name="ql_theme_qonecta_desc">L\'aspetto originale.</string>
+    <string name="ql_theme_cabin">Abitacolo</string>
+    <string name="ql_theme_cabin_desc">Caratteri da segnale stradale, ciano C10 e angoli più netti.</string>
+    <string name="ql_theme_legible">Grande e chiaro</string>
+    <string name="ql_theme_legible_desc">Il carattere più facile da leggere, tutto un po\' più grande.</string>
+    <string name="ql_theme_night">Notte ambra</string>
+    <string name="ql_theme_night_desc">Accento ambra e caratteri da segnaletica: riposa la vista quando guidi di notte.</string>
+    <string name="ql_theme_sport">Sportivo</string>
+    <string name="ql_theme_sport_desc">Caratteri da cruscotto da corsa, accento rosso e angoli vivi.</string>
+    <string name="ql_theme_minimal">Minimal</string>
+    <string name="ql_theme_minimal_desc">Caratteri stretti, parole al posto delle icone e angoli arrotondati.</string>
+    <string name="ql_theme_section_single">Regola singolarmente</string>
+    <string name="ql_opt_font">Carattere</string>
+    <string name="ql_opt_icons">Icone</string>
+    <string name="ql_opt_corners">Angoli</string>
+    <string name="ql_opt_accent">Colore</string>
+    <string name="ql_opt_size">Dimensione</string>
+    <string name="ql_icons_emoji">Emoji</string>
+    <string name="ql_icons_line">Lineari</string>
+    <string name="ql_icons_text">Solo testo</string>
+    <string name="ql_corner_rounded">Arrotondati</string>
+    <string name="ql_corner_sport">Squadrati</string>
+    <string name="ql_corner_capsule">Capsula</string>
+    <string name="ql_bg_title">Sfondo</string>
+    <string name="ql_bg_none">Nessuno</string>
+    <string name="ql_bg_aurora">Luce notturna</string>
+    <string name="ql_bg_road">Strada</string>
+    <string name="ql_bg_contour">Mappa</string>
+    <string name="ql_bg_image">La tua immagine</string>
+    <string name="ql_bg_pick">Scegli un\'immagine…</string>
+    <string name="ql_bg_pick_hint">Da una chiavetta USB o dalla memoria dell\'auto.</string>
+    <string name="ql_bg_dim" formatted="true">Scurisci: %1$d %%</string>
+    <string name="ql_bg_failed">Impossibile aprire l\'immagine.</string>
+    <string name="ql_bg_no_picker">L\'auto non ha un selettore di file per le immagini.</string>
+    <string name="ql_edit_title">Modifica schermata iniziale</string>
+    <string name="ql_edit_hint">Tocca l\'occhio per mostrare o nascondere. Tieni premuto e trascina per spostare.</string>
+    <string name="ql_edit_theme">Tema</string>
+    <string name="ql_edit_background">Sfondo</string>
+    <string name="ql_edit_reset">Ripristina</string>
+    <string name="ql_edit_done">Fatto</string>
+    <string name="ql_edit_reset_title">Ripristinare la schermata iniziale?</string>
+    <string name="ql_edit_reset_msg">Torna visibile tutto, nell\'ordine originale e senza sfondo. Il tema resta.</string>
+    <string name="ql_btn_files">File</string>
+    <string name="ql_btn_coffee">Caffè</string>
+    <string name="ql_home_customize">Personalizza schermata iniziale</string>
+    <string name="ql_home_customize_desc">Mostra, nascondi e sposta i pulsanti e scegli uno sfondo. Anche tenendo premuto sulla schermata iniziale.</string>
+    <string name="ql_theme_row_desc">Carattere, colore, angoli, icone e dimensione della schermata iniziale. Il pannello Extended si personalizza a parte.</string>
+    <string name="ql_theme_row_desc_panel">Carattere, colore, angoli, bordi e dimensione del pannello Extended. La schermata iniziale si personalizza a parte.</string>
+    <string name="ql_startup_autostart_on">Unit+ si aprirà da solo all\'avvio dell\'auto.</string>
+    <string name="ql_startup_autostart_title">Aprirsi da solo all\'avvio dell\'auto</string>
+    <string name="ql_startup_autostart_overlay">Per aprirsi da solo all\'avvio dell\'auto, Unit+ ha bisogno del permesso di comparire sopra le altre app.</string>
+    <string name="ql_startup_autostart_grant">Consenti</string>
+    <string name="ql_startup_autostart_later">Non ora</string>
+</resources>

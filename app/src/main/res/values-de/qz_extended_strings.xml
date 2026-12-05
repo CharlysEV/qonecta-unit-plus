@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extended screens: karaoke, TV, games, console, guide, trips, web, home (generated). -->
+<resources>
+    <string name="qz_cloud_no_file">Es wurde keine Datei ausgewählt.</string>
+    <string name="qz_cloud_read_failed">Die ausgewählten Dateien konnten nicht gelesen werden.</string>
+    <string name="qz_cloud_needs_pw">Dieses .p12-Zertifikat bzw. dieser Schlüssel braucht ein Passwort.</string>
+    <string name="qz_cloud_wrong_pw">Falsches Zertifikatspasswort.</string>
+    <string name="qz_cloud_too_big">Die Datei überschreitet die Maximalgröße (256 KB).</string>
+    <string name="qz_cloud_no_key">Der private Schlüssel (.key) fehlt. Wähle .crt/.pem und .key zusammen oder eine .p12-Datei.</string>
+    <string name="qz_cloud_no_cert">Das öffentliche Zertifikat (.crt/.pem) fehlt. Wähle Zertifikat + Schlüssel zusammen oder eine .p12.</string>
+    <string name="qz_cloud_mismatch">Zertifikat und privater Schlüssel gehören nicht zusammen.</string>
+    <string name="qz_cloud_bad_cert">Das ausgewählte Zertifikat konnte nicht gelesen werden.</string>
+    <string name="qz_cloud_need_login">Gib E-Mail und Passwort ein.</string>
+    <string name="qz_cloud_import_first">Importiere zuerst das mTLS-Zertifikat (.p12 oder .crt + .key).</string>
+    <string name="qz_cloud_tls">TLS-Schlüssel des Servers nicht erkannt (%1$s).</string>
+    <string name="qz_cloud_no_vehicle">Fahrzeug nicht gefunden.</string>
+    <string name="qz_cloud_query_failed">Fahrzeug konnte nicht abgefragt werden.</string>
+    <string name="qz_cloud_no_answer">Keine Antwort von Leapmotor Cloud.</string>
+    <string name="qz_cloud_expired">Sitzung abgelaufen — melde dich erneut mit dem Zweitkonto an.</string>
+    <string name="qz_stats_frame"> (%1$s ms/Bild)</string>
+    <string name="qz_stats_wifi">WLAN: Puffer %1$s ms · Jitter %2$s ms · %3$s · übersprungen %4$s/5s</string>
+    <string name="qz_stats_phone_clock">Handy-Uhr</string>
+    <string name="qz_stats_est_clock">geschätzte Uhr</string>
+    <string name="qz_stats_video_usb">Video: USB / direkt</string>
+    <string name="qz_stats_music">Musik: Puffer %1$s · Aussetzer %2$s</string>
+    <string name="qz_stats_music_none">Musik: --</string>
+    <string name="qz_emu_no_rom">Kein gültiges ROM für %1$s in %2$s</string>
+    <string name="qz_emu_too_big">Die Datei überschreitet das Modul-Limit von %1$s MB</string>
+    <string name="qz_batt_cold">❄️ Akku %1$s °C · Kalt</string>
+    <string name="qz_batt_optimal">🌡️ Akku %1$s °C · Ideal für DC</string>
+    <string name="qz_dial_max">MAX</string>
+    <string name="qz_chart_battery" formatted="false">Akku %</string>
+    <string name="qz_last_trip_cost">KOSTEN LETZTE FAHRT</string>
+    <string name="qz_aq_status">🐠 %1$s Fische · Tippe aufs Wasser, um sie zu füttern</string>
+</resources>

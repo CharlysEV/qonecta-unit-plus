@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extended screens: karaoke, TV, games, console, guide, trips, web, home (generated). -->
+<resources>
+    <string name="qz_cloud_no_file">Nenhum ficheiro selecionado.</string>
+    <string name="qz_cloud_read_failed">Não foi possível ler os ficheiros selecionados.</string>
+    <string name="qz_cloud_needs_pw">Este certificado .p12 ou chave requer palavra-passe.</string>
+    <string name="qz_cloud_wrong_pw">Palavra-passe do certificado incorreta.</string>
+    <string name="qz_cloud_too_big">O ficheiro excede o tamanho máximo (256 KB).</string>
+    <string name="qz_cloud_no_key">Falta a chave privada (.key). Seleciona o .crt/.pem e a sua .key juntos, ou um ficheiro .p12.</string>
+    <string name="qz_cloud_no_cert">Falta o certificado público (.crt/.pem). Seleciona certificado + chave juntos ou um .p12.</string>
+    <string name="qz_cloud_mismatch">O certificado e a chave privada não formam um par.</string>
+    <string name="qz_cloud_bad_cert">Não foi possível interpretar o certificado selecionado.</string>
+    <string name="qz_cloud_need_login">Introduz o email e a palavra-passe.</string>
+    <string name="qz_cloud_import_first">Importa primeiro o certificado mTLS (.p12 ou .crt + .key).</string>
+    <string name="qz_cloud_tls">Chave TLS do servidor não reconhecida (%1$s).</string>
+    <string name="qz_cloud_no_vehicle">Veículo não encontrado.</string>
+    <string name="qz_cloud_query_failed">Não foi possível consultar o veículo.</string>
+    <string name="qz_cloud_no_answer">Sem resposta do Leapmotor Cloud.</string>
+    <string name="qz_cloud_expired">Sessão expirada — volta a iniciar sessão com a conta secundária.</string>
+    <string name="qz_stats_frame"> (%1$s ms/fotograma)</string>
+    <string name="qz_stats_wifi">Wi-Fi: buffer %1$s ms · jitter %2$s ms · %3$s · saltados %4$s/5s</string>
+    <string name="qz_stats_phone_clock">relógio do telemóvel</string>
+    <string name="qz_stats_est_clock">relógio estimado</string>
+    <string name="qz_stats_video_usb">Vídeo: USB / direto</string>
+    <string name="qz_stats_music">Música: reserva %1$s · cortes %2$s</string>
+    <string name="qz_stats_music_none">Música: --</string>
+    <string name="qz_emu_no_rom">Nenhuma ROM válida para %1$s em %2$s</string>
+    <string name="qz_emu_too_big">O ficheiro excede o limite de %1$s MB por cartucho</string>
+    <string name="qz_batt_cold">❄️ Bat %1$s °C · Fria</string>
+    <string name="qz_batt_optimal">🌡️ Bat %1$s °C · Ótima DC</string>
+    <string name="qz_dial_max">MÁXIMA</string>
+    <string name="qz_chart_battery" formatted="false">Bateria %</string>
+    <string name="qz_last_trip_cost">CUSTO DA ÚLTIMA VIAGEM</string>
+    <string name="qz_aq_status">🐠 %1$s peixes · Toca na água para os alimentar</string>
+</resources>

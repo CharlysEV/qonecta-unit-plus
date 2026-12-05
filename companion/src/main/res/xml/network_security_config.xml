@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Public build: no cleartext HTTP. The "lab" build type overrides this file to reach the
+     developer's live-log receiver over Tailscale (companion/src/lab). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

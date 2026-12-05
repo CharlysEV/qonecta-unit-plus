@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Widget Qonecta Companion (misma geometría que Qonecta+ para compatibilidad con Samsung One UI y launchers Android 12+):
+    4x3 por defecto (312x265 dp) con botón de conexión, batería en vivo, selector BT / Wi-Fi y fila de órdenes remotas.
+    Redimensionable a 4x2 y 2x2 (110x110 dp).
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:description="@string/qc_widget_description"
+    android:initialLayout="@layout/qc_widget_wide"
+    android:minWidth="312dp"
+    android:minHeight="265dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:previewLayout="@layout/qc_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    tools:targetApi="31" />

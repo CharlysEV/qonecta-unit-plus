@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paleta Eléctrico de Qonecta Companion (idéntica a Qonecta+) -->
+    <color name="qc_bg">#0A0E14</color>
+    <color name="qc_terminal">#06090D</color>
+    <color name="qc_surface">#111821</color>
+    <color name="qc_surface_hi">#17202B</color>
+    <color name="qc_surface_top">#1E2935</color>
+    <color name="qc_outline">#243140</color>
+    <color name="qc_outline_strong">#34465A</color>
+    <color name="qc_edge">#2E4256</color>
+
+    <color name="qc_text">#EAF2F7</color>
+    <color name="qc_text_dim">#A3B3C2</color>
+    <color name="qc_text_faint">#8296A9</color>
+
+    <color name="qc_accent">#00E5C7</color>
+    <color name="qc_accent_2">#4CFF9F</color>
+    <color name="qc_on_accent">#00211C</color>
+    <color name="qc_ripple">#3300E5C7</color>
+
+    <color name="qc_ok">#4CFF9F</color>
+    <color name="qc_warn">#FFB547</color>
+    <color name="qc_error">#FF6B7A</color>
+
+    <color name="qc_climate_cold">#64B5F6</color>
+    <color name="qc_climate_heat">#F28B82</color>
+    <color name="qc_climate_auto">#FDD663</color>
+</resources>

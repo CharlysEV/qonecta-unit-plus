@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vista previa completa 4x3 en el selector de widgets y en el diálogo «Añadir a la pantalla de inicio» -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/qc_widget_bg"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="12dp"
+    tools:targetApi="31">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/qc_logo" />
+
+        <TextView
+            style="@style/QC.Widget.Label"
+            android:layout_width="0dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:text="Qonecta Companion"
+            android:textColor="@color/qc_text_dim"
+            android:textSize="11sp" />
+
+        <TextView
+            style="@style/QC.Widget.Chip"
+            android:text="82% · 365 km" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:minWidth="80dp"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/qc_w_power_live" />
+
+            <TextView
+                style="@style/QC.Widget.Label"
+                android:layout_marginTop="4dp"
+                android:text="CONECTADO"
+                android:textColor="@color/qc_ok" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/QC.Widget.Title"
+                android:text="Leapmotor C10"
+                android:textColor="@color/qc_ok" />
+
+            <TextView
+                style="@style/QC.Widget.Detail"
+                android:text="Bluetooth · 82% · 365 km" />
+
+            <TextView
+                style="@style/QC.Widget.Detail"
+                android:text="Bat HV 19 °C · Cerrado"
+                android:textColor="@color/qc_accent" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/qc_w_seg_track"
+        android:orientation="horizontal"
+        android:padding="3dp">
+
+        <TextView style="@style/QC.Widget.Segment" android:text="Bluetooth" />
+        <TextView
+            style="@style/QC.Widget.Segment"
+            android:background="@drawable/qc_w_seg_on"
+            android:text="BT + Wi-Fi"
+            android:textColor="@color/qc_accent" />
+        <TextView style="@style/QC.Widget.Segment" android:text="Wi-Fi" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_marginTop="6dp"
+        android:maxLines="1"
+        android:text="Coche · Cerrado · Listo"
+        android:textColor="@color/qc_text_dim"
+        android:textSize="11sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/qc_w_car_locked"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/qc_ic_lock" android:tint="@color/qc_ok" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Abrir" android:textColor="@color/qc_ok" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/qc_w_seg_off"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/qc_ic_trunk" android:tint="@color/qc_text" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Maletero" android:textColor="@color/qc_text" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/qc_w_seg_off"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/qc_ic_climate" android:tint="@color/qc_text" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Clima" android:textColor="@color/qc_text" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/qc_w_seg_off"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/qc_ic_find" android:tint="@color/qc_text" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Localizar" android:textColor="@color/qc_text" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/qc_w_car_locked"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/qc_ic_cable" android:tint="@color/qc_ok" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Cable" android:textColor="@color/qc_ok" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/qc_w_seg_on"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/qc_ic_mic" android:tint="@color/qc_accent" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Voz" android:textColor="@color/qc_accent" android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

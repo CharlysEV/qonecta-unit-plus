@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extended screens: karaoke, TV, games, console, guide, trips, web, home (generated). -->
+<resources>
+    <string name="qz_cloud_no_file">No file was selected.</string>
+    <string name="qz_cloud_read_failed">Could not read the selected files.</string>
+    <string name="qz_cloud_needs_pw">This .p12 certificate or key needs a password.</string>
+    <string name="qz_cloud_wrong_pw">Wrong certificate password.</string>
+    <string name="qz_cloud_too_big">The file is over the maximum size (256 KB).</string>
+    <string name="qz_cloud_no_key">The private key (.key) is missing. Select the .crt/.pem and its .key together, or a .p12 file.</string>
+    <string name="qz_cloud_no_cert">The public certificate (.crt/.pem) is missing. Select certificate + key together, or a .p12.</string>
+    <string name="qz_cloud_mismatch">The certificate and the private key are not a pair.</string>
+    <string name="qz_cloud_bad_cert">Could not read the selected certificate.</string>
+    <string name="qz_cloud_need_login">Enter your email and password.</string>
+    <string name="qz_cloud_import_first">Import the mTLS certificate first (.p12 or .crt + .key).</string>
+    <string name="qz_cloud_tls">Server TLS key not recognised (%1$s).</string>
+    <string name="qz_cloud_no_vehicle">Vehicle not found.</string>
+    <string name="qz_cloud_query_failed">Could not query the vehicle.</string>
+    <string name="qz_cloud_no_answer">No answer from Leapmotor Cloud.</string>
+    <string name="qz_cloud_expired">Session expired — sign in again with the secondary account.</string>
+    <string name="qz_stats_frame"> (%1$s ms/frame)</string>
+    <string name="qz_stats_wifi">Wi-Fi: buffer %1$s ms · jitter %2$s ms · %3$s · skipped %4$s/5s</string>
+    <string name="qz_stats_phone_clock">phone clock</string>
+    <string name="qz_stats_est_clock">estimated clock</string>
+    <string name="qz_stats_video_usb">Video: USB / direct</string>
+    <string name="qz_stats_music">Music: buffer %1$s · drop-outs %2$s</string>
+    <string name="qz_stats_music_none">Music: --</string>
+    <string name="qz_emu_no_rom">No valid ROM for %1$s in %2$s</string>
+    <string name="qz_emu_too_big">The file is over the %1$s MB cartridge limit</string>
+    <string name="qz_batt_cold">❄️ Batt %1$s °C · Cold</string>
+    <string name="qz_batt_optimal">🌡️ Batt %1$s °C · Ideal for DC</string>
+    <string name="qz_dial_max">MAX</string>
+    <string name="qz_chart_battery" formatted="false">Battery %</string>
+    <string name="qz_last_trip_cost">LAST TRIP COST</string>
+    <string name="qz_aq_status">🐠 %1$s fish · Tap the water to feed them</string>
+</resources>

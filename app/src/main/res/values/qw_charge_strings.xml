@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Charge tab: curve headline, power unit, AC/DC, battery temperature (generated). -->
+<resources>
+    <string name="qw_hp_unit">hp</string>
+    <string name="qw_reev_name">Range Extender (REEV)</string>
+    <string name="qw_dc_curve_headline">DC curve · %1$s (peak %2$d kW)</string>
+    <string name="qw_peak_ref">Ref. peak %1$d kW · %2$dV · 30–80%% %3$d min</string>
+    <string name="qw_live_metrics">⚡ %1$.1f kW · Peak %2$.0f kW · %3$d min · ~%4$.2f €</string>
+    <string name="qw_session_metrics">Peak %1$.1f kW · Avg %2$.1f kW · %3$d min · %4$.2f €</string>
+    <string name="qw_dc">DC</string>
+    <string name="qw_ac">AC</string>
+    <string name="qw_batt_none">🔋 Batt —</string>
+    <string name="qw_batt_unknown">🔋 Batt — (Cloud)</string>
+    <string name="qw_batt_cool">🌡️ Batt %1$s °C · Cool</string>
+    <string name="qw_batt_hot">🔥 Batt %1$s °C · Hot</string>
+</resources>

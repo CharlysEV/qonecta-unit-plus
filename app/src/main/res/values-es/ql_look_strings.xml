@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qonecta look: themes, home-screen editor, background and start-on-boot notice. Generated: keep the six languages in step. -->
+<resources>
+    <string name="ql_font_system">Sistema</string>
+    <string name="ql_font_road">Carretera</string>
+    <string name="ql_font_legible">Legible</string>
+    <string name="ql_font_sport">Deportiva</string>
+    <string name="ql_font_tech">Técnica</string>
+    <string name="ql_theme_title">Tema</string>
+    <string name="ql_theme_custom">Personalizado</string>
+    <string name="ql_theme_qonecta">Qonecta</string>
+    <string name="ql_theme_qonecta_desc">El aspecto original.</string>
+    <string name="ql_theme_cabin">Cabina</string>
+    <string name="ql_theme_cabin_desc">Letra de carretera, cian del C10 y esquinas más rectas.</string>
+    <string name="ql_theme_legible">Gran lectura</string>
+    <string name="ql_theme_legible_desc">La letra más fácil de leer y todo un punto más grande.</string>
+    <string name="ql_theme_night">Noche ámbar</string>
+    <string name="ql_theme_night_desc">Acento ámbar y letra de carretera: descansa la vista al conducir de noche.</string>
+    <string name="ql_theme_sport">Deportivo</string>
+    <string name="ql_theme_sport_desc">Letra de cuadro de carreras, acento rojo y esquinas rectas.</string>
+    <string name="ql_theme_minimal">Minimal</string>
+    <string name="ql_theme_minimal_desc">Letra estrecha, palabras en vez de iconos y esquinas redondas.</string>
+    <string name="ql_theme_section_single">Ajustar por separado</string>
+    <string name="ql_opt_font">Letra</string>
+    <string name="ql_opt_icons">Iconos</string>
+    <string name="ql_opt_corners">Esquinas</string>
+    <string name="ql_opt_accent">Color</string>
+    <string name="ql_opt_size">Tamaño</string>
+    <string name="ql_icons_emoji">Emoji</string>
+    <string name="ql_icons_line">Lineales</string>
+    <string name="ql_icons_text">Solo texto</string>
+    <string name="ql_corner_rounded">Redondeadas</string>
+    <string name="ql_corner_sport">Rectas</string>
+    <string name="ql_corner_capsule">Cápsula</string>
+    <string name="ql_bg_title">Fondo</string>
+    <string name="ql_bg_none">Ninguno</string>
+    <string name="ql_bg_aurora">Luz nocturna</string>
+    <string name="ql_bg_road">Carretera</string>
+    <string name="ql_bg_contour">Mapa</string>
+    <string name="ql_bg_image">Tu imagen</string>
+    <string name="ql_bg_pick">Elegir imagen…</string>
+    <string name="ql_bg_pick_hint">Desde un pendrive USB o la memoria del coche.</string>
+    <string name="ql_bg_dim" formatted="true">Oscurecer: %1$d %%</string>
+    <string name="ql_bg_failed">No se ha podido abrir esa imagen.</string>
+    <string name="ql_bg_no_picker">El coche no tiene selector de archivos para imágenes.</string>
+    <string name="ql_edit_title">Editar portada</string>
+    <string name="ql_edit_hint">Toca el ojo para mostrar u ocultar. Mantén y arrastra para mover.</string>
+    <string name="ql_edit_theme">Tema</string>
+    <string name="ql_edit_background">Fondo</string>
+    <string name="ql_edit_reset">Restablecer</string>
+    <string name="ql_edit_done">Hecho</string>
+    <string name="ql_edit_reset_title">¿Restablecer la portada?</string>
+    <string name="ql_edit_reset_msg">Vuelve a mostrarse todo, en el orden original y sin fondo. El tema se mantiene.</string>
+    <string name="ql_btn_files">Archivos</string>
+    <string name="ql_btn_coffee">Café</string>
+    <string name="ql_home_customize">Personalizar portada</string>
+    <string name="ql_home_customize_desc">Mostrar, ocultar y mover botones, y elegir fondo. También manteniendo el dedo en la portada.</string>
+    <string name="ql_theme_row_desc">Letra, color, esquinas, iconos y tamaño de la portada. El panel Extendido se personaliza aparte.</string>
+    <string name="ql_theme_row_desc_panel">Letra, color, esquinas, bordes y tamaño del panel Extendido. La portada se personaliza aparte.</string>
+    <string name="ql_startup_autostart_on">Unit+ se abrirá solo al arrancar el coche.</string>
+    <string name="ql_startup_autostart_title">Abrirse solo al arrancar el coche</string>
+    <string name="ql_startup_autostart_overlay">Para abrirse solo al arrancar el coche, Unit+ necesita permiso para mostrarse encima de otras apps.</string>
+    <string name="ql_startup_autostart_grant">Dar permiso</string>
+    <string name="ql_startup_autostart_later">Ahora no</string>
+</resources>

@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qonecta Unit: textos propios (prefijo qu_). Modo de pantalla (bloque A) y panel del Extendido: batería,
+     autonomía, antigüedad del dato, estados de la cuenta y ajustes (bloque B). -->
+<resources>
+    <!-- Modo de pantalla: AA a la izquierda con nuestro panel a la derecha, o AA a pantalla completa -->
+    <string name="qu_extended">Extended</string>
+    <string name="qu_fullscreen">Full screen</string>
+    <!-- Ficha del panel con datos inventados (capturas): igual en todos los idiomas -->
+    <string name="qu_demo" translatable="false">DEMO</string>
+
+    <!-- Tarjeta Batería -->
+    <string name="qu_battery">Battery</string>
+    <string name="qu_range">Range</string>
+
+    <!-- Antigüedad del dato del coche -->
+    <string name="qu_ago_now">just now</string>
+    <string name="qu_ago_s">%1$d s ago</string>
+    <string name="qu_ago_min">%1$d min ago</string>
+    <string name="qu_ago_h">%1$d h ago</string>
+    <string name="qu_ago_d">%1$d d ago</string>
+
+    <!-- Estados de la cuenta de Leapmotor: título (también el aviso corto cuando hay dato) y explicación -->
+    <string name="qu_state_no_account_title">No Leapmotor account</string>
+    <string name="qu_state_no_account_text">It is optional. With it, this panel shows the real battery and range of the car.</string>
+    <string name="qu_state_off_title">Car data is turned off</string>
+    <string name="qu_state_off_text">Reading the Leapmotor account is off.</string>
+    <string name="qu_state_expired_title">The Leapmotor session has expired</string>
+    <string name="qu_state_expired_text">Sign in again in Car data.</string>
+    <string name="qu_state_server_key_title">The Leapmotor server changed its key</string>
+    <string name="qu_state_server_key_text">For safety, nothing is read until you review it in Car data.</string>
+    <string name="qu_state_unsupported_title">Needs Android 6 or later</string>
+    <string name="qu_state_unsupported_text">The certificate and the session are stored encrypted with the Android Keystore, which this unit lacks.</string>
+    <string name="qu_state_error_title">No car data yet</string>
+    <string name="qu_state_error_text">The cloud could not be read (no connection or it is not answering). Retrying in %1$d min.</string>
+    <string name="qu_state_waiting">Reading the car status…</string>
+    <string name="qu_retry_in">No connection to the cloud: retrying in %1$d min.</string>
+    <string name="qu_open_car_data">Tap to open Car data</string>
+
+    <!-- Ajustes de la app: categoría Qonecta Unit -->
+    <string name="qu_settings_category" translatable="false">Qonecta Unit</string>
+    <string name="qu_settings_mode">Screen mode</string>
+    <string name="qu_settings_car_data">Car data (Leapmotor account)</string>
+    <string name="qu_settings_car_data_pending">Coming with the cloud</string>
+    <string name="qu_settings_demo">Panel with made-up data (DEMO)</string>
+    <string name="qu_settings_demo_desc">For screenshots: the panel shows invented battery data with the DEMO tag and never uses the network.</string>
+
+    <!-- Car probe (Diagnostics) -->
+    <string name="qu_probe">Car probe (read-only)</string>
+    <string name="qu_probe_hint">Checks which Leapmotor services the head unit has and whether Qonecta Unit can connect to them to read the battery. It also looks at the screens (for the map on the instrument cluster) and where Vivaldi came from. It sends no command to the car. When it finishes, save the result to the USB drive.</string>
+    <string name="qu_probe_running">Looking at the car…</string>
+    <string name="qu_probe_saved">Probe saved</string>
+
+    <!-- Car files (Diagnostics / Home / Settings) -->
+    <string name="qu_files">Car files</string>
+    <string name="qu_return_pill">← Back to Qonecta</string>
+    <string name="qu_files_short">Files</string>
+    <string name="qu_files_update_title">Car files (Update)</string>
+    <string name="qu_files_hint">Opens the head unit\'s file browser, with no need for Vivaldi. Tapping an APK on the USB drive installs or updates it. If the file picker opens instead, use the ⤢ icon on the APK.</string>
+    <string name="qu_files_picker_tip">To install or update from the file picker, tap the ⤢ icon in the corner of the .apk file (not the center).</string>
+    <string name="qu_files_none">This car does not let us open the file browser</string>
+
+    <!-- Second screen / Instrument cluster (Display 2, opt-in) -->
+    <string name="qu_cluster_short_off">Cluster: OFF</string>
+    <string name="qu_cluster_short_on">Cluster: ON</string>
+    <string name="qu_cluster_title">Second screen (Instrument cluster)</string>
+    <string name="qu_cluster_hint_off">Disabled (default safe mode). Tap to show the live map and discrete track/turn cards on Display 2 (Android Auto &amp; CarPlay).</string>
+    <string name="qu_cluster_hint_on">Enabled · Shows the live map and discrete track/turn cards on Display 2. Reconnect to apply changes.</string>
+    <string name="qu_cluster_toast_on">Second screen enabled (applies on next connection).</string>
+    <string name="qu_cluster_toast_off">Second screen disabled.</string>
+
+    <!-- Project support / donations (Ko-fi + PayPal QR codes) -->
+    <string name="qu_support_donate_button">☕ Support</string>
+    <string name="qu_support_donate_title">☕ Support the project</string>
+    <string name="qu_support_donate_desc">Donate via PayPal (QR code)</string>
+
+    <!-- Qonecta Unit Extended (Phase 1: driver-side rail + Car Status with read-only C10 probes) -->
+    <string name="qu_ext_nav_auto">Auto</string>
+    <string name="qu_ext_nav_car">Car</string>
+    <string name="qu_ext_collapse">Hide</string>
+    <string name="qu_ext_tab_status">Status</string>
+    <string name="qu_ext_car_status_title">Vehicle status</string>
+    <string name="qu_ext_in_battery">In the battery</string>
+    <string name="qu_ext_kwh_of_nominal">%1$s of %2$s kWh</string>
+    <string name="qu_ext_reev_fuel">Fuel: %1$s · %2$s</string>
+    <string name="qu_ext_charging_unplugged">Unplugged</string>
+    <string name="qu_ext_charging_ac">Charging (AC)</string>
+    <string name="qu_ext_charging_dc">Fast charging (DC)</string>
+    <string name="qu_ext_charging_done">Charge complete</string>
+    <string name="qu_ext_gear">Gear</string>
+    <string name="qu_ext_cabin">Cabin</string>
+    <string name="qu_ext_climate_setpoint">Climate %1$s</string>
+    <string name="qu_ext_estimated">estimated</string>
+    <string name="qu_ext_estimated_note">≈ estimated: the car does not send this value, Qonecta calculates it from speed and GPS.</string>
+    <string name="qu_ext_last_trip">Last trip</string>
+    <string name="qu_ext_trip_time">Time</string>
+    <string name="qu_ext_energy_used_est">Energy used</string>
+    <string name="qu_ext_energy_recovered_est">Energy recovered</string>
+    <string name="qu_ext_altitude">Altitude</string>
+    <string name="qu_ext_tilt">Tilt</string>
+    <string name="qu_ext_gforce_est">G-forces · ≈ estimated</string>
+    <string name="qu_ext_exterior">Exterior</string>
+    <string name="qu_ext_model">Model</string>
+    <string name="qu_ext_now">Now</string>
+    <string name="qu_ext_driving_speed">Driving · %1$s km/h</string>
+    <string name="qu_ext_parked">Parked</string>
+    <string name="qu_ext_data_title">Data</string>
+    <string name="qu_ext_car_data_age">Car reading</string>
+    <string name="qu_ext_probes_label">Read-only probes</string>
+    <string name="qu_ext_probes_value">%1$d / %2$d active</string>
+    <string name="qu_ext_probes_value_ms">%1$d / %2$d active · %3$d ms</string>
+    <string name="qu_ext_source_label">Source</string>
+    <string name="qu_ext_source_autosdk">AutoSDK C10 · Read-only</string>
+    <string name="qu_ext_source_demo">Simulated DEMO</string>
+    <string name="qu_ext_live_tag">live</string>
+    <string name="qu_ext_status_connecting">Connecting to AutoSDK…</string>
+    <string name="qu_ext_status_waiting_signals">Waiting for car signals…</string>
+    <string name="qu_ext_status_unavailable">No car bus available</string>
+    <string name="qu_ext_phase1_note">Live battery and read-only vehicle probes via AutoSDK.</string>
+    <string name="qu_ext_readonly_footer">Read-only. Never sends control commands to the vehicle.</string>
+    <string name="qu_ext_short_on">Extended: ON</string>
+    <string name="qu_ext_short_off">Extended: OFF</string>
+    <string name="qu_ext_mode_desc">Driver-side Qonecta+ rail with live Car status next to Android Auto.</string>
+    <string name="qu_ext_toast_on">Extended mode enabled (driver-side rail active).</string>
+    <string name="qu_ext_toast_off">Extended mode disabled (full-screen Android Auto).</string>
+    <string name="qu_ext_home_subtitle">Android Auto · Apple CarPlay · Qonecta Unit+ (Car 3D · EV Route · Radio · TV · Web · Games · Karaoke · Guide · Home)</string>
+
+    <!-- Extended Phase 2: 3D Car + Drive / Trips / Efficiency tabs -->
+    <string name="qu_ext_tab_drive">Drive</string>
+    <string name="qu_ext_tab_trips">Trips</string>
+    <string name="qu_ext_tab_efficiency">Efficiency</string>
+    <string name="qu_ext_3d_hint">Drag to rotate · tap a colour</string>
+    <string name="qu_ext_mode_comfort">Comfort</string>
+    <string name="qu_ext_mode_eco">Eco</string>
+    <string name="qu_ext_mode_sport">Sport</string>
+    <string name="qu_ext_mode_custom">Custom</string>
+    <string name="qu_ext_regen_soft">Soft</string>
+    <string name="qu_ext_regen_standard">Standard</string>
+    <string name="qu_ext_regen_strong">Strong</string>
+    <string name="qu_ext_regen_short">Regen</string>
+    <string name="qu_ext_regen_label">Regeneration</string>
+    <string name="qu_ext_regen_cap">REGEN</string>
+    <string name="qu_ext_power_cap">POWER</string>
+    <string name="qu_ext_drive_cockpit">Speed &amp; power</string>
+    <string name="qu_ext_drive_mode">Drive mode</string>
+    <string name="qu_ext_steering">Steering</string>
+    <string name="qu_ext_drive_session">Current drive</string>
+    <string name="qu_ext_distance">Distance</string>
+    <string name="qu_ext_duration">Time</string>
+    <string name="qu_ext_avg_speed">Average</string>
+    <string name="qu_ext_max_speed">Max</string>
+    <string name="qu_ext_route_battery">Battery on drive</string>
+    <string name="qu_ext_used_short">Used</string>
+    <string name="qu_ext_recovered_short">Recovered</string>
+    <string name="qu_ext_climate_env">Climate &amp; exterior</string>
+    <string name="qu_ext_cabin_left">Driver</string>
+    <string name="qu_ext_cabin_right">Passenger</string>
+    <string name="qu_ext_regenerating">Regenerating</string>
+    <string name="qu_ext_consuming">Consuming</string>
+    <string name="qu_ext_trip_live">Current trip</string>
+    <string name="qu_ext_trips_empty_title">No saved trips yet</string>
+    <string name="qu_ext_trips_empty_desc">Trips are saved automatically on this head unit once you drive at least 300 m and park. Zero cloud or tracking.</string>
+    <string name="qu_ext_last_14_days">Last 14 days</string>
+    <string name="qu_ext_week_vs_prev">This week: %1$s km · prev: %2$s km</string>
+    <string name="qu_ext_records_title">Records &amp; totals</string>
+    <string name="qu_ext_total_distance">Total distance</string>
+    <string name="qu_ext_avg_consumption">Average consumption</string>
+    <string name="qu_ext_record_longest">Longest trip</string>
+    <string name="qu_ext_record_efficient">Most efficient</string>
+    <string name="qu_ext_badge_efficient">Most efficient</string>
+    <string name="qu_ext_badge_longest">Longest</string>
+    <string name="qu_ext_power_now">Live power</string>
+    <string name="qu_ext_conditions">Conditions</string>
+    <string name="qu_ext_hvac_load">Heat pump</string>
+    <string name="qu_ext_graph_waiting">Waiting for driving speed…</string>
+    <string name="qu_ext_consumption">Consumption</string>
+    <string name="qu_ext_trip_short">Trip</string>
+    <string name="qu_ext_avg_short">Average</string>
+    <string name="qu_ext_where_energy_goes">Where energy goes</string>
+    <string name="qu_ext_part_air">Aerodynamics</string>
+    <string name="qu_ext_part_rolling">Rolling resistance</string>
+    <string name="qu_ext_part_accel">Acceleration</string>
+    <string name="qu_ext_part_hvac">Climate control</string>
+    <string name="qu_ext_part_elec">Electronics</string>
+    <string name="qu_ext_trip_cost_title">Trip cost</string>
+    <string name="qu_ext_vs_petrol">vs petrol SUV: %1$s</string>
+    <string name="qu_ext_saving_eur">Saving: %1$s</string>
+    <string name="qu_ext_co2_avoided">CO₂ avoided</string>
+    <string name="qu_ext_co2_note">Not emitted compared to an equivalent petrol SUV.</string>
+    <string name="qu_ext_tip_title">Tip</string>
+    <string name="qu_ext_tip_speed">Cruising at 110 instead of 120 km/h cuts aerodynamic drag by ~16%.</string>
+    <string name="qu_ext_tip_regen">Standard or Strong regeneration recovers more kinetic energy in city braking.</string>
+    <string name="qu_ext_tip_hvac">Pre-conditioning while plugged in saves heat-pump energy at the start of the drive.</string>
+    <string name="qu_ext_tip_smooth">Steady throttle and anticipating stops keep consumption low and maximize regen.</string>
+    <string name="qu_ext_tip_idle">Start driving to see live power curve, energy breakdown and trip savings.</string>
+
+    <!-- Qonecta Unit+ Full Extended (Route · Instruments · Radio · TV · Web · Games · Guide · Home · Split) -->
+    <string name="qu_plus_nav_radio">Radio</string>
+    <string name="qu_plus_nav_tv">TV</string>
+    <string name="qu_plus_nav_web">Web</string>
+    <string name="qu_plus_nav_games">Games</string>
+    <string name="qu_plus_nav_guide">Guide</string>
+    <string name="qu_plus_nav_home">Home</string>
+    <string name="qu_plus_nav_split">Split</string>
+    <string name="qu_plus_nav_swap">Swap</string>
+    <string name="qu_plus_tab_route">Route</string>
+    <string name="qu_plus_tab_instruments">Instruments</string>
+    <string name="qu_plus_route_hint">Search city or destination…</string>
+    <string name="qu_plus_route_go">Plan EV</string>
+    <string name="qu_plus_route_elevation">Elevation &amp; slope profile</string>
+    <string name="qu_plus_route_calculating">Calculating EV route…</string>
+    <string name="qu_plus_route_origin">Current location</string>
+    <string name="qu_plus_route_arrival_soc">≈ arrival</string>
+    <string name="qu_plus_route_start_soc">Start: %1$d%%</string>
+    <string name="qu_plus_route_offline_est">Offline estimate</string>
+    <string name="qu_plus_route_charge_stop">⚡ Stop: %1$s (%2$d kW · ~%3$d min)</string>
+    <string name="qu_plus_route_direct_ok">✓ Reaches directly · %1$d fast chargers on route</string>
+    <string name="qu_plus_inst_cluster">Motorsport cluster</string>
+    <string name="qu_plus_inst_gforce">G-Force live</string>
+    <string name="qu_plus_inst_smooth">Smoothness</string>
+    <string name="qu_plus_inst_telemetry">AutoSDK C10 telemetry</string>
+    <string name="qu_plus_favorites">Favorites</string>
+    <string name="qu_plus_all">All</string>
+    <string name="qu_plus_loading">Loading…</string>
+    <string name="qu_plus_refresh">Refresh</string>
+    <string name="qu_plus_buffering">Buffering…</string>
+    <string name="qu_plus_live_on_air">On air</string>
+    <string name="qu_plus_paused">Paused</string>
+    <string name="qu_plus_radio_search_hint">Search radio station…</string>
+    <string name="qu_plus_radio_ready">Tap any station to start playing</string>
+    <string name="qu_plus_radio_nothing">Select a radio station</string>
+    <string name="qu_plus_radio_bg_hint">Continues playing while navigating in Android Auto</string>
+    <string name="qu_plus_radio_no_favs">No favorite stations yet — tap ☆ to add one</string>
+    <string name="qu_plus_parked_video_notice">Safety notice: video playback is intended only while parked.</string>
+    <string name="qu_plus_tv_pick_channel">Select a live TV channel</string>
+    <string name="qu_plus_tv_unavailable">stream unavailable</string>
+    <string name="qu_plus_tv_custom_title">Custom M3U / M3U8 or TDTChannels URL</string>
+    <string name="qu_plus_web_hint">Search Google or type a URL…</string>
+    <string name="qu_plus_web_quick_title">Quick apps &amp; EV portals</string>
+    <string name="qu_plus_game_aquarium">Aquarium</string>
+    <string name="qu_plus_game_memory">Memory</string>
+    <string name="qu_plus_game_ttt">Tic-Tac-Toe</string>
+    <string name="qu_plus_game_flappy">Flappy C10</string>
+    <string name="qu_plus_game_runner">EV Range</string>
+    <string name="qu_plus_game_add_fish">Fish</string>
+    <string name="qu_plus_game_restart">Restart</string>
+    <string name="qu_plus_games_parked_title">Vehicle in motion</string>
+    <string name="qu_plus_games_parked_desc">Games are paused while driving for safety. Passengers may unlock them.</string>
+    <string name="qu_plus_passenger_ok">I am a passenger</string>
+    <string name="qu_plus_guide_title">EV Guide &amp; Cheap Charging</string>
+    <string name="qu_plus_pvpc_title">Spain PVPC Electricity · Today</string>
+    <string name="qu_plus_nearby_chargers">Nearby fast chargers</string>
+    <string name="qu_plus_chargers_offline">Reference chargers (offline)</string>
+    <string name="qu_plus_ha_config">Configure</string>
+    <string name="qu_plus_ha_connecting">Connecting to Home Assistant…</string>
+    <string name="qu_plus_ha_demo_hint">Interactive DEMO preview · Tap Configure to link your Home Assistant</string>
+    <string name="qu_plus_ha_confirm_msg">Confirm action for %1$s?</string>
+
+    <!-- Karaoke (LRCLIB + Android Auto NowPlaying sync) -->
+    <string name="qu_plus_nav_karaoke">Karaoke</string>
+    <string name="qu_plus_karaoke_source">Lyrics by LRCLIB</string>
+    <string name="qu_plus_karaoke_searching">Searching for lyrics…</string>
+    <string name="qu_plus_karaoke_unsynced">Lyrics without sync</string>
+    <string name="qu_plus_karaoke_wait">Play a song in Android Auto</string>
+    <string name="qu_plus_karaoke_search_hint">Search song or artist…</string>
+    <string name="qu_plus_karaoke_footer">Auto-synced with Android Auto · 2-line safety mode while driving</string>
+    <string name="qu_plus_karaoke_empty">Play music in Android Auto (Spotify, YouTube Music…) to see synced lyrics here.</string>
+    <string name="qu_plus_karaoke_not_found">No lyrics found for this song.</string>
+    <string name="qu_plus_karaoke_instrumental">Instrumental</string>
+
+    <!-- Qonecta Unit+ 2.5K Settings & Sidebar Customizer -->
+    <string name="qu_plus_settings_title">Qonecta Settings</string>
+    <string name="qu_plus_set_sec_rail">Sidebar</string>
+    <string name="qu_plus_set_sec_rail_sub">Show or hide Extended tabs</string>
+    <string name="qu_plus_set_sec_car">Display &amp; Car</string>
+    <string name="qu_plus_set_sec_car_sub">Extended, cluster, 3D color</string>
+    <string name="qu_plus_set_sec_look">Personalisation</string>
+    <string name="qu_plus_set_sec_look_sub">Colours, size, Night Panel</string>
+    <string name="qu_plus_set_sec_services">Services</string>
+    <string name="qu_plus_set_sec_services_sub">AdBlock, HA, TV, Updates</string>
+    <string name="qu_plus_set_rail_header">Customize Extended sidebar</string>
+    <string name="qu_plus_set_rail_desc">Turn on or off each section in the driver-side rail. Changes apply immediately.</string>
+    <string name="qu_plus_set_item_car_desc">3D Leapmotor C10, EV Route, Drive, Trips, Instruments &amp; Efficiency</string>
+    <string name="qu_plus_set_item_radio_desc">Live streaming FM/Internet stations with background audio</string>
+    <string name="qu_plus_set_item_tv_desc">Free TDTChannels IPTV &amp; custom M3U playlists (parked)</string>
+    <string name="qu_plus_set_item_web_desc">Touch browser with AdBlock &amp; EV quick portals</string>
+    <string name="qu_plus_set_item_games_desc">2048, Aquarium, Memory, Tic-Tac-Toe, Flappy C10 &amp; EV Range</string>
+    <string name="qu_plus_set_item_karaoke_desc">Live synced lyrics (LRCLIB) synced with Android Auto music</string>
+    <string name="qu_plus_set_item_guide_desc">Spain PVPC live electricity prices, weather &amp; fast chargers</string>
+    <string name="qu_plus_set_item_home_desc">Home Assistant smart-home &amp; garage controls</string>
+    <string name="qu_plus_set_split_title">50/50 Split-screen button</string>
+    <string name="qu_plus_set_split_desc">Show the quick split-screen button next to Android Auto</string>
+    <string name="qu_plus_set_restore_all">Restore all sidebar sections</string>
+    <string name="qu_plus_set_rhd_title">Right-hand drive (RHD)</string>
+    <string name="qu_plus_set_rhd_desc">Move the driver-side rail to the right edge of the screen</string>
+    <string name="qu_plus_set_car_color">3D Leapmotor C10 paint color</string>
+    <string name="qu_plus_set_adblock_title">Web AdBlock</string>
+    <string name="qu_plus_set_adblock_desc">Block ad &amp; tracker domains in the integrated browser</string>
+    <string name="qu_plus_set_ha_not_set">Not linked yet (DEMO mode active)</string>
+    <string name="qu_plus_set_open_advanced">Advanced Android Auto &amp; CarPlay settings</string>
+
+    <!-- v0.6.0 Full Extended 2.0 + Connectivity Accelerator -->
+    <string name="qu_plus_tab_charges">Charges</string>
+    <string name="qu_plus_charge_curve_title">Charge curve (kW vs % SoC)</string>
+    <string name="qu_plus_charge_ref_title">Leapmotor C10 DC reference curve</string>
+    <string name="qu_plus_charge_ref_sub">Plug in to log real kW, kWh and cost automatically</string>
+    <string name="qu_plus_charge_history_title">Charge history</string>
+    <string name="qu_plus_charge_empty_sub">No logged charges yet</string>
+    <string name="qu_plus_charge_empty_desc">AC and DC charging sessions are saved automatically on this head unit while plugged in. Zero cloud.</string>
+    <string name="qu_plus_dgt_title">Live DGT Traffic (Spain)</string>
+    <string name="qu_plus_dgt_offline">DGT traffic feed unavailable offline</string>
+    <string name="qu_plus_dgt_clear">✓ No nearby DGT traffic incidents (&lt; 45 km)</string>
+    <string name="qu_plus_set_sec_conn">Connection</string>
+    <string name="qu_plus_set_sec_conn_sub">Wi-Fi Direct 5 GHz &amp; BT</string>
+    <string name="qu_plus_set_hide_driving_title">Hide Games while driving</string>
+    <string name="qu_plus_set_hide_driving_desc">Automatically hides Games above 10 km/h and brings them back when parked. The TV stays for the passenger.</string>
+    <string name="qu_plus_set_conn_header">Fast Wi-Fi Direct 5 GHz &amp; Bluetooth</string>
+    <string name="qu_plus_set_conn_desc">Pair your phone once via Bluetooth: Qonecta Unit wakes Android Auto / CarPlay and hands off automatically to a non-DFS 5 GHz Wi-Fi Direct channel.</string>
+    <string name="qu_plus_set_conn_remembered">remembered</string>
+    <string name="qu_plus_set_conn_auto5g">Auto non-DFS 5 GHz (ch 36 / 149)</string>
+    <string name="qu_plus_set_conn_p2p_title">Wi-Fi Direct 5 GHz channel</string>
+    <string name="qu_plus_set_conn_p2p_restarting">Restarting Wi-Fi Direct 5 GHz group…</string>
+    <string name="qu_plus_set_conn_coex_hint">Disconnect home/garage Wi-Fi to avoid 300 ms video stalls</string>
+    <string name="qu_plus_set_conn_bt_title">Paired Bluetooth phones</string>
+    <string name="qu_plus_set_conn_bt_empty">No paired phones found. Tap BT to pair your phone first.</string>
+    <string name="qu_plus_set_conn_auto_on">Auto-connect</string>
+    <string name="qu_plus_set_conn_wake">Connect</string>
+    <string name="qu_plus_set_theme_title">Day / Night theme</string>
+    <string name="qu_plus_set_theme_desc">High-contrast daylight theme reduces sun glare on the C10 screen</string>
+    <string name="qu_plus_set_theme_auto">Auto</string>
+    <string name="qu_plus_set_theme_dark">Dark</string>
+    <string name="qu_plus_set_theme_light">Day</string>
+    <string name="qu_plus_set_autosplit_title">Auto-open 50/50 split screen</string>
+    <string name="qu_plus_set_autosplit_desc">Open Qonecta Unit+ side-by-side automatically when Android Auto connects</string>
+    <string name="qu_plus_set_autosplit_tab">Default 50/50 split panel</string>
+    <string name="qu_startup_screen_title">Favorite startup screen</string>
+    <string name="qu_startup_screen_desc">Choose which screen opens automatically when launching Qonecta Unit</string>
+    <string name="qu_startup_last">Last used</string>
+    <string name="qu_startup_aa">Android Auto</string>
+    <string name="qu_startup_carplay">Apple CarPlay</string>
+    <string name="qu_startup_car">Car Panel (Extended)</string>
+    <string name="qu_startup_pin_last">☆ Startup: Last</string>
+    <string name="qu_startup_pin_aa">★ Startup: Android Auto</string>
+    <string name="qu_startup_pin_carplay">★ Startup: CarPlay</string>
+    <string name="qu_startup_pin_car">★ Startup: Car</string>
+    <string name="qu_startup_saved_toast">Startup screen: %1$s</string>
+    <string name="qu_exit_full_settings">Qonecta Settings</string>
+    <string name="qu_mode_dialog_title">Qonecta Unit Mode</string>
+    <string name="qu_mode_both_label">AA / CarPlay + Extended</string>
+    <string name="qu_mode_both_desc">Android Auto and Apple CarPlay with live EV sidebar, C10 probes, and tools</string>
+    <string name="qu_mode_extended_only_label">Extended Only</string>
+    <string name="qu_mode_extended_only_desc">No Android Auto or CarPlay: boot straight into the Extended Cockpit with zero Wi-Fi Direct or phone pairing</string>
+    <string name="qu_mode_aa_cp_only_label">AA / CarPlay Only</string>
+    <string name="qu_mode_aa_cp_only_desc">Classic projection without the extended EV panel or sidebar</string>
+    <string name="qu_mode_pill_both">Extended: ON</string>
+    <string name="qu_mode_pill_ext_only">Extended Only</string>
+    <string name="qu_mode_pill_aa_only">Extended: OFF</string>
+    <string name="qu_mode_switch_toast_both">✓ Mode: AA / CarPlay + Extended</string>
+    <string name="qu_mode_switch_toast_ext_only">✓ Extended Only mode active (AA / CarPlay off)</string>
+    <string name="qu_mode_switch_toast_aa_only">Mode: AA / CarPlay Only (Extended off)</string>
+</resources>

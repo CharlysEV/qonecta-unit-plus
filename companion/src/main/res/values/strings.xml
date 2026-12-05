@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Qonecta Companion</string>
+    <string name="qc_widget_label">Qonecta Companion</string>
+    <string name="qc_widget_description">Conecta con tu C10 y controla cierre, maletero, clima, localización y voz desde la pantalla de inicio.</string>
+    <string name="sc_climate_short">Clima 22 °C</string>
+    <string name="sc_climate_long">Pre-climatizar habitáculo</string>
+    <string name="sc_lock_short">Cerrar coche</string>
+    <string name="sc_lock_long">Bloquear puertas ahora</string>
+    <string name="sc_trunk_short">Maletero</string>
+    <string name="sc_trunk_long">Abrir o cerrar maletero</string>
+    <string name="sc_find_short">Localizar</string>
+    <string name="sc_find_long">Ver última posición y pitar</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- View tags used by the Qonecta look (themes) and the home-screen editor. -->
+    <item name="ql_tag_base_typeface" type="id" />
+    <item name="ql_tag_base_text_px" type="id" />
+    <item name="ql_tag_base_height" type="id" />
+    <item name="ql_tag_base_corner" type="id" />
+    <item name="ql_tag_bg_corner" type="id" />
+    <item name="ql_tag_base_label" type="id" />
+    <item name="ql_tag_hidden_by_home" type="id" />
+    <item name="ql_tag_base_bg_alpha" type="id" />
+    <item name="ql_tag_skip" type="id" />
+    <item name="ql_tag_fit_natural_px" type="id" />
+    <item name="ql_tag_fit_last_px" type="id" />
+</resources>

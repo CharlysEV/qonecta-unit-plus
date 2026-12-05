@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Companion OTA progress messages (generated). -->
+<resources>
+    <string name="qt_ota_wifi">Recibiendo por Wi-Fi: %1$s%%…</string>
+    <string name="qt_ota_bt_start">Recibiendo APK por Bluetooth…</string>
+    <string name="qt_ota_bt">Recibiendo por Bluetooth: %1$s%%…</string>
+    <string name="qt_ota_verifying">Verificando integridad SHA-256…</string>
+    <string name="qt_ota_sha_mismatch">⚠️ Firma SHA-256 no coincide. Archivo descartado.</string>
+    <string name="qt_ota_error">⚠️ Error OTA: %1$s</string>
+</resources>

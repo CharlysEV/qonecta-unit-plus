@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Companion OTA progress messages (generated). -->
+<resources>
+    <string name="qt_ota_wifi">Empfang über WLAN: %1$s%%…</string>
+    <string name="qt_ota_bt_start">APK wird über Bluetooth empfangen…</string>
+    <string name="qt_ota_bt">Empfang über Bluetooth: %1$s%%…</string>
+    <string name="qt_ota_verifying">SHA-256-Prüfung läuft…</string>
+    <string name="qt_ota_sha_mismatch">⚠️ SHA-256-Prüfsumme stimmt nicht. Datei verworfen.</string>
+    <string name="qt_ota_error">⚠️ Update-Fehler: %1$s</string>
+</resources>
