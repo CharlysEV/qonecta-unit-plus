@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import com.headqlink.unit.bridge.BridgeClientSession
 import com.headqlink.unit.bridge.BridgeConstants
+import com.headqlink.unit.bridge.BridgeCrypto
 import com.headqlink.unit.bridge.BridgeMessage
 import com.headqlink.unit.companion.CompanionI18n.tr
 import kotlin.concurrent.thread
@@ -31,6 +32,9 @@ class BridgeService : Service() {
         private const val ACTION_STOP = "stop"
         private const val ACTION_FETCH_LOGS = "fetch_logs"
         private const val EXTRA_CODE = "code"
+        /** Local reasons (never sent by the car) for the encrypted-bridge outcomes. */
+        private const val TUNNEL_UNSUPPORTED = "local_tunnel_unsupported"
+        private const val CAR_KEY_CHANGED = "local_car_key_changed"
         private const val CHANNEL = "conexion_coche"
         private const val NOTIF_ID = 1
         private const val BT_TRIGGER_SCAN_WINDOW_MS = 120_000L
@@ -1094,17 +1098,41 @@ class BridgeService : Service() {
                 sleep(BridgeConstants.HANDSHAKE_TIMEOUT_MS.toLong())
                 if (session !== client) opened.channel.close()
             }
+            val innerHello = BridgeMessage.Hello(
+                version = BridgeConstants.PROTOCOL_VERSION,
+                deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+                appVersion = appVersion(),
+                token = if (code == null) prefs.token else null,
+                pairCode = code,
+            )
+            // Encrypted tunnel (#134) unless this car is known to be an older Qonecta Unit. Once a car has spoken
+            // encrypted, the token never goes out in plain text to it again.
+            val useTunnel = code != null || prefs.carSecure || !prefs.carLegacy
+            var tunnelKey: String? = null
             val reply = runCatching {
-                client.handshake(
-                    BridgeMessage.Hello(
-                        version = BridgeConstants.PROTOCOL_VERSION,
-                        deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
-                        appVersion = appVersion(),
-                        token = if (code == null) prefs.token else null,
-                        pairCode = code,
-                    )
-                )
+                if (!useTunnel) {
+                    client.handshake(innerHello)
+                } else {
+                    val expected = if (code != null) prefs.pairQrCarKey.ifBlank { null } else prefs.carKeyPin
+                    when (val r = client.handshakeSecure(innerHello, expected)) {
+                        is BridgeClientSession.SecureHandshake.Done -> {
+                            tunnelKey = r.carKeyFingerprint
+                            r.reply
+                        }
+                        is BridgeClientSession.SecureHandshake.NotSupported -> BridgeMessage.Denied(TUNNEL_UNSUPPORTED)
+                        is BridgeClientSession.SecureHandshake.KeyMismatch -> BridgeMessage.Denied(CAR_KEY_CHANGED)
+                    }
+                }
             }.getOrNull()
+
+            if (reply is BridgeMessage.Denied && reply.reason == TUNNEL_UNSUPPORTED && !prefs.carSecure) {
+                // An older Qonecta Unit: use the old bridge with it (it says when it can encrypt).
+                opened.channel.close()
+                watchdog.interrupt()
+                prefs.carLegacy = true
+                android.util.Log.i("BridgeService", "Car without the encrypted bridge: using the older plain bridge")
+                continue
+            }
 
             when (reply) {
                 is BridgeMessage.Welcome -> {
@@ -1112,6 +1140,16 @@ class BridgeService : Service() {
                     activeClientSession = client
                     searchDeadlineMs = Long.MAX_VALUE
                     watchdog.interrupt()
+                    if (tunnelKey != null) {
+                        prefs.carKeyPin = tunnelKey
+                        prefs.carSecure = true
+                        prefs.carLegacy = false
+                    } else if (reply.sec >= BridgeCrypto.SECURE_VERSION) {
+                        // Plain bridge, but the car has been updated: next connection goes encrypted.
+                        prefs.carLegacy = false
+                    }
+                    if (code != null) prefs.pairQrCarKey = ""
+                    android.util.Log.i("BridgeService", "Bridge up over ${opened.transport} (${if (client.channel.isEncrypted) "encrypted" else "plain text"})")
                     prefs.token = reply.token
                     prefs.carName = reply.carName
                     if (!opened.btAddress.isNullOrBlank() && prefs.carBtAddress.isNullOrBlank()) {
@@ -1269,6 +1307,22 @@ class BridgeService : Service() {
                 is BridgeMessage.Denied -> {
                     opened.channel.close()
                     val msg = when (reply.reason) {
+                        CAR_KEY_CHANGED -> tr(
+                            "La clave de seguridad del coche no coincide con la de este móvil. Si has reinstalado Qonecta Unit, vuelve a emparejar con el QR.",
+                            "The car's security key doesn't match the one on this phone. If you reinstalled Qonecta Unit, pair again with the QR code.",
+                            "Der Sicherheitsschlüssel des Fahrzeugs passt nicht zu dem auf diesem Handy. Wenn du Qonecta Unit neu installiert hast, koppel erneut per QR-Code.",
+                            "La chiave di sicurezza dell'auto non corrisponde a quella di questo telefono. Se hai reinstallato Qonecta Unit, associa di nuovo con il QR.",
+                            "A chave de segurança do carro não coincide com a deste telemóvel. Se reinstalaste o Qonecta Unit, volta a emparelhar com o QR.",
+                            "车辆的安全密钥与此手机上的不一致。如果你重新安装了 Qonecta Unit，请用二维码重新配对。",
+                        )
+                        TUNNEL_UNSUPPORTED -> tr(
+                            "El coche respondió sin cifrado. Actualiza Qonecta Unit en el coche.",
+                            "The car answered without encryption. Update Qonecta Unit on the car.",
+                            "Das Fahrzeug hat unverschlüsselt geantwortet. Aktualisiere Qonecta Unit im Fahrzeug.",
+                            "L'auto ha risposto senza cifratura. Aggiorna Qonecta Unit sull'auto.",
+                            "O carro respondeu sem cifra. Atualiza o Qonecta Unit no carro.",
+                            "车辆以未加密方式回应。请在车上更新 Qonecta Unit。",
+                        )
                         BridgeMessage.Denied.BAD_CODE -> tr(
                             "Código incorrecto o caducado. Pide uno nuevo en el coche.",
                             "Incorrect or expired code. Request a new code on the car.",

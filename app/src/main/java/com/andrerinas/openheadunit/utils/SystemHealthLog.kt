@@ -43,6 +43,8 @@ object SystemHealthLog {
             runCatching { AppLog.i(diskNote(app)) }.onFailure { AppLog.w("[Health] disk note failed: ${it.message}") }
             // Old copies of APKs sent from the Companion; the note above shows what there was.
             runCatching { com.headqlink.unit.bridgehost.CompanionBridgeHost.trimOtaCache(app) }
+            // ...and the visible copies the installer used, which piled up in Downloads/QonectaUnit (~75 MB each).
+            runCatching { com.headqlink.unit.bridgehost.CompanionBridgeHost.trimSavedApks(app) }
             runCatching { AppLog.i(diskNote(app)) }
         }, 20_000L)
         h.postDelayed(object : Runnable {

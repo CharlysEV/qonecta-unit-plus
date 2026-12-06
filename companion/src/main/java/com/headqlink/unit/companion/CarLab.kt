@@ -72,6 +72,7 @@ object CarLab {
         val bytes = Base64.decode(r.jpegBase64, Base64.DEFAULT)
         val dir = File(context.filesDir, "carlab").apply { mkdirs() }
         val cam = Regex("\"camera\"\\s*:\\s*\"([^\"]*)\"").find(r.data)?.groupValues?.get(1).orEmpty()
+            .replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val f = File(dir, "cam${cam.ifBlank { "x" }}_$stamp.jpg")
         f.writeBytes(bytes)

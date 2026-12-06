@@ -21,6 +21,8 @@ object CompanionQrPayload {
         val channel: String = "extended",
         val carVersion: String = "",
         val ips: List<String> = emptyList(),
+        /** Fingerprint of the car's bridge key ([BridgeCrypto.fingerprint]): the phone checks it on pairing (#134). */
+        val carKey: String = "",
     )
 
     fun encode(payload: Payload): String {
@@ -32,6 +34,7 @@ object CompanionQrPayload {
         if (payload.carVersion.isNotBlank()) parts += "ver=${enc(payload.carVersion.trim())}"
         val cleanIps = payload.ips.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(4)
         if (cleanIps.isNotEmpty()) parts += "ip=${enc(cleanIps.joinToString(","))}"
+        if (payload.carKey.isNotBlank()) parts += "k=${enc(payload.carKey.trim())}"
         return SCHEME_PREFIX + parts.joinToString("&")
     }
 
@@ -67,6 +70,7 @@ object CompanionQrPayload {
             channel = map["ch"].orEmpty().ifBlank { "extended" },
             carVersion = map["ver"].orEmpty(),
             ips = ips,
+            carKey = map["k"].orEmpty().trim().takeIf { it.matches(Regex("^[A-Za-z0-9_-]{22}$")) }.orEmpty(),
         )
     }
 

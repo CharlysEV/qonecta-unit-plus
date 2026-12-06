@@ -1208,6 +1208,7 @@ class InstallTutorialDialog(
                         )
                     } else {
                         draftPin = ""
+                        CompanionPrefs(activity).pairQrCarKey = ""
                         BridgeService.pair(activity, code)
                         toast(
                             tr(

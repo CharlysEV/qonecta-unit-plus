@@ -38,6 +38,11 @@ sealed class BridgeMessage {
         val appVersion: String,
         val token: String? = null,
         val pairCode: String? = null,
+        /** [BridgeCrypto.SECURE_VERSION] when the phone opens the encrypted tunnel (then no token or code here). */
+        val sec: Int = 0,
+        val nonce: String = "",
+        /** The phone's ephemeral public key (X.509, Base64). */
+        val epk: String = "",
     ) : BridgeMessage()
 
     /** Coche → móvil: aceptado. [token] es el que el móvil debe guardar para las próximas veces. */
@@ -48,6 +53,11 @@ sealed class BridgeMessage {
         val newlyPaired: Boolean,
         val carAppVersion: String = "",
         val carVersionCode: Int = 0,
+        /** The car can do the encrypted tunnel ([BridgeCrypto.SECURE_VERSION]); 0 on older cars. */
+        val sec: Int = 0,
+        /** Tunnel answer only: the car's nonce and its fixed public key (X.509, Base64). */
+        val nonce: String = "",
+        val ck: String = "",
     ) : BridgeMessage()
 
     /** Coche → móvil: rechazado, y el coche cierra la conexión. */
@@ -230,6 +240,9 @@ object BridgeCodec {
                 o.put("appVersion", msg.appVersion)
                 msg.token?.let { o.put("token", it) }
                 msg.pairCode?.let { o.put("pairCode", it) }
+                if (msg.sec > 0) o.put("sec", msg.sec)
+                if (msg.nonce.isNotBlank()) o.put("nonce", msg.nonce)
+                if (msg.epk.isNotBlank()) o.put("epk", msg.epk)
             }
             is BridgeMessage.Welcome -> {
                 o.put("t", "welcome")
@@ -239,6 +252,9 @@ object BridgeCodec {
                 o.put("newlyPaired", msg.newlyPaired)
                 if (msg.carAppVersion.isNotBlank()) o.put("carAppVersion", msg.carAppVersion)
                 if (msg.carVersionCode > 0) o.put("carVersionCode", msg.carVersionCode)
+                if (msg.sec > 0) o.put("sec", msg.sec)
+                if (msg.nonce.isNotBlank()) o.put("nonce", msg.nonce)
+                if (msg.ck.isNotBlank()) o.put("ck", msg.ck)
             }
             is BridgeMessage.Denied -> {
                 o.put("t", "denied")
@@ -371,6 +387,9 @@ object BridgeCodec {
                 appVersion = o.optString("appVersion", ""),
                 token = o.optString("token", "").ifBlank { null },
                 pairCode = o.optString("pairCode", "").ifBlank { null },
+                sec = o.optInt("sec", 0),
+                nonce = o.optString("nonce", ""),
+                epk = o.optString("epk", ""),
             )
             "welcome" -> BridgeMessage.Welcome(
                 version = o.getInt("v"),
@@ -379,6 +398,9 @@ object BridgeCodec {
                 newlyPaired = o.optBoolean("newlyPaired", false),
                 carAppVersion = o.optString("carAppVersion", ""),
                 carVersionCode = o.optInt("carVersionCode", 0),
+                sec = o.optInt("sec", 0),
+                nonce = o.optString("nonce", ""),
+                ck = o.optString("ck", ""),
             )
             "denied" -> BridgeMessage.Denied(o.optString("reason", ""))
             "navigate" -> {

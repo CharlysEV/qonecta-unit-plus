@@ -436,7 +436,18 @@ object CompanionCloud {
         }
     }
 
+    /** Texto cuando el usuario no confirma con huella o código para usar el PIN. */
+    fun pinLockedMessage(): String = tr(
+            "Desbloquea el móvil (huella o código) para usar el PIN del coche.",
+            "Unlock your phone (fingerprint or code) to use the vehicle PIN.",
+            "Entsperre dein Handy (Fingerabdruck oder Code), um die Fahrzeug-PIN zu nutzen.",
+            "Sblocca il telefono (impronta o codice) per usare il PIN del veicolo.",
+            "Desbloqueia o telemóvel (impressão digital ou código) para usar o PIN do carro.",
+            "请先解锁手机（指纹或密码）再使用车辆 PIN。",
+        )
+
     fun describe(e: Throwable): String = when (e) {
+        is CarCloudStore.PinLockedException -> pinLockedMessage()
         is LeapApi.SessionExpiredException -> tr(
             "Sesión caducada: vuelve a entrar.",
             "Session expired: please sign in again.",
@@ -641,6 +652,15 @@ object CompanionCloud {
 
     fun bundledCarPhoto(ctx: Context, modelKey: String): android.graphics.Bitmap? =
         CarCloudImageStore.loadBundledModelPhoto(ctx, modelKey)
+
+    /** ¿Mandar una orden con el PIN guardado pide antes la huella o el código del móvil? */
+    fun pinNeedsUser(ctx: Context): Boolean = runCatching { CarCloudStore(ctx).pinNeedsUser() }.getOrDefault(false)
+
+    /** ¿Guardar el PIN pide antes la huella o el código del móvil? */
+    fun savingPinNeedsUser(ctx: Context): Boolean = runCatching { CarCloudStore(ctx).savingPinNeedsUser() }.getOrDefault(false)
+
+    /** ¿Se puede abrir ya el PIN (el usuario desbloqueó el móvil hace poco)? También pasa un PIN antiguo a la clave nueva. */
+    fun pinOpenNow(ctx: Context): Boolean = runCatching { CarCloudStore(ctx).pin(); true }.getOrDefault(false)
 
     fun savePin(pin: String): Boolean {
         val st = store() ?: return false

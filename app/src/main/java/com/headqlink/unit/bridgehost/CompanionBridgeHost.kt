@@ -4,6 +4,7 @@ import com.andrerinas.openheadunit.R
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothServerSocket
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -31,6 +32,7 @@ import com.headqlink.unit.bridge.CompanionQrPayload
 import com.headqlink.unit.bridge.LineChannel
 import com.headqlink.unit.bridge.NavPoint
 import com.headqlink.unit.bridge.PairingRegistry
+import com.headqlink.unit.bridge.BridgeCrypto
 import com.headqlink.unit.bridge.TokenStore
 import com.headqlink.unit.extended.SafeLeapBatteryProbe
 import com.headqlink.unit.files.CarFiles
@@ -72,6 +74,8 @@ object CompanionBridgeHost {
 
     private const val PREFS_BRIDGE = "qu_companion_bridge"
     private const val KEY_TOKENS_JSON = "paired_tokens_v1"
+    private const val KEY_BRIDGE_PRIVATE = "bridge_key_private_v1"
+    private const val KEY_BRIDGE_PUBLIC = "bridge_key_public_v1"
     private const val TELEMETRY_PUSH_INTERVAL_MS = 2_500L
     private const val RELEASE_GRACE_MS = 15_000L
 
@@ -294,6 +298,7 @@ object CompanionBridgeHost {
                 channel = "extended",
                 carVersion = BuildConfig.VERSION_NAME,
                 ips = localIps,
+                carKey = runCatching { BridgeCrypto.fingerprint(BridgeCrypto.publicB64(carKey(app))) }.getOrDefault(""),
             ),
         )
         val bmp = generateQrBitmap(qrUri, 420)
@@ -436,6 +441,31 @@ object CompanionBridgeHost {
     }
 
     // ------------------------------------------------------------------ Ciclo de vida interno
+
+    @Volatile
+    private var bridgeKey: java.security.KeyPair? = null
+
+    /**
+     * The car's fixed key for the encrypted bridge (#134): made once and kept in the app's private storage (not in
+     * backups). Phones pin its fingerprint, shown in the pairing QR.
+     */
+    @Synchronized
+    private fun carKey(app: Context): java.security.KeyPair {
+        bridgeKey?.let { return it }
+        val prefs = app.getSharedPreferences(PREFS_BRIDGE, Context.MODE_PRIVATE)
+        val priv = prefs.getString(KEY_BRIDGE_PRIVATE, "").orEmpty()
+        val pub = prefs.getString(KEY_BRIDGE_PUBLIC, "").orEmpty()
+        val loaded = if (priv.isNotEmpty() && pub.isNotEmpty()) runCatching { BridgeCrypto.loadKeyPair(priv, pub) }.getOrNull() else null
+        val kp = loaded ?: BridgeCrypto.newKeyPair().also {
+            prefs.edit()
+                .putString(KEY_BRIDGE_PRIVATE, BridgeCrypto.privateB64(it))
+                .putString(KEY_BRIDGE_PUBLIC, BridgeCrypto.publicB64(it))
+                .commit()
+            AppLog.i("[CompanionBridge] new bridge key ${BridgeCrypto.fingerprint(BridgeCrypto.publicB64(it))}")
+        }
+        bridgeKey = kp
+        return kp
+    }
 
     @Synchronized
     private fun ensureRegistry(app: Context): PairingRegistry {
@@ -813,6 +843,7 @@ object CompanionBridgeHost {
             apkPushHandler = { startMsg, reply -> handleSafeOtaPush(app, startMsg, reply) },
             gatewayHandler = { msg -> PhoneInternetRoute.onOffer(app, msg) },
             labHandler = { cmd -> com.headqlink.unit.probe.CarLabBridge.handle(app, cmd) },
+            carKey = runCatching { carKey(app) }.getOrNull(),
             emuPadHandler = { msg ->
                 com.headqlink.unit.extended.emu.EmuInput.applyRemotePad(
                     msg.player,
@@ -829,6 +860,7 @@ object CompanionBridgeHost {
             refreshStatus()
             return
         }
+        AppLog.i("[CompanionBridge] phone connected over $transport (${if (session.isEncrypted) "encrypted" else "plain text: older Companion"})")
 
         // Si acababa de emparejar con éxito, persistir btCompanionEnabled=true y cerrar ventana de emparejamiento
         if (pairingActive.getAndSet(false)) {
@@ -1290,7 +1322,11 @@ object CompanionBridgeHost {
             .let { if (it.endsWith(".apk", ignoreCase = true)) it else "$it.apk" }
         val expectedSha = start.sha256.trim().lowercase()
         val cacheDir = File(app.cacheDir, "ota_apks").apply { mkdirs() }
-        val tmpFile = File(cacheDir, "${start.id}_$safeFileName")
+        val tmpFile = OtaInputGuard.tempFile(cacheDir, start.id, safeFileName) ?: run {
+            AppLog.w("[CompanionBridge] OTA rejected: unsafe file name from the phone")
+            reply(BridgeMessage.ApkPushStatus(start.id, "error", 0, "invalid file name", done = true, ok = false))
+            return
+        }
 
         val otaStartedMs = android.os.SystemClock.elapsedRealtime()
         fun emitStatus(stage: String, pct: Int, msg: String, done: Boolean = false, ok: Boolean = false) {
@@ -1365,6 +1401,10 @@ object CompanionBridgeHost {
             // Vía 2: HTTP Pull desde el servidor :8788 del móvil
             if (!receivedOk && start.httpUrls.isNotEmpty()) {
                 for (urlStr in start.httpUrls) {
+                    if (!OtaInputGuard.isLocalPhoneUrl(urlStr)) {
+                        AppLog.w("[CompanionBridge] OTA: skipping a non-local download address")
+                        continue
+                    }
                     val ok = runCatching {
                         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                             connectTimeout = 5_000
@@ -1458,6 +1498,70 @@ object CompanionBridgeHost {
             }
         }
         val note = "[CompanionBridge] OTA cache: removed $removed old APK copies (${freed / (1024 * 1024)} MB), kept ${kept?.name ?: "none"}"
+        if (removed > 0) AppLog.i(note)
+        return note
+    }
+
+    /** An APK the car saved in Downloads/QonectaUnit for the installer. */
+    internal data class SavedApk(val id: Long, val name: String, val addedSec: Long, val bytes: Long)
+
+    /** The ones to remove: every .apk except the newest. Anything that isn't an .apk is left alone. */
+    internal fun oldSavedApks(saved: List<SavedApk>): List<SavedApk> {
+        val apks = saved.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        val newest = apks.maxWithOrNull(compareBy<SavedApk> { it.addedSec }.thenBy { it.id }) ?: return emptyList()
+        return apks.filter { it.id != newest.id }
+    }
+
+    /**
+     * Besides the private cache, the car leaves a visible copy of each APK in Downloads/QonectaUnit so the installer can
+     * open it (~75 MB each), and the user had to delete those by hand in Files. At start-up this keeps the newest one
+     * and removes the others. Only files this app saved there itself: Android doesn't let it touch anyone else's.
+     */
+    internal fun trimSavedApks(app: Context): String {
+        var removed = 0
+        var freed = 0L
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = app.contentResolver
+            val uri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/QonectaUnit"
+            val found = ArrayList<SavedApk>()
+            runCatching {
+                resolver.query(
+                    uri,
+                    arrayOf(
+                        MediaStore.MediaColumns._ID,
+                        MediaStore.MediaColumns.DISPLAY_NAME,
+                        MediaStore.MediaColumns.DATE_ADDED,
+                        MediaStore.MediaColumns.SIZE,
+                    ),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} IN (?, ?)",
+                    arrayOf("$folder/", folder),
+                    null,
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        found += SavedApk(c.getLong(0), c.getString(1).orEmpty(), c.getLong(2), c.getLong(3))
+                    }
+                }
+            }.onFailure { AppLog.w("[CompanionBridge] saved APKs: could not list Downloads/QonectaUnit: ${it.message}") }
+            for (a in oldSavedApks(found)) {
+                val n = runCatching { resolver.delete(ContentUris.withAppendedId(uri, a.id), null, null) }.getOrDefault(0)
+                if (n > 0) {
+                    removed++
+                    freed += a.bytes
+                }
+            }
+        }
+        // Android 9: saveApkToDownloads falls back to the app's own Downloads folder.
+        val legacy = File(app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: app.filesDir, "QonectaUnit")
+        if (legacy.isDirectory) {
+            val before = legacy.listFiles()?.filter { it.isFile }.orEmpty()
+            val bytesBefore = before.sumOf { it.length() }
+            trimOtaDir(legacy)
+            val after = legacy.listFiles()?.filter { it.isFile }.orEmpty()
+            removed += before.size - after.size
+            freed += bytesBefore - after.sumOf { it.length() }
+        }
+        val note = "[CompanionBridge] Downloads/QonectaUnit: removed $removed old APKs (${freed / (1024 * 1024)} MB), kept the newest"
         if (removed > 0) AppLog.i(note)
         return note
     }

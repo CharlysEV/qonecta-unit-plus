@@ -51,8 +51,13 @@ public final class CarCloudStore {
     private static final String F_SESSION = "session.bin";
     /** Historial de la nube (viajes con sus kWh y litros, consumo semanal): cifrado como lo demás. */
     private static final String F_HISTORY = "history.bin";
-    /** PIN del coche (solo si el usuario lo guarda, para las órdenes del widget). Cifrado como la sesión. */
+    /** PIN del coche de versiones anteriores (cifrado como la sesión). Se pasa a [F_PIN_AUTH] al confirmar con huella. */
     private static final String F_PIN = "pin.bin";
+    /**
+     * PIN del coche (solo si el usuario lo guarda, para las órdenes). Cifrado con una clave del Keystore que solo se abre
+     * si el usuario ha desbloqueado el móvil (huella, cara o código) en los últimos [PinLockedException#VALID_SECONDS] s.
+     */
+    private static final String F_PIN_AUTH = "pin_auth.bin";
     private static final String K_ENABLED = "enabled";
     private static final String K_PROFILE = "profile";
     private static final String K_CUSTOM_KWH = "custom_kwh";
@@ -88,19 +93,49 @@ public final class CarCloudStore {
     private final File dir;
     private final SharedPreferences sp;
     private final Box box;
+    /** La caja del PIN: pide haber desbloqueado el móvil hace poco. null si el móvil no tiene bloqueo de pantalla. */
+    private final Box pinBox;
 
     /** Solo pruebas: la caja de todos los almacenes que se abren con un Context (null: la del Keystore). */
     static Box boxForTest;
+    /** Solo pruebas: la caja del PIN (null: la del Keystore si el móvil tiene bloqueo de pantalla). */
+    static Box pinBoxForTest;
 
     public CarCloudStore(Context ctx) {
         this(new File(noBackupDir(ctx), DIR), ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
-                boxForTest != null ? boxForTest : new KeystoreBox());
+                boxForTest != null ? boxForTest : new KeystoreBox(),
+                pinBoxForTest != null ? pinBoxForTest : (deviceSecure(ctx) ? new KeystoreBox(KeystoreBox.ALIAS_PIN, true) : null));
     }
 
     CarCloudStore(File dir, SharedPreferences sp, Box box) {
+        this(dir, sp, box, null);
+    }
+
+    CarCloudStore(File dir, SharedPreferences sp, Box box, Box pinBox) {
         this.dir = dir;
         this.sp = sp;
         this.box = box;
+        this.pinBox = pinBox;
+    }
+
+    /** ¿Tiene el móvil bloqueo de pantalla (PIN, patrón, contraseña)? Sin él no hay clave atada al usuario. */
+    static boolean deviceSecure(Context ctx) {
+        if (Build.VERSION.SDK_INT < 23) return false;
+        android.app.KeyguardManager km = (android.app.KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+        return km != null && km.isDeviceSecure();
+    }
+
+    /**
+     * El PIN está guardado pero el usuario no ha desbloqueado el móvil hace poco: hay que pedir la huella (o el código)
+     * y volver a intentarlo.
+     */
+    public static final class PinLockedException extends GeneralSecurityException {
+        /** Tras desbloquear el móvil, la clave del PIN sirve durante este tiempo. */
+        public static final int VALID_SECONDS = 30;
+
+        PinLockedException() {
+            super("desbloquea el móvil para usar el PIN");
+        }
     }
 
     private static File noBackupDir(Context ctx) {
@@ -393,27 +428,91 @@ public final class CarCloudStore {
         writeSealed(F_HISTORY, o.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    /** El PIN del coche guardado, o null. */
-    String pin() {
+    /**
+     * El PIN del coche guardado, o null si no hay. Lanza [PinLockedException] si hace falta desbloquear el móvil antes.
+     * Un PIN de versiones anteriores se pasa aquí a la clave atada al usuario (y, mientras no se pueda, también pide
+     * desbloquear).
+     */
+    String pin() throws PinLockedException {
+        if (pinBox != null && new File(dir, F_PIN_AUTH).isFile()) {
+            try {
+                byte[] b = readSealedWith(pinBox, F_PIN_AUTH);
+                return b == null ? null : new String(b, StandardCharsets.UTF_8);
+            } catch (GeneralSecurityException e) {
+                if (userNotAuthenticated(e)) throw new PinLockedException();
+                // Clave invalidada (se quitó el bloqueo de pantalla o se cambiaron las huellas) o fichero roto:
+                // el PIN ya no se puede leer; hay que volver a escribirlo.
+                L.w("nube Leapmotor: el PIN guardado ya no se puede abrir (" + e.getClass().getSimpleName() + "); hay que volver a escribirlo");
+                wipeFile(F_PIN_AUTH);
+                return null;
+            } catch (IOException e) {
+                return null;
+            }
+        }
+        String legacy;
         try {
             byte[] b = readSealed(F_PIN);
-            return b == null ? null : new String(b, StandardCharsets.UTF_8);
+            legacy = b == null ? null : new String(b, StandardCharsets.UTF_8);
         } catch (IOException | GeneralSecurityException e) {
             return null;
         }
+        if (legacy == null || legacy.isEmpty() || pinBox == null) return legacy;
+        try {
+            writeSealedWith(pinBox, F_PIN_AUTH, legacy.getBytes(StandardCharsets.UTF_8));
+            wipeFile(F_PIN);
+            L.i("nube Leapmotor: PIN pasado a la clave que pide desbloquear el móvil");
+            return legacy;
+        } catch (GeneralSecurityException e) {
+            if (userNotAuthenticated(e)) throw new PinLockedException();
+            // Sin clave atada al usuario (raro): se sigue con el PIN de antes.
+            L.w("nube Leapmotor: no se pudo pasar el PIN a la clave con huella: " + e.getClass().getSimpleName());
+            return legacy;
+        } catch (IOException e) {
+            return legacy;
+        }
     }
 
+    /** Hay PIN guardado (sin abrirlo: abrirlo puede pedir la huella). */
     boolean hasPin() {
-        String p = pin();
-        return p != null && !p.isEmpty();
+        return new File(dir, F_PIN_AUTH).isFile() || new File(dir, F_PIN).isFile();
     }
 
+    /** ¿Usar el PIN pide haber desbloqueado el móvil? (Hay PIN y el móvil tiene bloqueo de pantalla.) */
+    boolean pinNeedsUser() {
+        return pinBox != null && hasPin();
+    }
+
+    /** ¿Guardar un PIN pide haber desbloqueado el móvil? */
+    boolean savingPinNeedsUser() {
+        return pinBox != null;
+    }
+
+    /** Guarda el PIN. Con bloqueo de pantalla, lanza [PinLockedException] si el móvil no se desbloqueó hace poco. */
     void savePin(String pin) throws IOException, GeneralSecurityException {
+        if (pinBox != null) {
+            try {
+                writeSealedWith(pinBox, F_PIN_AUTH, pin.getBytes(StandardCharsets.UTF_8));
+            } catch (GeneralSecurityException e) {
+                if (userNotAuthenticated(e)) throw new PinLockedException();
+                throw e;
+            }
+            wipeFile(F_PIN);
+            return;
+        }
         writeSealed(F_PIN, pin.getBytes(StandardCharsets.UTF_8));
     }
 
     void deletePin() {
         wipeFile(F_PIN);
+        wipeFile(F_PIN_AUTH);
+    }
+
+    private static boolean userNotAuthenticated(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (Build.VERSION.SDK_INT >= 23 && t instanceof android.security.keystore.UserNotAuthenticatedException) return true;
+            if (t instanceof PinLockedException) return true;
+        }
+        return false;
     }
 
     private static final String K_DEVICE_ID = "device_id";
@@ -432,6 +531,7 @@ public final class CarCloudStore {
         wipeFile(F_SESSION);
         wipeFile(F_HISTORY);
         wipeFile(F_PIN);
+        wipeFile(F_PIN_AUTH);
         sp.edit().remove(K_CAR_TYPE).remove(K_EMAIL_MASKED).remove(K_RELOGIN).apply();
     }
 
@@ -441,19 +541,29 @@ public final class CarCloudStore {
         wipeFile(F_SESSION);
         wipeFile(F_HISTORY);
         wipeFile(F_PIN);
+        wipeFile(F_PIN_AUTH);
         sp.edit().clear().apply();
         box.destroy();
+        if (pinBox != null) pinBox.destroy();
     }
 
     private byte[] readSealed(String name) throws IOException, GeneralSecurityException {
+        return readSealedWith(box, name);
+    }
+
+    private byte[] readSealedWith(Box b, String name) throws IOException, GeneralSecurityException {
         File f = new File(dir, name);
         if (!f.isFile()) return null;
         byte[] sealed = readAll(f);
-        return box.open(sealed);
+        return b.open(sealed);
     }
 
     private void writeSealed(String name, byte[] plain) throws IOException, GeneralSecurityException {
-        byte[] sealed = box.seal(plain);
+        writeSealedWith(box, name, plain);
+    }
+
+    private void writeSealedWith(Box b, String name, byte[] plain) throws IOException, GeneralSecurityException {
+        byte[] sealed = b.seal(plain);
         java.util.Arrays.fill(plain, (byte) 0);
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("sin carpeta privada");
         File tmp = new File(dir, name + ".tmp");
@@ -512,16 +622,24 @@ public final class CarCloudStore {
      */
     static final class KeystoreBox implements Box {
         private static final String ALIAS_CLOUD = "hql_carcloud_v1";
+        /** La del PIN del coche: solo sirve si el usuario desbloqueó el móvil hace poco. */
+        static final String ALIAS_PIN = "hql_carcloud_pin_v1";
         private static final String KS = "AndroidKeyStore";
         /** Cada uso con su clave (la nube y Home Assistant): borrar una no estropea la otra. */
         private final String ALIAS;
+        private final boolean userAuth;
 
         KeystoreBox() {
             this(ALIAS_CLOUD);
         }
 
         KeystoreBox(String alias) {
+            this(alias, false);
+        }
+
+        KeystoreBox(String alias, boolean userAuth) {
             this.ALIAS = alias;
+            this.userAuth = userAuth;
         }
 
         private SecretKey key() throws GeneralSecurityException {
@@ -531,13 +649,24 @@ public final class CarCloudStore {
                 KeyStore.Entry e = ks.getEntry(ALIAS, null);
                 if (e instanceof KeyStore.SecretKeyEntry) return ((KeyStore.SecretKeyEntry) e).getSecretKey();
                 KeyGenerator g = KeyGenerator.getInstance("AES", KS);
-                g.init(new android.security.keystore.KeyGenParameterSpec.Builder(ALIAS,
+                android.security.keystore.KeyGenParameterSpec.Builder b = new android.security.keystore.KeyGenParameterSpec.Builder(ALIAS,
                         android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
                         .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
                         .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
                         .setKeySize(256)
-                        .setRandomizedEncryptionRequired(true)
-                        .build());
+                        .setRandomizedEncryptionRequired(true);
+                if (userAuth) {
+                    b.setUserAuthenticationRequired(true);
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        b.setUserAuthenticationParameters(PinLockedException.VALID_SECONDS,
+                                android.security.keystore.KeyProperties.AUTH_BIOMETRIC_STRONG
+                                        | android.security.keystore.KeyProperties.AUTH_DEVICE_CREDENTIAL);
+                    } else {
+                        //noinspection deprecation
+                        b.setUserAuthenticationValidityDurationSeconds(PinLockedException.VALID_SECONDS);
+                    }
+                }
+                g.init(b.build());
                 return g.generateKey();
             } catch (IOException e) {
                 throw new GeneralSecurityException("Keystore: " + e.getClass().getSimpleName());

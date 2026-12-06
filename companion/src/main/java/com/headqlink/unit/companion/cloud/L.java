@@ -15,10 +15,18 @@ final class L {
     }
 
     static void i(String msg) {
-        Log.i(TAG, msg);
+        try {
+            Log.i(TAG, msg);
+        } catch (RuntimeException ignored) {
+            // Pruebas en la JVM: sin logcat.
+        }
     }
 
     static void w(String msg) {
-        Log.w(TAG, msg);
+        try {
+            Log.w(TAG, msg);
+        } catch (RuntimeException ignored) {
+            // Pruebas en la JVM: sin logcat.
+        }
     }
 }

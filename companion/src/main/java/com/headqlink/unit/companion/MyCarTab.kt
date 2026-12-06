@@ -2009,6 +2009,15 @@ object MyCarTab {
     }
 
     private fun sendOrder(activity: Activity, o: CompanionCloud.Order, temp: Int, onRefresh: () -> Unit) {
+        PinGate.run(
+            activity,
+            onDenied = {
+                Toast.makeText(activity, "✗ ${CompanionCloud.orderLabel(o, temp)}: ${CompanionCloud.pinLockedMessage()}", Toast.LENGTH_LONG).show()
+            },
+        ) { sendOrderNow(activity, o, temp, onRefresh) }
+    }
+
+    private fun sendOrderNow(activity: Activity, o: CompanionCloud.Order, temp: Int, onRefresh: () -> Unit) {
         busy = true
         onRefresh()
         kotlin.concurrent.thread(name = "mycar-order", isDaemon = true) {
@@ -2656,21 +2665,37 @@ object MyCarTab {
         AlertDialog.Builder(activity)
             .setTitle(tr("PIN de las órdenes remotas", "Remote command PIN", "PIN für Fernbefehle", "PIN per i comandi remoti", "PIN para comandos remotos"))
             .setMessage(tr(
-                "El mismo PIN que pide la app oficial de Leapmotor para abrir, cerrar o poner el clima. Se guarda cifrado.",
-                "The same PIN requested by the official Leapmotor app to lock, unlock or start climate. Stored encrypted.",
-                "Dieselbe PIN wie in der offiziellen Leapmotor-App zum Öffnen, Schließen oder Klimatisieren. Wird verschlüsselt gespeichert.",
-                "O mesmo PIN pedido pela app oficial da Leapmotor para abrir, fechar ou ligar a climatização. Guardado cifrado.",
+                "El mismo PIN que pide la app oficial de Leapmotor para abrir, cerrar o poner el clima. Se guarda cifrado en este móvil y solo se usa tras confirmar con tu huella o el código del móvil.",
+                "The same PIN requested by the official Leapmotor app to lock, unlock or start climate. Stored encrypted on this phone and only used after you confirm with your fingerprint or phone code.",
+                "Dieselbe PIN wie in der offiziellen Leapmotor-App zum Öffnen, Schließen oder Klimatisieren. Wird verschlüsselt auf diesem Handy gespeichert und erst nach Bestätigung per Fingerabdruck oder Handy-Code verwendet.",
+                "Lo stesso PIN richiesto dall'app ufficiale Leapmotor per aprire, chiudere o accendere il clima. Salvato cifrato su questo telefono e usato solo dopo la conferma con impronta o codice del telefono.",
+                "O mesmo PIN pedido pela app oficial da Leapmotor para abrir, fechar ou ligar a climatização. Guardado cifrado neste telemóvel e só usado depois de confirmares com a impressão digital ou o código do telemóvel.",
+                "与 Leapmotor 官方应用开关车门或开空调时要求的 PIN 相同。加密保存在此手机上，只有在你用指纹或手机密码确认后才会使用。",
             ))
             .setView(et)
             .setPositiveButton(tr("Guardar", "Save", "Speichern", "Salva", "Guardar")) { _, _ ->
-                val ok = CompanionCloud.savePin(et.text.toString().trim())
-                Toast.makeText(
+                val typed = et.text.toString().trim()
+                if (!typed.matches(Regex("[0-9]{4,12}"))) {
+                    Toast.makeText(
+                        activity,
+                        tr("El PIN son de 4 a 12 cifras", "PIN must be 4 to 12 digits", "Die PIN muss 4 bis 12 Ziffern haben", "Il PIN deve avere da 4 a 12 cifre", "O PIN deve ter entre 4 e 12 dígitos"),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setPositiveButton
+                }
+                PinGate.runForSave(
                     activity,
-                    if (ok) tr("✓ PIN guardado", "✓ PIN saved", "✓ PIN gespeichert", "✓ PIN salvato", "✓ PIN guardado")
-                    else tr("El PIN son de 4 a 12 cifras", "PIN must be 4 to 12 digits", "Die PIN muss 4 bis 12 Ziffern haben", "Il PIN deve avere da 4 a 12 cifre", "O PIN deve ter entre 4 e 12 dígitos"),
-                    Toast.LENGTH_SHORT,
-                ).show()
-                onRefresh()
+                    onDenied = { Toast.makeText(activity, CompanionCloud.pinLockedMessage(), Toast.LENGTH_LONG).show() },
+                ) {
+                    val ok = CompanionCloud.savePin(typed)
+                    Toast.makeText(
+                        activity,
+                        if (ok) tr("✓ PIN guardado", "✓ PIN saved", "✓ PIN gespeichert", "✓ PIN salvato", "✓ PIN guardado")
+                        else CompanionCloud.pinLockedMessage(),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    onRefresh()
+                }
             }
             .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
             .show()

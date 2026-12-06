@@ -39,6 +39,26 @@ class CompanionPrefs(context: Context) {
         get() = p.getString("car_name", null)
         set(v) = p.edit().putString("car_name", v).apply()
 
+    /** Fingerprint of the paired car's bridge key (#134): any other key is refused. */
+    var carKeyPin: String?
+        get() = p.getString("car_key_pin", null)
+        set(v) = p.edit().putString("car_key_pin", v).apply()
+
+    /** The paired car has spoken over the encrypted bridge: never fall back to plain text with it. */
+    var carSecure: Boolean
+        get() = p.getBoolean("car_secure", false)
+        set(v) = p.edit().putBoolean("car_secure", v).apply()
+
+    /** The paired car answered in plain text (older Qonecta Unit): use the old bridge until it says it can encrypt. */
+    var carLegacy: Boolean
+        get() = p.getBoolean("car_legacy", false)
+        set(v) = p.edit().putBoolean("car_legacy", v).apply()
+
+    /** Key fingerprint read from the pairing QR ("" if the code was typed). */
+    var pairQrCarKey: String
+        get() = p.getString("pair_qr_car_key", "").orEmpty()
+        set(v) = p.edit().putString("pair_qr_car_key", v).apply()
+
     /** IPs locales conocidas del coche (obtenidas del QR, descubrimiento UDP o última conexión Wi-Fi). */
     var carIps: List<String>
         get() = p.getString("car_ips", "").orEmpty()
@@ -219,6 +239,7 @@ class CompanionPrefs(context: Context) {
         get() = !token.isNullOrBlank()
 
     fun forgetCar() {
-        p.edit().remove("token").remove("car_name").remove("car_bt").remove("car_bt_name").remove("car_ips").apply()
+        p.edit().remove("token").remove("car_name").remove("car_bt").remove("car_bt_name").remove("car_ips")
+            .remove("car_key_pin").remove("car_secure").remove("car_legacy").remove("pair_qr_car_key").apply()
     }
 }

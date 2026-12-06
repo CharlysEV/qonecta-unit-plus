@@ -1,0 +1,115 @@
+package com.headqlink.unit.companion.cloud
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.security.GeneralSecurityException
+
+/** The saved vehicle PIN only opens after the user unlocked the phone; older PINs move to that key (#134). */
+class PinUserLockTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    /** Reversible "encryption" for tests. */
+    private open class PlainBox : CarCloudStore.Box {
+        override fun seal(plain: ByteArray): ByteArray = byteArrayOf(7) + plain.map { (it.toInt() xor 0x5A).toByte() }
+        override fun open(sealed: ByteArray): ByteArray = sealed.drop(1).map { (it.toInt() xor 0x5A).toByte() }.toByteArray()
+        override fun destroy() {}
+    }
+
+    /** Like the Keystore key bound to the user: refuses unless the phone was unlocked. */
+    private class UserBox : PlainBox() {
+        var unlocked = false
+        var invalidated = false
+        private fun check() {
+            if (invalidated) throw GeneralSecurityException("KeyPermanentlyInvalidated")
+            if (!unlocked) throw CarCloudStore.PinLockedException()
+        }
+        override fun seal(plain: ByteArray): ByteArray { check(); return super.seal(plain) }
+        override fun open(sealed: ByteArray): ByteArray { check(); return super.open(sealed) }
+    }
+
+    private fun locked(block: () -> Unit) {
+        try {
+            block()
+            fail("should ask to unlock the phone")
+        } catch (e: CarCloudStore.PinLockedException) {
+            // expected
+        }
+    }
+
+    @Test fun savingAndUsingThePinNeedTheUser() {
+        val dir = tmp.newFolder("carcloud")
+        val user = UserBox()
+        val st = CarCloudStore(dir, null, PlainBox(), user)
+        assertTrue(st.savingPinNeedsUser())
+        locked { st.savePin("1234") }
+        assertFalse(st.hasPin())
+        user.unlocked = true
+        st.savePin("1234")
+        assertTrue(File(dir, "pin_auth.bin").isFile)
+        assertFalse(File(dir, "pin.bin").isFile)
+        user.unlocked = false
+        assertTrue(st.hasPin())
+        assertTrue(st.pinNeedsUser())
+        locked { st.pin() }
+        user.unlocked = true
+        assertEquals("1234", st.pin())
+    }
+
+    @Test fun anOlderPinMovesToTheUserKeyOnlyAfterUnlocking() {
+        val dir = tmp.newFolder("carcloud")
+        val box = PlainBox()
+        CarCloudStore(dir, null, box, null).savePin("987654")
+        assertTrue(File(dir, "pin.bin").isFile)
+        val user = UserBox()
+        val st = CarCloudStore(dir, null, box, user)
+        assertTrue(st.hasPin())
+        assertTrue(st.pinNeedsUser())
+        locked { st.pin() }
+        assertTrue("still there until unlocked", File(dir, "pin.bin").isFile)
+        user.unlocked = true
+        assertEquals("987654", st.pin())
+        assertFalse(File(dir, "pin.bin").isFile)
+        assertTrue(File(dir, "pin_auth.bin").isFile)
+        user.unlocked = false
+        locked { st.pin() }
+    }
+
+    @Test fun phonesWithoutScreenLockKeepWorkingAsBefore() {
+        val dir = tmp.newFolder("carcloud")
+        val st = CarCloudStore(dir, null, PlainBox(), null)
+        assertFalse(st.savingPinNeedsUser())
+        st.savePin("2468")
+        assertFalse(st.pinNeedsUser())
+        assertEquals("2468", st.pin())
+    }
+
+    @Test fun aPinThatCanNoLongerBeOpenedIsDropped() {
+        val dir = tmp.newFolder("carcloud")
+        val user = UserBox().apply { unlocked = true }
+        val st = CarCloudStore(dir, null, PlainBox(), user)
+        st.savePin("1357")
+        user.invalidated = true
+        assertNull(st.pin())
+        assertFalse(st.hasPin())
+    }
+
+    @Test fun deletingRemovesBothFiles() {
+        val dir = tmp.newFolder("carcloud")
+        val box = PlainBox()
+        CarCloudStore(dir, null, box, null).savePin("1111")
+        val user = UserBox().apply { unlocked = true }
+        val st = CarCloudStore(dir, null, box, user)
+        st.savePin("2222")
+        CarCloudStore(dir, null, box, null).savePin("3333")
+        st.deletePin()
+        assertFalse(st.hasPin())
+    }
+}

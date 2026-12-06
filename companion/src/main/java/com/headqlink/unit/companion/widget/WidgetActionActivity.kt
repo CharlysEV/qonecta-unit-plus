@@ -537,6 +537,18 @@ class WidgetActionActivity : Activity() {
         mode: CompanionCloud.ClimateMode = CompanionCloud.ClimateMode.AUTO,
     ) {
         val label = CompanionCloud.orderLabel(order, tempC, mode)
+        com.headqlink.unit.companion.PinGate.run(
+            this,
+            onDenied = { if (!isFinishing) showMessage("✗ $label: ${CompanionCloud.pinLockedMessage()}", working = false) },
+        ) { sendOrderNow(order, tempC, mode, label) }
+    }
+
+    private fun sendOrderNow(
+        order: CompanionCloud.Order,
+        tempC: Int,
+        mode: CompanionCloud.ClimateMode,
+        label: String,
+    ) {
         showMessage(
             tr("Enviando «$label»…", "Sending '$label'…", "Sende „$label“…", "Invio di '$label'…", "A enviar «$label»…"),
             working = true,

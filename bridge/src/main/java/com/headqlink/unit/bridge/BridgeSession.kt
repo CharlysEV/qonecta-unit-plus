@@ -1,5 +1,6 @@
 package com.headqlink.unit.bridge
 
+import java.security.KeyPair
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -23,10 +24,15 @@ class BridgeServerSession(
     private val emuPadHandler: ((BridgeMessage.EmuPad) -> Unit)? = null,
     private val gatewayHandler: ((BridgeMessage.InternetGateway) -> Unit)? = null,
     private val labHandler: ((BridgeMessage.LabCommand) -> BridgeMessage.LabResult)? = null,
+    /** The car's fixed key for the encrypted tunnel (#134); null: only the old plain-text bridge. */
+    private val carKey: KeyPair? = null,
 ) {
     @Volatile
     var deviceName: String = ""
         private set
+
+    /** The phone came in through the encrypted tunnel. */
+    val isEncrypted: Boolean get() = channel.isEncrypted
 
     @Volatile
     var lastSeenMs: Long = System.currentTimeMillis()
@@ -59,9 +65,58 @@ class BridgeServerSession(
             deny(BridgeMessage.Denied.BAD_VERSION)
             return false
         }
+        val key = carKey
+        if (hello.sec >= BridgeCrypto.SECURE_VERSION && key != null && hello.epk.isNotBlank() &&
+            BridgeCrypto.validNonce(hello.nonce)
+        ) {
+            return secureHandshake(hello, key)
+        }
+        return answerHello(hello)
+    }
+
+    /** The encrypted tunnel: answer with our key and nonce, switch to encryption and read the real `hello` inside. */
+    private fun secureHandshake(outer: BridgeMessage.Hello, key: KeyPair): Boolean {
+        val carNonce = BridgeCrypto.newNonce()
+        val carPublic = BridgeCrypto.publicB64(key)
+        val keys = runCatching {
+            BridgeCrypto.sessionKeys(key.private, outer.epk, outer.epk, carPublic, outer.nonce, carNonce)
+        }.getOrNull()
+        if (keys == null) {
+            deny(BridgeMessage.Denied.BAD_HELLO)
+            return false
+        }
+        channel.send(
+            BridgeMessage.Welcome(
+                BridgeConstants.PROTOCOL_VERSION,
+                carName = "",
+                token = "",
+                newlyPaired = false,
+                sec = BridgeCrypto.SECURE_VERSION,
+                nonce = carNonce,
+                ck = carPublic,
+            )
+        )
+        channel.enableEncryption(LineCrypto(sendKey = keys.second, recvKey = keys.first))
+        // A phone that cannot derive the keys fails here (IOException) and never counts as connected.
+        val line = channel.readLine() ?: return false
+        val inner = runCatching { BridgeCodec.decode(line) }.getOrNull() as? BridgeMessage.Hello
+        if (inner == null) {
+            deny(BridgeMessage.Denied.BAD_HELLO)
+            return false
+        }
+        if (inner.version != BridgeConstants.PROTOCOL_VERSION) {
+            deny(BridgeMessage.Denied.BAD_VERSION)
+            return false
+        }
+        return answerHello(inner)
+    }
+
+    /** The token or pairing-code check (inside the tunnel, or in plain text for older phones). */
+    private fun answerHello(hello: BridgeMessage.Hello): Boolean {
         deviceName = hello.deviceName
         val token = hello.token
         val code = hello.pairCode
+        val sec = if (carKey != null) BridgeCrypto.SECURE_VERSION else 0
         return when {
             token != null && auth.isValidToken(token) -> {
                 channel.send(
@@ -72,6 +127,7 @@ class BridgeServerSession(
                         newlyPaired = false,
                         carAppVersion = carAppVersion,
                         carVersionCode = carVersionCode,
+                        sec = sec,
                     )
                 )
                 true
@@ -94,6 +150,7 @@ class BridgeServerSession(
                                 newlyPaired = true,
                                 carAppVersion = carAppVersion,
                                 carVersionCode = carVersionCode,
+                                sec = sec,
                             )
                         )
                         true
@@ -289,6 +346,57 @@ class BridgeClientSession(
     private class PendingApkReady {
         val latch = CountDownLatch(1)
         @Volatile var result: BridgeMessage.ApkPushReady? = null
+    }
+
+    /** Result of [handshakeSecure]. */
+    sealed class SecureHandshake {
+        /** Tunnel up; [reply] is the car's answer to the token / code inside it. */
+        data class Done(val reply: BridgeMessage, val carKeyFingerprint: String) : SecureHandshake()
+
+        /** The car answered in plain text: an older Qonecta Unit without the tunnel. */
+        object NotSupported : SecureHandshake()
+
+        /** The car showed a different key from the one pinned on this phone (or in the QR): connection dropped. */
+        data class KeyMismatch(val fingerprint: String) : SecureHandshake()
+    }
+
+    /**
+     * Opens the encrypted tunnel and sends [inner] (with the token or the pairing code) inside it. [expectedCarKey]:
+     * the fingerprint pinned for this car or read from the pairing QR; null accepts the car's key (first time).
+     */
+    @Throws(IOException::class)
+    fun handshakeSecure(inner: BridgeMessage.Hello, expectedCarKey: String?): SecureHandshake {
+        val eph = BridgeCrypto.newKeyPair()
+        val phoneNonce = BridgeCrypto.newNonce()
+        val phonePublic = BridgeCrypto.publicB64(eph)
+        channel.send(
+            BridgeMessage.Hello(
+                inner.version,
+                inner.deviceName,
+                inner.appVersion,
+                sec = BridgeCrypto.SECURE_VERSION,
+                nonce = phoneNonce,
+                epk = phonePublic,
+            )
+        )
+        val line = channel.readLine() ?: throw IOException("El coche cerró la conexión")
+        lastSeenMs = System.currentTimeMillis()
+        val w = when (val msg = BridgeCodec.decode(line)) {
+            is BridgeMessage.Denied -> return SecureHandshake.NotSupported
+            is BridgeMessage.Welcome -> msg
+            else -> throw IOException("Respuesta inesperada del coche: ${msg::class.simpleName}")
+        }
+        if (w.sec < BridgeCrypto.SECURE_VERSION || w.ck.isBlank() || !BridgeCrypto.validNonce(w.nonce)) {
+            throw IOException("Respuesta del túnel cifrado no válida")
+        }
+        val fp = BridgeCrypto.fingerprint(w.ck)
+        if (expectedCarKey != null && expectedCarKey != fp) {
+            channel.close()
+            return SecureHandshake.KeyMismatch(fp)
+        }
+        val keys = BridgeCrypto.sessionKeys(eph.private, w.ck, phonePublic, w.ck, phoneNonce, w.nonce)
+        channel.enableEncryption(LineCrypto(sendKey = keys.first, recvKey = keys.second))
+        return SecureHandshake.Done(handshake(inner), fp)
     }
 
     /** Envía el `hello` y espera la respuesta del coche: [BridgeMessage.Welcome] o [BridgeMessage.Denied]. */

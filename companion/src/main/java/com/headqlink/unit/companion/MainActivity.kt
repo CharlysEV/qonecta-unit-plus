@@ -237,6 +237,7 @@ class MainActivity : Activity() {
             ))
             return
         }
+        prefs.pairQrCarKey = decoded?.carKey.orEmpty()
         if (decoded != null) {
             if (decoded.ips.isNotEmpty()) {
                 prefs.carIps = (decoded.ips + prefs.carIps).distinct()

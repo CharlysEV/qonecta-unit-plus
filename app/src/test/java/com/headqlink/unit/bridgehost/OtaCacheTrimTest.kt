@@ -35,6 +35,31 @@ class OtaCacheTrimTest {
     }
 
     @Test
+    fun downloadsKeepOnlyTheNewestApk() {
+        val saved = listOf(
+            CompanionBridgeHost.SavedApk(1, "QonectaUnit_0.6.80-extended.apk", 100, 75),
+            CompanionBridgeHost.SavedApk(2, "QonectaUnit_0.6.88-extended.apk", 300, 75),
+            CompanionBridgeHost.SavedApk(3, "QonectaUnit_0.6.81-extended.apk", 200, 75),
+            CompanionBridgeHost.SavedApk(4, "notes.txt", 400, 1),
+        )
+        val gone = CompanionBridgeHost.oldSavedApks(saved).map { it.id }.sorted()
+        assertEquals(listOf(1L, 3L), gone)
+    }
+
+    @Test
+    fun downloadsWithOneOrNoApkStayAsTheyAre() {
+        assertTrue(CompanionBridgeHost.oldSavedApks(emptyList()).isEmpty())
+        val one = listOf(CompanionBridgeHost.SavedApk(7, "QonectaUnit_0.6.88-extended.apk", 300, 75))
+        assertTrue(CompanionBridgeHost.oldSavedApks(one).isEmpty())
+        // Same second: the later id is the newer one.
+        val twins = listOf(
+            CompanionBridgeHost.SavedApk(8, "a.apk", 300, 75),
+            CompanionBridgeHost.SavedApk(9, "b.apk", 300, 75),
+        )
+        assertEquals(listOf(8L), CompanionBridgeHost.oldSavedApks(twins).map { it.id })
+    }
+
+    @Test
     fun missingOrEmptyFolderIsFine() {
         val dir = File(Files.createTempDirectory("x").toFile(), "ota_apks")
         assertFalse(dir.exists())
