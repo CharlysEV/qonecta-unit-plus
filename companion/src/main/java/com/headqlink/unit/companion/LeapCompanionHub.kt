@@ -2871,7 +2871,8 @@ object LeapCompanionHub {
         ).apply { setPadding(0, dp(activity, 4), 0, dp(activity, 10)) })
 
         val listCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        for (net in com.headqlink.unit.bridge.ChargerPreferences.KNOWN_NETWORKS) {
+        // Alphabetical so a network (Wenea, Zunder…) is easy to find in the long list.
+        for (net in com.headqlink.unit.bridge.ChargerPreferences.KNOWN_NETWORKS.sortedBy { it.label.lowercase(java.util.Locale.ROOT) }) {
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL

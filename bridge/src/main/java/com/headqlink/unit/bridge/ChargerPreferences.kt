@@ -52,6 +52,23 @@ object ChargerPreferences {
         NetworkDef("atlante", "Atlante", 0xFF1EC8A5.toInt(), 0.55, listOf("atlante")),
         NetworkDef("plenitude", "Plenitude / Be Charge", 0xFF009CDE.toInt(), 0.55, listOf("plenitude", "be charge", "becharge")),
         NetworkDef("lidl", "Lidl", 0xFF0050AA.toInt(), 0.39, listOf("lidl")),
+        // 06/12/2026: more networks so they can be marked ⭐ / 🚫 from the Companion.
+        // Detection takes the first match, so these go after the older ones
+        // («Iberdrola | bp pulse» stays Iberdrola).
+        NetworkDef("bppulse", "bp pulse", 0xFF009B3A.toInt(), 0.49, listOf("bp pulse", "bppulse")),
+        NetworkDef("shell", "Shell Recharge", 0xFFFFD500.toInt(), 0.59, listOf("shell recharge", "shell")),
+        NetworkDef("totalenergies", "TotalEnergies", 0xFFED0000.toInt(), 0.55, listOf("totalenergies", "total energies")),
+        NetworkDef("etecnic", "Etecnic", 0xFF00A3E0.toInt(), 0.45, listOf("etecnic")),
+        NetworkDef("acciona", "Acciona", 0xFFFF0000.toInt(), 0.49, listOf("acciona")),
+        NetworkDef("naturgy", "Naturgy", 0xFFE57200.toInt(), 0.49, listOf("naturgy")),
+        NetworkDef("edp", "EDP", 0xFFE32119.toInt(), 0.49, listOf("edp")),
+        NetworkDef("petronor", "Petronor", 0xFF00843D.toInt(), 0.49, listOf("petronor")),
+        NetworkDef("fenie", "Feníe Energía", 0xFF7AB800.toInt(), 0.45, listOf("fenie")),
+        NetworkDef("lugenergy", "Lugenergy", 0xFF00A859.toInt(), 0.45, listOf("lugenergy")),
+        NetworkDef("carrefour", "Carrefour", 0xFF004E9F.toInt(), 0.39, listOf("carrefour")),
+        NetworkDef("ewiva", "Ewiva", 0xFF00B2A9.toInt(), 0.55, listOf("ewiva")),
+        NetworkDef("enbw", "EnBW", 0xFF000099.toInt(), 0.59, listOf("enbw")),
+        NetworkDef("aral", "Aral pulse", 0xFF0064AA.toInt(), 0.59, listOf("aral")),
     )
 
     data class StationMark(
@@ -246,11 +263,25 @@ object ChargerPreferences {
         val hay = "${normalizeText(operator)} ${normalizeText(name)}".trim()
         if (hay.isEmpty()) return null
         for (net in KNOWN_NETWORKS) {
-            if (net.tokens.any { hay.contains(it) }) {
+            if (net.tokens.any { tokenMatches(hay, it) }) {
                 return net.id
             }
         }
         return null
+    }
+
+    /** Short tokens (≤ 4 letters: «edp», «aral», «lidl»…) must be a whole word, so «Calle Paralela» isn't Aral. */
+    private fun tokenMatches(hay: String, token: String): Boolean {
+        if (token.length > 4) return hay.contains(token)
+        var i = hay.indexOf(token)
+        while (i >= 0) {
+            val before = if (i == 0) ' ' else hay[i - 1]
+            val end = i + token.length
+            val after = if (end >= hay.length) ' ' else hay[end]
+            if (!before.isLetterOrDigit() && !after.isLetterOrDigit()) return true
+            i = hay.indexOf(token, i + 1)
+        }
+        return false
     }
 
     fun networkDef(id: String?): NetworkDef? =

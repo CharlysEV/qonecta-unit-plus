@@ -23,5 +23,11 @@ dependencyResolutionManagement {
         maven {
             url = uri("https://jitpack.io")
         }
+
+        // Lab build only: Firefox's engine (GeckoView) for the browser prototype.
+        maven {
+            url = uri("https://maven.mozilla.org/maven2/")
+            content { includeGroup("org.mozilla.geckoview") }
+        }
     }
 }

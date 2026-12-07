@@ -38,6 +38,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
+import android.widget.HorizontalScrollView
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -80,6 +81,17 @@ class CarRouteTabView(
     private enum class SearchMode { DEST, HOME, WORK }
 
     private val mainRow: LinearLayout
+
+    /**
+     * 50/50 only: the whole Ruta tab scrolls and each card keeps its natural height. Sharing the half
+     * screen by weights left the chargers list a strip with its text cut (in the car, 06/12/2026).
+     */
+    private val compactScroll: ScrollView by lazy {
+        ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+    }
     private val routeCard: LinearLayout
     private val rightCol: LinearLayout
 
@@ -167,14 +179,28 @@ class CarRouteTabView(
     private var manualSocPct = 75.0
     private var lastSnapshot: SafeLeapBatteryProbe.VehicleSnapshot? = null
     private var currentPlan: EvRouteEngine.RoutePlan? = null
+
+    /**
+     * «✓ Llegas sin parar con N%» of the chargers card, kept to refresh it on every car reading with
+     * the same figure as BATERÍA AL LLEGAR. Before, it used the whole route from the start (06/12/2026:
+     * 82% under the bar's 88% with 12 km left).
+     */
+    private var directArrivalTv: TextView? = null
     private var searchingStatus: String? = null
     private var lastAutoRecalcMs = 0L
     private var autoRecalculating = false
     private var idleMapCentered = false
     private var destroyed = false
 
-    private fun tr(es: String, en: String, de: String, it: String = en, pt: String = en): String =
-        ExtendedI18n.tr(context, es, en, de, it, pt)
+    private fun tr(es: String, en: String, de: String, it: String = en, pt: String = en, zh: String = en): String =
+        ExtendedI18n.tr(context, es, en, de, it, pt, zh)
+
+    private fun lowSocLabel(pct: Int): String =
+        if (pct > 0) {
+            tr("🔔 Avisar bajo $pct %", "🔔 Warn below $pct %", "🔔 Warnen unter $pct %", "🔔 Avvisa sotto $pct %", "🔔 Avisar abaixo de $pct %", zh = "🔔 低于 $pct % 时提醒")
+        } else {
+            tr("🔕 Aviso batería baja: no", "🔕 Low battery warning: off", "🔕 Akku-Warnung: aus", "🔕 Avviso batteria: no", "🔕 Aviso bateria: não", zh = "🔕 低电量提醒：关闭")
+        }
 
     init {
         setBackgroundColor(PanelFormat.BG)
@@ -220,6 +246,31 @@ class CarRouteTabView(
         navAppBar.addView(navMapsPill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
         navAppBar.addView(navWazePill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(8) })
         navAppBar.addView(navStatusTv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        // Low battery warning over Android Auto: each tap goes Off → 10 → 15 → 20 → 25 → 30 %.
+        lateinit var lowSocBtn: TextView
+        lowSocBtn = pillButton(lowSocLabel(settings.lowSocAlertPct), accent = false, compact = true) {
+            val next = LowSocAlert.nextStep(settings.lowSocAlertPct)
+            settings.lowSocAlertPct = next
+            lowSocBtn.text = lowSocLabel(next)
+            Toast.makeText(
+                context,
+                if (next > 0) {
+                    tr(
+                        "Te avisaré en Android Auto con los cargadores más cercanos si bajas del $next %",
+                        "You'll get the nearest chargers on Android Auto below $next %",
+                        "Unter $next % zeige ich die nächsten Ladesäulen in Android Auto",
+                        "Sotto il $next % vedrai le colonnine più vicine su Android Auto",
+                        "Abaixo de $next % mostro os carregadores mais próximos no Android Auto",
+                        zh = "电量低于 $next % 时，Android Auto 上会显示最近的充电站",
+                    )
+                } else {
+                    tr("Aviso de batería baja desactivado", "Low battery warning off", "Akku-Warnung aus", "Avviso batteria bassa disattivato", "Aviso de bateria fraca desligado", zh = "低电量提醒已关闭")
+                },
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+        navAppBar.addView(lowSocBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = u(8) })
         routeCard.addView(navAppBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) })
 
         // 1A. Barra superior en reposo: Casa, Trabajo, Recientes | Mapa + Buscar destino
@@ -565,15 +616,18 @@ class CarRouteTabView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        filterFavBtn = filterChip(tr("⭐ Mis redes", "⭐ My networks", "⭐ Meine Netze", "⭐ Le mie reti", "⭐ As minhas redes"), active = false) {
+        filterFavBtn = filterChip(tr("⭐ Mis redes", "⭐ My networks", "⭐ Meine Netze", "⭐ Le mie reti", "⭐ As minhas redes", zh = "⭐ 我的网络"), active = false) {
             onlyPreferredNetworks = !onlyPreferredNetworks
             styleFilterChip(filterFavBtn, onlyPreferredNetworks)
             renderChargersList(currentPlan)
         }
-        filterAllBtn = filterChip(tr("Todos", "All", "Alle", "Tutti", "Todos"), active = true) { setChargerFilter(0) }
+        filterAllBtn = filterChip(tr("Todos", "All", "Alle", "Tutti", "Todos", zh = "全部"), active = true) { setChargerFilter(0) }
         filter100Btn = filterChip("≥100 kW", active = false) { setChargerFilter(100) }
         filter150Btn = filterChip("≥150 kW", active = false) { setChargerFilter(150) }
         editNetworksBtn = filterChip(tr("⚙ Redes", "⚙ Networks", "⚙ Netze", "⚙ Reti", "⚙ Redes"), active = false) { showNetworksConfigDialog() }
+        // First in the row so it is visible in the narrow card: opens the full-screen list.
+        val expandBtn = filterChip(tr("⤢ Ampliar", "⤢ Expand", "⤢ Vergrößern", "⤢ Espandi", "⤢ Ampliar", zh = "⤢ 展开"), active = true) { openChargersOverlay() }
+        filterRow.addView(expandBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(5) })
         filterRow.addView(filterFavBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(5) })
         filterRow.addView(filterAllBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(5) })
         filterRow.addView(filter100Btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(5) })
@@ -612,9 +666,17 @@ class CarRouteTabView(
         compactMode = compact
         if (compact) {
             mainRow.orientation = LinearLayout.VERTICAL
-            routeCard.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.25f).apply { bottomMargin = u(10) }
-            rightCol.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f)
+            // Natural heights inside a page scroll; the route chart / map keeps a fixed, readable height.
+            val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+            val full = ViewGroup.LayoutParams.MATCH_PARENT
+            routeCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
+            centerStage.layoutParams = LinearLayout.LayoutParams(full, u(300)).apply { topMargin = u(6) }
+            rightCol.layoutParams = LinearLayout.LayoutParams(full, wrap)
             weatherCard.visibility = View.GONE
+            batteryCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
+            chargersCard.layoutParams = LinearLayout.LayoutParams(full, wrap)
+            chargersScroll().layoutParams = LinearLayout.LayoutParams(full, wrap)
+            moveMainRow(intoScroll = true)
             activeHeaderRow.orientation = LinearLayout.VERTICAL
             activeHeaderRow.gravity = Gravity.START
             destCol.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -628,10 +690,15 @@ class CarRouteTabView(
             val navLabel = tr("Guiar", "Navigate", "Starten", "Avvia", "Guiar")
             goMapsPill.text = if (settings.preferredNavApp == "waze") "$navLabel (Waze)" else navLabel
         } else {
+            moveMainRow(intoScroll = false)
             mainRow.orientation = LinearLayout.HORIZONTAL
             routeCard.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.85f).apply { marginEnd = u(12) }
+            centerStage.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = u(6) }
             rightCol.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f)
             weatherCard.visibility = View.VISIBLE
+            batteryCard.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.98f).apply { bottomMargin = u(10) }
+            chargersCard.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.26f)
+            chargersScroll().layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             activeHeaderRow.orientation = LinearLayout.HORIZONTAL
             activeHeaderRow.gravity = Gravity.CENTER_VERTICAL
             destCol.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(10) }
@@ -647,6 +714,27 @@ class CarRouteTabView(
         mapWebView?.postDelayed({
             if (!destroyed) mapWebView?.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
         }, 180L)
+    }
+
+    /** The chargers list's own scroll: the last child of the chargers card. */
+    private fun chargersScroll(): View = chargersCard.getChildAt(chargersCard.childCount - 1)
+
+    /** Puts the cards row inside [compactScroll] (50/50) or back directly in this tab, same position. */
+    private fun moveMainRow(intoScroll: Boolean) {
+        val full = ViewGroup.LayoutParams.MATCH_PARENT
+        if (intoScroll) {
+            if (mainRow.parent === compactScroll) return
+            val at = indexOfChild(mainRow).coerceAtLeast(0)
+            removeView(mainRow)
+            compactScroll.addView(mainRow, LayoutParams(full, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(compactScroll, at, LayoutParams(full, full))
+        } else {
+            if (mainRow.parent === this) return
+            val at = indexOfChild(compactScroll).coerceAtLeast(0)
+            compactScroll.removeView(mainRow)
+            removeView(compactScroll)
+            addView(mainRow, at, LayoutParams(full, full))
+        }
     }
 
     fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
@@ -1018,6 +1106,7 @@ class CarRouteTabView(
         )
         val arrSoc = sim.finalArrivalSocPct.coerceIn(-40.0, 100.0)
         val arrKwh = (arrSoc.coerceAtLeast(0.0) / 100.0) * nomKwh
+        directArrivalTv?.text = directArrivalText(arrSoc.coerceAtLeast(0.0).roundToInt())
 
         arrivalSocBar.setData(
             soc = arrSoc.coerceIn(0.0, 100.0),
@@ -1115,9 +1204,19 @@ class CarRouteTabView(
         renderChargersList(currentPlan)
     }
 
+    private fun directArrivalText(pct: Int): String = tr(
+        "✓ Llegas sin parar con $pct% (toca «+ Parada» para añadir cargador)",
+        "✓ Direct arrival with $pct% (tap «+ Stop» to add charger)",
+        "✓ Direkt erreichbar mit $pct% («+ Stopp» zum Hinzufügen)",
+        "✓ Arrivo diretto con $pct% (tocca «+ Sosta» per aggiungere)",
+        "✓ Chegada direta com $pct% (toca em «+ Paragem» para adicionar)",
+        zh = "✓ 直达，剩余 $pct%（点击「+ 停靠」添加充电站）",
+    )
+
     private fun renderChargersList(plan: EvRouteEngine.RoutePlan?) {
         val loc = Locale.getDefault()
         chargersListCol.removeAllViews()
+        directArrivalTv = null
 
         if (plan == null) {
             val prefs = settings.loadChargerPreferences()
@@ -1269,9 +1368,15 @@ class CarRouteTabView(
         styleFilterChip(editNetworksBtn, prefs.hasAnyCustomization)
         val chosenList = plan.selectedStops.ifEmpty { listOfNotNull(plan.recommendedStop) }
         val dcFallback = settings.tariffDcFastEur.toDouble().coerceIn(0.05, 3.50)
+        val snapNow = lastSnapshot
+        // Same start as BATERÍA AL LLEGAR: where the car is now on the route, not the route's start.
+        val drivenNow = if (plan === currentPlan && snapNow != null) {
+            ActiveEvRouteBus.state.value?.progress?.drivenKm ?: 0.0
+        } else 0.0
         val sim = EvRouteEngine.simulateBatteryCurve(
             plan = plan,
-            currentSocPct = if (lastSnapshot?.hasBatteryData == true) lastSnapshot!!.socPct else plan.startSocPct,
+            currentSocPct = if (snapNow?.hasBatteryData == true) snapNow.socPct else plan.startSocPct,
+            drivenKm = drivenNow,
             fallbackDcEurKwh = dcFallback,
             chargerPrefs = prefs,
         )
@@ -1343,19 +1448,15 @@ class CarRouteTabView(
             }
         } else {
             val directPct = sim.finalArrivalSocPct.coerceAtLeast(0.0).roundToInt()
-            chargersListCol.addView(TextView(context).apply {
-                text = tr(
-                    "✓ Llegas sin parar con $directPct% (toca «+ Parada» para añadir cargador)",
-                    "✓ Direct arrival with $directPct% (tap «+ Stop» to add charger)",
-                    "✓ Direkt erreichbar mit $directPct% («+ Stopp» zum Hinzufügen)",
-                    "✓ Arrivo diretto con $directPct% (tocca «+ Sosta» per aggiungere)",
-                    "✓ Chegada direta com $directPct% (toca em «+ Paragem» para adicionar)",
-                )
+            val tv = TextView(context).apply {
+                text = directArrivalText(directPct)
                 setTextColor(PanelFormat.TAB_ACTIVE_BG)
                 setScaledTextSize(sf, 12.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
                 setPadding(0, 0, 0, u(6))
-            })
+            }
+            directArrivalTv = tv
+            chargersListCol.addView(tv)
         }
 
         val chosenKeys = chosenList.map { "${it.name}|${it.distanceAlongKm.roundToInt()}" }.toSet()
@@ -1451,6 +1552,7 @@ class CarRouteTabView(
         chargeMin: Int,
         loc: Locale,
         prefs: com.headqlink.unit.bridge.ChargerPreferences.Config,
+        arriveSocPct: Double = Double.NaN,
     ): LinearLayout {
         val stState = com.headqlink.unit.bridge.ChargerPreferences.effectiveState(prefs, c.lat, c.lon, c.operator, c.name)
         val isFav = stState == com.headqlink.unit.bridge.ChargerPreferences.STATE_PREFERRED
@@ -1509,6 +1611,12 @@ class CarRouteTabView(
         val subStr = buildList {
             if (c.distanceAlongKm > 0.5) add(String.format(loc, "km %.0f", c.distanceAlongKm))
             if (c.powerKw > 0.0) add("${c.powerKw.roundToInt()} kW")
+            if (!arriveSocPct.isNaN()) {
+                add(
+                    if (arriveSocPct < 0.0) tr("🔋 no llegas", "🔋 out of reach", "🔋 nicht erreichbar", "🔋 non ci arrivi", "🔋 não chegas", zh = "🔋 无法到达")
+                    else tr("🔋 llegas con ${arriveSocPct.roundToInt()} %", "🔋 arrive with ${arriveSocPct.roundToInt()} %", "🔋 Ankunft ${arriveSocPct.roundToInt()} %", "🔋 arrivi con ${arriveSocPct.roundToInt()} %", "🔋 chegas com ${arriveSocPct.roundToInt()} %", zh = "🔋 到达时剩余 ${arriveSocPct.roundToInt()} %"),
+                )
+            }
             if (chargeMin > 0) add("~$chargeMin min")
             if (customPrice != null && customPrice > 0.0) add(String.format(loc, "%.2f €/kWh", customPrice))
             else if (c.operator.isNotBlank() && !c.name.contains(c.operator, ignoreCase = true)) add(c.operator)
@@ -1531,6 +1639,183 @@ class CarRouteTabView(
         }
         row.addView(goBtn)
         return row
+    }
+
+    // ── Cargadores en ruta a pantalla completa ─────────────────────────────────────────────
+    // The card on the right only fits two rows; here every charger of the corridor is listed in
+    // route order, with the battery you'd arrive with at each one, to add or remove stops.
+
+    private var chargersOverlay: LinearLayout? = null
+    private var chargersOverlayList: LinearLayout? = null
+    private var chargersOverlaySummary: TextView? = null
+    private var overlayMinKw = 0
+    private var overlayOnlyFav = false
+
+    private fun openChargersOverlay() {
+        closeChargersOverlay()
+        if (currentPlan == null) {
+            Toast.makeText(context, tr("Elige antes un destino", "Choose a destination first", "Wähle zuerst ein Ziel", "Scegli prima una destinazione", "Escolhe primeiro um destino", zh = "请先选择目的地"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val overlay = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(PanelFormat.BG)
+            setPadding(u(18), u(14), u(18), u(14))
+            isClickable = true
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(context).apply {
+            text = tr("⚡ Cargadores en ruta", "⚡ Chargers on route", "⚡ Lader auf der Route", "⚡ Colonnine sul percorso", "⚡ Carregadores na rota", zh = "⚡ 沿途充电站")
+            setTextColor(PanelFormat.TEXT)
+            setScaledTextSize(sf, 22f)
+            typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(pillButton(tr("Listo", "Done", "Fertig", "Fatto", "Pronto", zh = "完成"), accent = true) { closeChargersOverlay() })
+        overlay.addView(header)
+
+        val summary = TextView(context).apply {
+            setTextColor(PanelFormat.AMBER)
+            setScaledTextSize(sf, 14.5f)
+            typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+            setPadding(u(2), u(8), u(2), u(6))
+        }
+        overlay.addView(summary)
+
+        val chips = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val chipViews = ArrayList<Pair<TextView, Int>>()
+        lateinit var favChip: TextView
+        fun restyle() {
+            chipViews.forEach { (tv, kw) -> styleFilterChip(tv, overlayMinKw == kw) }
+            styleFilterChip(favChip, overlayOnlyFav)
+        }
+        favChip = filterChip(tr("⭐ Mis redes", "⭐ My networks", "⭐ Meine Netze", "⭐ Le mie reti", "⭐ As minhas redes", zh = "⭐ 我的网络"), active = overlayOnlyFav) {
+            overlayOnlyFav = !overlayOnlyFav
+            restyle()
+            fillChargersOverlay()
+        }
+        chips.addView(favChip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(8) })
+        for ((label, kw) in listOf(tr("Todos", "All", "Alle", "Tutti", "Todos", zh = "全部") to 0, "≥50 kW" to 50, "≥100 kW" to 100, "≥150 kW" to 150)) {
+            val chip = filterChip(label, active = overlayMinKw == kw) {
+                overlayMinKw = kw
+                restyle()
+                fillChargersOverlay()
+            }
+            chipViews.add(chip to kw)
+            chips.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(8) })
+        }
+        overlay.addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) })
+
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        overlay.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        chargersOverlay = overlay
+        chargersOverlayList = list
+        chargersOverlaySummary = summary
+        fillChargersOverlay()
+        addView(overlay, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun closeChargersOverlay() {
+        val ov = chargersOverlay ?: return
+        chargersOverlay = null
+        chargersOverlayList = null
+        chargersOverlaySummary = null
+        removeView(ov)
+    }
+
+    /** Battery % on arrival at [km], from the simulated curve (before charging there). */
+    private fun socAtKm(samples: List<EvRouteEngine.SocSample>, km: Double): Double {
+        if (samples.isEmpty()) return Double.NaN
+        if (km <= samples.first().km) return samples.first().socPct
+        for (i in 1 until samples.size) {
+            val a = samples[i - 1]
+            val b = samples[i]
+            if (km <= b.km) {
+                if (b.km - a.km < 1e-6) return a.socPct
+                return a.socPct + (b.socPct - a.socPct) * ((km - a.km) / (b.km - a.km))
+            }
+        }
+        return samples.last().socPct
+    }
+
+    private fun fillChargersOverlay() {
+        val list = chargersOverlayList ?: return
+        val plan = currentPlan ?: run { closeChargersOverlay(); return }
+        val loc = Locale.getDefault()
+        val prefs = settings.loadChargerPreferences()
+        val dcFallback = settings.tariffDcFastEur.toDouble().coerceIn(0.05, 3.50)
+        val snapNow = lastSnapshot
+        val drivenNow = if (snapNow != null) ActiveEvRouteBus.state.value?.progress?.drivenKm ?: 0.0 else 0.0
+        val sim = EvRouteEngine.simulateBatteryCurve(
+            plan = plan,
+            currentSocPct = if (snapNow?.hasBatteryData == true) snapNow.socPct else plan.startSocPct,
+            drivenKm = drivenNow,
+            fallbackDcEurKwh = dcFallback,
+            chargerPrefs = prefs,
+        )
+        val chosen = plan.selectedStops.ifEmpty { listOfNotNull(plan.recommendedStop) }.sortedBy { it.distanceAlongKm }
+        val finalPct = sim.finalArrivalSocPct.roundToInt()
+        chargersOverlaySummary?.text = if (chosen.isEmpty()) {
+            tr(
+                "Sin paradas · llegas con $finalPct % · toca «+ Parada» para añadir una",
+                "No stops · you arrive with $finalPct % · tap «+ Stop» to add one",
+                "Keine Stopps · Ankunft mit $finalPct % · «+ Stopp» zum Hinzufügen",
+                "Nessuna sosta · arrivi con $finalPct % · tocca «+ Sosta»",
+                "Sem paragens · chegas com $finalPct % · toca em «+ Paragem»",
+                zh = "无停靠 · 到达时剩余 $finalPct % · 点击「+ 停靠」添加",
+            )
+        } else {
+            val names = chosen.joinToString(" → ") { String.format(loc, "%s (km %.0f)", it.name.ifBlank { it.operator }, it.distanceAlongKm) }
+            tr("Paradas: ", "Stops: ", "Stopps: ", "Soste: ", "Paragens: ", zh = "停靠：") + names +
+                tr(" · llegas con $finalPct %", " · arrive with $finalPct %", " · Ankunft $finalPct %", " · arrivi con $finalPct %", " · chegas com $finalPct %", zh = " · 到达时剩余 $finalPct %")
+        }
+        chargersOverlaySummary?.setTextColor(if (finalPct < 10) PanelFormat.AMBER else PanelFormat.ACCENT)
+
+        list.removeAllViews()
+        val shown = plan.chargers
+            .filter { it.distanceAlongKm >= drivenNow - 0.5 }
+            .filter { it.powerKw >= overlayMinKw }
+            .filter {
+                val st = com.headqlink.unit.bridge.ChargerPreferences.effectiveState(prefs, it.lat, it.lon, it.operator, it.name)
+                st != com.headqlink.unit.bridge.ChargerPreferences.STATE_AVOID &&
+                    (!overlayOnlyFav || st == com.headqlink.unit.bridge.ChargerPreferences.STATE_PREFERRED)
+            }
+            .sortedBy { it.distanceAlongKm }
+        if (shown.isEmpty()) {
+            list.addView(TextView(context).apply {
+                text = tr(
+                    "No hay cargadores con este filtro en la ruta.",
+                    "No chargers with this filter on the route.",
+                    "Keine Lader mit diesem Filter auf der Route.",
+                    "Nessuna colonnina con questo filtro sul percorso.",
+                    "Sem carregadores com este filtro na rota.",
+                    zh = "沿途没有符合此筛选条件的充电站。",
+                )
+                setTextColor(PanelFormat.DIM)
+                setScaledTextSize(sf, 15f)
+                setPadding(u(4), u(12), u(4), u(12))
+            })
+            return
+        }
+        for (c in shown) {
+            val selIdx = chosen.indexOfFirst { it.name == c.name && abs(it.distanceAlongKm - c.distanceAlongKm) < 1.0 }
+            val legMin = if (selIdx >= 0) sim.stopLegs.firstOrNull { it.charger.name == c.name && abs(it.charger.distanceAlongKm - c.distanceAlongKm) < 1.0 }?.chargeMinutes ?: 0 else 0
+            list.addView(
+                buildChargerRow(c, isRecommended = selIdx >= 0, chargeMin = legMin, loc = loc, prefs = prefs, arriveSocPct = socAtKm(sim.samples, c.distanceAlongKm)),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) },
+            )
+        }
     }
 
     private fun isStopSelected(c: EvRouteEngine.ChargerStop): Boolean =
@@ -1557,6 +1842,7 @@ class CarRouteTabView(
         selectedStops = next.sortedBy { it.distanceAlongKm }.toMutableList()
         val updated = EvRouteEngine.recomputeWithSelectedStops(plan, selectedStops, prefs, dcFallback)
         applyPlan(updated, publishToBus = true)
+        fillChargersOverlay()
     }
 
     private fun updateAndSyncChargerPreferences(next: com.headqlink.unit.bridge.ChargerPreferences.Config) {
@@ -2071,6 +2357,16 @@ class CarRouteTabView(
             setScaledTextSize(sf, 14f)
             setPadding(u(4), u(10), u(4), u(8))
         }
+        // Several stops in a row: only when searching a destination.
+        val stopsBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(4), u(10), u(4), 0)
+            visibility = View.GONE
+        }
+        val refreshStops = { fillMultiStopBar(stopsBar, resultsCol, statusTv, overlay) }
+        fun addStop(pl: EvRouteEngine.GeoPoint): (() -> Unit)? =
+            if (mode == SearchMode.DEST) ({ addMultiStop(pl, refreshStops) }) else null
 
         fun runOverlaySearch() {
             val q = queryInput.text?.toString()?.trim().orEmpty()
@@ -2087,7 +2383,7 @@ class CarRouteTabView(
             resultsCol.removeAllViews()
             val origin = resolveCurrentOrigin(lastSnapshot)
             ioExecutor.execute {
-                val list = EvRouteEngine.geocodeList(parsed?.query?.ifBlank { q } ?: q, limit = 6)
+                val list = EvRouteEngine.geocodeList(parsed?.query?.ifBlank { q } ?: q, limit = 6, near = origin)
                 mainHandler.post {
                     if (destroyed || searchOverlay != overlay) return@post
                     resultsCol.removeAllViews()
@@ -2112,7 +2408,7 @@ class CarRouteTabView(
                     statusTv.setTextColor(PanelFormat.FAINT)
                     for (pl in list) {
                         resultsCol.addView(
-                            buildSearchResultRow(pl, origin) { onPlacePicked(mode, pl) },
+                            buildSearchResultRow(pl, origin, addStop(pl)) { onPlacePicked(mode, pl) },
                             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) },
                         )
                     }
@@ -2132,7 +2428,9 @@ class CarRouteTabView(
         bar.addView(findBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(8) })
         bar.addView(closeBtn)
         overlay.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        overlay.addView(stopsBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         overlay.addView(statusTv)
+        refreshStops()
 
         val scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
@@ -2163,7 +2461,7 @@ class CarRouteTabView(
                 setOnClickListener {
                     val cur = resolveCurrentOrigin(lastSnapshot)
                     if (cur == null) {
-                        Toast.makeText(context, tr("Esperando señal GPS del coche…", "Waiting for car GPS signal…", "Warte auf Fahrzeug-GPS…", "In attesa del segnale GPS…", "A aguardar sinal GPS do carro…"), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr("Esperando señal GPS del coche…", "Waiting for car GPS signal…", "Warte auf Fahrzeug-GPS…", "In attesa del segnale GPS…", "A aguardar sinal GPS do carro…", zh = "正在等待车辆 GPS 信号…"), Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
                     val lbl = if (mode == SearchMode.HOME) {
@@ -2186,14 +2484,14 @@ class CarRouteTabView(
             loadTaggedPlace(SearchMode.HOME)?.let { h ->
                 val homeTag = tr("🏠 Casa", "🏠 Home", "🏠 Zuhause", "🏠 Casa", "🏠 Casa")
                 resultsCol.addView(
-                    buildSearchResultRow(h.copy(label = "$homeTag · ${h.label}"), origin) { onPlacePicked(SearchMode.DEST, h) },
+                    buildSearchResultRow(h.copy(label = "$homeTag · ${h.label}"), origin, addStop(h)) { onPlacePicked(SearchMode.DEST, h) },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) },
                 )
             }
             loadTaggedPlace(SearchMode.WORK)?.let { w ->
                 val workTag = tr("🏢 Trabajo", "🏢 Work", "🏢 Arbeit", "🏢 Lavoro", "🏢 Trabalho")
                 resultsCol.addView(
-                    buildSearchResultRow(w.copy(label = "$workTag · ${w.label}"), origin) { onPlacePicked(SearchMode.DEST, w) },
+                    buildSearchResultRow(w.copy(label = "$workTag · ${w.label}"), origin, addStop(w)) { onPlacePicked(SearchMode.DEST, w) },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) },
                 )
             }
@@ -2248,6 +2546,7 @@ class CarRouteTabView(
     private fun buildSearchResultRow(
         pl: EvRouteEngine.GeoPoint,
         origin: EvRouteEngine.GeoPoint?,
+        onAdd: (() -> Unit)? = null,
         onSelect: () -> Unit,
     ): LinearLayout {
         val row = LinearLayout(context).apply {
@@ -2292,7 +2591,234 @@ class CarRouteTabView(
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             })
         }
+        if (onAdd != null) {
+            row.addView(
+                pillButton(tr("➕ Parada", "➕ Stop", "➕ Stopp", "➕ Tappa", "➕ Paragem", zh = "➕ 停靠"), accent = false, compact = true) { onAdd() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = u(12) },
+            )
+        }
         return row
+    }
+
+    // ==================== SEVERAL STOPS IN A ROW ====================
+
+    /** Stops picked with «➕ Parada», in order. Kept while the app is open. */
+    private val multiStops = ArrayList<EvRouteEngine.GeoPoint>()
+    private val MAX_MULTI_STOPS = 6
+
+    private fun addMultiStop(pl: EvRouteEngine.GeoPoint, refresh: () -> Unit) {
+        if (multiStops.size >= MAX_MULTI_STOPS) {
+            Toast.makeText(context, tr("Máximo $MAX_MULTI_STOPS paradas", "Up to $MAX_MULTI_STOPS stops", "Höchstens $MAX_MULTI_STOPS Stopps", "Massimo $MAX_MULTI_STOPS tappe", "Máximo $MAX_MULTI_STOPS paragens", zh = "最多 $MAX_MULTI_STOPS 个停靠点"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        multiStops.add(pl)
+        refresh()
+    }
+
+    /** The «Paradas: 1 · 2 · 3 [Planificar] [Vaciar]» strip at the top of the search screen. */
+    private fun fillMultiStopBar(
+        bar: LinearLayout,
+        resultsCol: LinearLayout,
+        statusTv: TextView,
+        overlay: View,
+    ) {
+        bar.removeAllViews()
+        if (multiStops.isEmpty()) {
+            bar.visibility = View.GONE
+            return
+        }
+        bar.visibility = View.VISIBLE
+        val chipsScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
+        val chips = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        multiStops.forEachIndexed { i, st ->
+            val short = st.label.substringBefore(",").trim().ifBlank { st.label }.take(26)
+            chips.addView(
+                pillButton("${i + 1} · $short ✕", accent = false, compact = true) {
+                    multiStops.removeAt(i)
+                    fillMultiStopBar(bar, resultsCol, statusTv, overlay)
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) },
+            )
+        }
+        chipsScroll.addView(chips)
+        bar.addView(chipsScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(8) })
+        bar.addView(
+            pillButton(
+                if (multiStops.size == 1) {
+                    tr("Planificar 1 parada", "Plan 1 stop", "1 Stopp planen", "Pianifica 1 tappa", "Planear 1 paragem", zh = "规划 1 个停靠点")
+                } else {
+                    tr("Planificar ${multiStops.size} paradas", "Plan ${multiStops.size} stops", "${multiStops.size} Stopps planen", "Pianifica ${multiStops.size} tappe", "Planear ${multiStops.size} paragens", zh = "规划 ${multiStops.size} 个停靠点")
+                },
+                accent = true,
+            ) { runMultiStopPlan(resultsCol, statusTv, overlay) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) },
+        )
+        bar.addView(pillButton(tr("Vaciar", "Clear", "Leeren", "Svuota", "Limpar", zh = "清除"), accent = false, compact = true) {
+            multiStops.clear()
+            fillMultiStopBar(bar, resultsCol, statusTv, overlay)
+        })
+    }
+
+    private fun runMultiStopPlan(resultsCol: LinearLayout, statusTv: TextView, overlay: View) {
+        val stops = multiStops.toList()
+        if (stops.isEmpty()) return
+        val snap = lastSnapshot
+        val origin = resolveCurrentOrigin(snap)
+        if (origin == null) {
+            Toast.makeText(context, tr("Esperando señal GPS del coche…", "Waiting for car GPS signal…", "Warte auf Fahrzeug-GPS…", "In attesa del segnale GPS…", "A aguardar sinal GPS do carro…", zh = "正在等待车辆 GPS 信号…"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val prof = ChargeLogEngine.resolveProfile(settings.c10Variant, snap?.nominalBatteryKwh ?: Double.NaN, snap?.isReev == true)
+        val soc = if (snap != null && snap.hasBatteryData) snap.socPct else manualSocPct
+        val nom = snap?.nominalBatteryKwh?.takeIf { !it.isNaN() && it > 15.0 } ?: prof.nominalKwh
+        val ext = snap?.effectiveExteriorTempC?.takeIf { !it.isNaN() } ?: 19.0
+        statusTv.text = tr("Calculando la ruta con tus paradas…", "Planning the route with your stops…", "Berechne die Route mit deinen Stopps…", "Calcolo il percorso con le tue tappe…", "A calcular a rota com as tuas paragens…", zh = "正在按您的停靠点规划路线…")
+        statusTv.setTextColor(PanelFormat.ACCENT)
+        resultsCol.removeAllViews()
+        ioExecutor.execute {
+            val plan = runCatching { EvRouteEngine.planMultiStop(origin, stops, soc, nom, ext, prof) }.getOrNull()
+            mainHandler.post {
+                if (destroyed || searchOverlay !== overlay) return@post
+                if (plan == null || plan.legs.isEmpty()) {
+                    statusTv.text = tr("No he podido calcular la ruta. Inténtalo otra vez.", "Couldn't plan the route. Try again.", "Route konnte nicht berechnet werden.", "Impossibile calcolare il percorso.", "Não consegui calcular a rota.", zh = "无法规划路线，请重试。")
+                    statusTv.setTextColor(PanelFormat.AMBER)
+                    return@post
+                }
+                showMultiStopResult(plan, stops, soc, resultsCol, statusTv)
+            }
+        }
+    }
+
+    private fun showMultiStopResult(
+        plan: EvRouteEngine.MultiStopPlan,
+        stops: List<EvRouteEngine.GeoPoint>,
+        startSoc: Double,
+        resultsCol: LinearLayout,
+        statusTv: TextView,
+    ) {
+        val loc = Locale.getDefault()
+        resultsCol.removeAllViews()
+        statusTv.text = String.format(
+            loc, "%s · %.0f km · %s · %s %d%%",
+            if (plan.legs.size == 1) {
+                tr("Ruta con 1 parada", "Route with 1 stop", "Route mit 1 Stopp", "Percorso con 1 tappa", "Rota com 1 paragem", zh = "含 1 个停靠点的路线")
+            } else {
+                tr("Ruta con ${plan.legs.size} paradas", "Route with ${plan.legs.size} stops", "Route mit ${plan.legs.size} Stopps", "Percorso con ${plan.legs.size} tappe", "Rota com ${plan.legs.size} paragens", zh = "含 ${plan.legs.size} 个停靠点的路线")
+            },
+            plan.totalKm, ActiveEvRouteBus.formatEta(plan.totalMin),
+            tr("sales con", "leaving with", "Start mit", "parti con", "sais com", zh = "出发时"), startSoc.roundToInt(),
+        )
+        statusTv.setTextColor(PanelFormat.TEXT)
+
+        var elapsedMin = 0.0
+        plan.legs.forEachIndexed { i, leg ->
+            elapsedMin += leg.durationMin
+            val arrive = timeFmt.format(Date(System.currentTimeMillis() + (elapsedMin * 60_000.0).toLong()))
+            val pct = leg.arriveSocPct.roundToInt()
+            val color = when {
+                pct < 0 -> PanelFormat.RED
+                pct < 10 -> PanelFormat.RED
+                pct < 20 -> PanelFormat.AMBER
+                else -> PanelFormat.ACCENT
+            }
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(u(16), u(12), u(16), u(12))
+                background = cardBg(PanelFormat.SURFACE)
+            }
+            val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(context).apply {
+                text = "${i + 1} · ${leg.name.substringBefore(",").trim().ifBlank { leg.name }}"
+                setTextColor(PanelFormat.TEXT)
+                setScaledTextSize(sf, 16.5f)
+                typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            val approx = if (leg.estimated) tr(" (aprox.)", " (approx.)", " (ca.)", " (circa)", " (aprox.)", zh = "（约）") else ""
+            col.addView(TextView(context).apply {
+                text = String.format(
+                    loc, "%.0f km · %s · %s %s%s",
+                    leg.distanceKm, ActiveEvRouteBus.formatEta(leg.durationMin),
+                    tr("llegas a las", "arrive at", "Ankunft", "arrivo alle", "chegas às", zh = "到达"), arrive, approx,
+                )
+                setTextColor(PanelFormat.DIM)
+                setScaledTextSize(sf, 13.5f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(10) })
+            row.addView(TextView(context).apply {
+                text = if (pct < 0) tr("No llegas", "Short", "Reicht nicht", "Non arrivi", "Não chegas", zh = "短途") else "🔋 $pct%"
+                setTextColor(color)
+                setScaledTextSize(sf, 18f)
+                typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+            })
+            resultsCol.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) })
+        }
+
+        val short = plan.firstShortLeg
+        if (short >= 0) {
+            val where = plan.legs[short].name.substringBefore(",").trim()
+            resultsCol.addView(TextView(context).apply {
+                text = tr(
+                    "⚠️ Sin cargar no llegas a «$where». Carga antes o planifica ese tramo con «Buscar destino» para ver cargadores.",
+                    "⚠️ You won't reach «$where» without charging. Charge before, or plan that leg with «Search destination» to see chargers.",
+                    "⚠️ Ohne Laden erreichst du «$where» nicht.",
+                    "⚠️ Senza ricaricare non arrivi a «$where».",
+                    "⚠️ Sem carregar não chegas a «$where».",
+                    zh = "⚠️ 不充电无法到达「$where」。请先充电，或用「搜索目的地」规划这一段以查看充电站。",
+                )
+                setTextColor(PanelFormat.AMBER)
+                setScaledTextSize(sf, 14f)
+                setPadding(u(4), u(4), u(4), u(10))
+            })
+        }
+
+        val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val navName = if (settings.preferredNavApp == "waze") "Waze" else "Maps"
+        actions.addView(
+            pillButton(tr("🗺️ Guiar en $navName con todas", "🗺️ Navigate in $navName (all stops)", "🗺️ In $navName mit allen Stopps", "🗺️ Guida in $navName (tutte)", "🗺️ Guiar no $navName com todas", zh = "🗺️ 在 $navName 中导航（全部停靠点）"), accent = true) {
+                sendMultiStopToNav(stops)
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = u(8) },
+        )
+        actions.addView(
+            pillButton(tr("Planificar hasta la 1ª", "Plan to the 1st", "Bis zum 1. planen", "Pianifica fino alla 1ª", "Planear até à 1ª", zh = "规划到第 1 个"), accent = false) {
+                closeSearchOverlay()
+                launchDirectCoordinates(stops.first())
+            },
+        )
+        resultsCol.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) })
+    }
+
+    private fun sendMultiStopToNav(stops: List<EvRouteEngine.GeoPoint>) {
+        val navApp = settings.preferredNavApp
+        val appLabel = if (navApp == "waze") "Waze" else "Google Maps"
+        if (!CompanionBridgeHost.isConnected) {
+            Toast.makeText(context, context.getString(R.string.qy_route_connect, appLabel), Toast.LENGTH_LONG).show()
+            return
+        }
+        val pts = stops.map { com.headqlink.unit.bridge.NavPoint(it.lat, it.lon, it.label.substringBefore(",").trim()) }
+        ioExecutor.execute {
+            val res = runCatching { CompanionBridgeHost.sendRoute(pts.last(), pts.dropLast(1), app = navApp) }.getOrNull()
+            mainHandler.post {
+                val msg = when (res) {
+                    is CompanionBridgeHost.RouteSendResult.Sent -> context.getString(R.string.qy_route_sent, appLabel)
+                    is CompanionBridgeHost.RouteSendResult.NeedsTap -> context.getString(R.string.qy_tap_notif_app, appLabel)
+                    CompanionBridgeHost.RouteSendResult.NoWaze -> context.getString(R.string.qy_no_waze)
+                    CompanionBridgeHost.RouteSendResult.NoMaps -> context.getString(R.string.qy_no_maps)
+                    CompanionBridgeHost.RouteSendResult.NotConnected -> context.getString(R.string.qy_companion_off)
+                    is CompanionBridgeHost.RouteSendResult.Error -> "⚠️ Error: ${res.message}"
+                    null -> "⚠️ Error"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun onPlacePicked(mode: SearchMode, pl: EvRouteEngine.GeoPoint) {
@@ -2500,6 +3026,7 @@ class CarRouteTabView(
     }
 
     private fun clearActiveRoute() {
+        closeChargersOverlay()
         currentPlan = null
         selectedStops.clear()
         manualStopsEdited = false
@@ -2819,7 +3346,7 @@ class CarRouteTabView(
     }
 
     private fun weatherCodeLabel(code: Int): String = when {
-        code == 0 -> tr("Despejado", "Clear", "Klar", "Sereno", "Limpo")
+        code == 0 -> tr("Despejado", "Clear", "Klar", "Sereno", "Limpo", zh = "清除")
         code in 1..2 -> tr("Poco nuboso", "Partly cloudy", "Leicht bewölkt", "Poco nuvoloso", "Pouco nublado")
         code == 3 -> tr("Nublado", "Cloudy", "Bewölkt", "Nuvoloso", "Nublado")
         code in 45..48 -> tr("Niebla", "Fog", "Nebel", "Nebbia", "Nevoeiro")

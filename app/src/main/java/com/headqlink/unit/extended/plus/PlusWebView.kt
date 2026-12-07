@@ -71,6 +71,12 @@ class PlusWebView(
     private lateinit var homeGrid: GridLayout
     private var webView: WebView? = null
 
+    /** Firefox's engine instead of the car's WebView (the «-firefox» APK only). Null in the normal APK. */
+    private val altFactory = AltWebEngine.factory()
+    private var alt: AltWebEngine? = null
+    private var useAlt = false
+    private var engineBtn: TextView? = null
+
     private var showingHome = true
     private var desktopMode = prefs.getBoolean(KEY_DESKTOP, false)
     private var ytQuality = prefs.getInt(KEY_YT_QUALITY, 0)
@@ -109,9 +115,9 @@ class PlusWebView(
             background = cardBg(PanelFormat.SURFACE)
         }
         toolbar.addView(navBtn("🏠") { showHome() })
-        toolbar.addView(navBtn("◀") { if (webView?.canGoBack() == true) webView?.goBack() else showHome() })
-        toolbar.addView(navBtn("▶") { if (webView?.canGoForward() == true) webView?.goForward() })
-        toolbar.addView(navBtn("↻") { webView?.reload() })
+        toolbar.addView(navBtn("◀") { if (pageCanGoBack()) pageGoBack() else showHome() })
+        toolbar.addView(navBtn("▶") { if (useAlt) { if (alt?.canGoForward() == true) alt?.goForward() } else if (webView?.canGoForward() == true) webView?.goForward() })
+        toolbar.addView(navBtn("↻") { if (useAlt) alt?.reload() else webView?.reload() })
 
         urlInput = EditText(context).apply {
             hint = context.getString(R.string.qu_plus_web_hint)
@@ -159,10 +165,22 @@ class PlusWebView(
             desktopMode = !desktopMode
             prefs.edit().putBoolean(KEY_DESKTOP, desktopMode).apply()
             applyUserAgent()
-            webView?.reload()
+            alt?.setDesktop(desktopMode)
+            if (useAlt) alt?.reload() else webView?.reload()
             stylePill(desktopBtn, desktopMode)
         }
         toolbar.addView(desktopBtn, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
+
+        altFactory?.let { f ->
+            useAlt = prefs.getBoolean(KEY_ALT_ENGINE, false)
+            if (useAlt) {
+                adBlockPill.alpha = 0.35f
+                ytQualityBtn.alpha = 0.35f
+            }
+            val b = pillBtn(f.label, accent = useAlt) { switchEngine(!useAlt) }
+            engineBtn = b
+            toolbar.addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
+        }
 
         toolbar.addView(pillBtn("⛶", accent = false) { if (!showingHome) setPageFullscreen(true) })
 
@@ -208,8 +226,12 @@ class PlusWebView(
 
     fun onShown() {
         if (!showingHome) {
-            webView?.onResume()
-            webView?.resumeTimers()
+            if (useAlt) {
+                alt?.setActive(true)
+            } else {
+                webView?.onResume()
+                webView?.resumeTimers()
+            }
         }
     }
 
@@ -217,6 +239,7 @@ class PlusWebView(
         exitFullscreen()
         webView?.onPause()
         webView?.pauseTimers()
+        alt?.setActive(false)
     }
 
     fun handleBack(): Boolean {
@@ -225,11 +248,7 @@ class PlusWebView(
             return true
         }
         if (!showingHome) {
-            if (webView?.canGoBack() == true) {
-                webView?.goBack()
-            } else {
-                showHome()
-            }
+            if (pageCanGoBack()) pageGoBack() else showHome()
             return true
         }
         return false
@@ -238,6 +257,11 @@ class PlusWebView(
     fun destroy() {
         exitFullscreen()
         destroyed = true
+        alt?.let { e ->
+            alt = null
+            contentHost.removeView(e.view)
+            runCatching { e.destroy() }
+        }
         val w = webView ?: return
         webView = null
         contentHost.removeView(w)
@@ -475,6 +499,23 @@ class PlusWebView(
         if (destroyed) return
         showingHome = false
         homeGridScroll.visibility = View.GONE
+        if (useAlt) {
+            val e = ensureAlt()
+            if (e != null) {
+                webView?.onPause()
+                webView?.visibility = View.GONE
+                e.view.visibility = View.VISIBLE
+                e.setActive(true)
+                urlInput.setText(url)
+                e.load(url)
+                return
+            }
+            // The engine could not start: fall back to the car's WebView for good.
+            useAlt = false
+            engineBtn?.let { stylePill(it, false) }
+        }
+        alt?.setActive(false)
+        alt?.view?.visibility = View.GONE
         val w = ensureWebView()
         w.visibility = View.VISIBLE
         w.onResume()
@@ -489,6 +530,8 @@ class PlusWebView(
         showingHome = true
         webView?.onPause()
         webView?.visibility = View.GONE
+        alt?.setActive(false)
+        alt?.view?.visibility = View.GONE
         homeGridScroll.visibility = View.VISIBLE
         progressBar.visibility = View.INVISIBLE
         urlInput.setText("")
@@ -515,7 +558,72 @@ class PlusWebView(
 
     private fun exitFullscreen() {
         removeCustomVideo(notifyPage = true)
+        alt?.exitFullscreen()
         setPageFullscreen(false)
+    }
+
+    private fun pageCanGoBack(): Boolean = if (useAlt) alt?.canGoBack() == true else webView?.canGoBack() == true
+
+    private fun pageGoBack() {
+        if (useAlt) alt?.goBack() else webView?.goBack()
+    }
+
+    private fun ensureAlt(): AltWebEngine? {
+        alt?.let { return it }
+        val f = altFactory ?: return null
+        val e = runCatching { f.create(context, altHost) }
+            .onFailure { AppLog.w("PlusWeb: ${f.label} engine failed to start: ${it.javaClass.simpleName} ${it.message}") }
+            .getOrNull() ?: return null
+        alt = e
+        e.setDesktop(desktopMode)
+        contentHost.addView(e.view, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        return e
+    }
+
+    private val altHost = object : AltWebEngine.Host {
+        override fun onUrl(url: String) {
+            if (destroyed || !useAlt || showingHome) return
+            if (url.startsWith("http")) prefs.edit().putString(KEY_LAST_URL, url).apply()
+            if (!urlInput.hasFocus()) urlInput.setText(url)
+        }
+
+        override fun onProgress(percent: Int) {
+            if (destroyed || !useAlt) return
+            progressBar.progress = percent
+            progressBar.visibility = when {
+                pageFullscreen || showingHome -> View.GONE
+                percent in 1..99 -> View.VISIBLE
+                else -> View.INVISIBLE
+            }
+        }
+
+        override fun onFullscreen(full: Boolean) {
+            if (destroyed || !useAlt) return
+            setPageFullscreen(full)
+        }
+    }
+
+    /** Change engine and reopen the page that was showing with the other one. */
+    private fun switchEngine(toAlt: Boolean) {
+        if (altFactory == null || useAlt == toAlt) return
+        exitFullscreen()
+        val current = if (showingHome) null else urlInput.text?.toString()?.takeIf { it.startsWith("http") }
+        useAlt = toAlt
+        prefs.edit().putBoolean(KEY_ALT_ENGINE, toAlt).apply()
+        engineBtn?.let { stylePill(it, toAlt) }
+        // The car's blocker and YouTube quality only act on the WebView.
+        adBlockPill.alpha = if (toAlt) 0.35f else 1f
+        ytQualityBtn.alpha = if (toAlt) 0.35f else 1f
+        AppLog.i("PlusWeb: engine -> ${if (toAlt) altFactory.label else "car WebView"}")
+        if (!toAlt) {
+            // Its page processes take a lot of memory: close it instead of keeping it hidden.
+            alt?.let { e ->
+                alt = null
+                contentHost.removeView(e.view)
+                runCatching { e.destroy() }
+            }
+        }
+        if (current != null) openUrl(current)
     }
 
     private fun removeCustomVideo(notifyPage: Boolean) {
@@ -612,5 +720,6 @@ class PlusWebView(
         const val KEY_LAST_URL = "last_url"
         const val KEY_DESKTOP = "desktop_mode"
         const val KEY_YT_QUALITY = "yt_quality"
+        const val KEY_ALT_ENGINE = "alt_engine"
     }
 }

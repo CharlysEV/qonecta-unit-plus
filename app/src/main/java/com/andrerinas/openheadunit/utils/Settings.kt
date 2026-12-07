@@ -586,6 +586,14 @@ class Settings(private val context: Context) {
         get() = prefs.getLong("qu-tariff-updated-ms", 0L)
         set(value) { prefs.edit().putLong("qu-tariff-updated-ms", value).apply() }
 
+    /**
+     * Low battery warning over Android Auto: when the SoC drops below this % the nearest fast
+     * chargers are shown (no route recalculation). 0 = off.
+     */
+    var lowSocAlertPct: Int
+        get() = prefs.getInt("qu-low-soc-alert-pct", 0)
+        set(value) { prefs.edit().putInt("qu-low-soc-alert-pct", value.coerceIn(0, 50)).apply() }
+
     /** Preferencias de redes/cargadores favoritos y evitados (JSON de ChargerPreferences). */
     var chargerPrefsJson: String
         get() = prefs.getString("qu-charger-prefs-json", "") ?: ""

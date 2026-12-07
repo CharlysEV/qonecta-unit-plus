@@ -1,0 +1,200 @@
+package com.headqlink.unit.extended.plus.gecko
+
+import android.content.Context
+import android.graphics.Color
+import android.net.Uri
+import android.os.SystemClock
+import android.view.View
+import com.andrerinas.openheadunit.utils.AppLog
+import com.headqlink.unit.bridgehost.PhoneInternetRoute
+import com.headqlink.unit.extended.plus.AltWebEngine
+import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebRequestError
+
+/**
+ * LAB ONLY — Firefox's engine (GeckoView) as the browser tab's page engine, to measure in the car:
+ * Google sign-in, protected video (Netflix…) and how smooth it is next to the car's 2024 WebView.
+ * Found by name from [AltWebEngine.factory]; no public build carries this class or the library.
+ */
+class GeckoEngineFactory : AltWebEngine.Factory {
+    override val label: String = "🦊"
+    override fun create(context: Context, host: AltWebEngine.Host): AltWebEngine = GeckoEngine(context, host)
+}
+
+private class GeckoEngine(context: Context, private val host: AltWebEngine.Host) : AltWebEngine {
+    // Firefox's own default surface (SurfaceView). The TextureView backend froze the app for 10 s on
+    // YouTube in the emulator (its graphics process stopped answering a resize), 06/12/2026.
+    private val geckoView = GeckoView(context).apply {
+        coverUntilFirstPaint(Color.parseColor("#0A0E14"))
+    }
+    private val runtime = runtime(context)
+    private val session = GeckoSession(
+        GeckoSessionSettings.Builder()
+            .usePrivateMode(false)
+            // Like the WebView's onPause: a hidden tab (home page, other engine, other panel) goes silent.
+            .suspendMediaWhenInactive(true)
+            .build(),
+    )
+
+    private var canBack = false
+    private var canForward = false
+    private var fullscreen = false
+    private var pageStartMs = 0L
+    private var currentUrl = ""
+    private var destroyed = false
+
+    override val view: View get() = geckoView
+
+    init {
+        session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLocationChange(s: GeckoSession, url: String?, perms: MutableList<ContentPermission>, hasUserGesture: Boolean) {
+                currentUrl = url.orEmpty()
+                if (!currentUrl.startsWith("data:")) host.onUrl(currentUrl)
+            }
+
+            override fun onCanGoBack(s: GeckoSession, canGoBack: Boolean) { canBack = canGoBack }
+            override fun onCanGoForward(s: GeckoSession, canGoForward: Boolean) { canForward = canGoForward }
+
+            // One page at a time in this tab: links that ask for a new window open here.
+            override fun onNewSession(s: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                s.loadUri(uri)
+                return null
+            }
+
+            override fun onLoadError(s: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
+                AppLog.w(
+                    "PlusWeb[gecko]: page ${hostOf(uri)} failed: category=${error.category} code=${error.code}" +
+                        " after ${elapsedMs()} ms (${routeTag()})",
+                )
+                val html = "<html><body style='background:#0A0E14;color:#DDE3EA;font:28px sans-serif;padding:48px'>" +
+                    "<p>No se ha podido abrir <b>${hostOf(uri)}</b>.</p>" +
+                    "<p style='color:#8894A3'>Motor Firefox · error ${error.category}/${error.code}</p></body></html>"
+                return GeckoResult.fromValue("data:text/html;charset=utf-8," + Uri.encode(html))
+            }
+        }
+        session.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(s: GeckoSession, url: String) {
+                pageStartMs = SystemClock.elapsedRealtime()
+            }
+
+            override fun onPageStop(s: GeckoSession, success: Boolean) {
+                if (pageStartMs > 0L && currentUrl.startsWith("http")) {
+                    AppLog.i("PlusWeb[gecko]: page ${hostOf(currentUrl)} ${if (success) "finished" else "stopped"} in ${elapsedMs()} ms (${routeTag()})")
+                }
+                pageStartMs = 0L
+                host.onProgress(100)
+            }
+
+            override fun onProgressChange(s: GeckoSession, progress: Int) = host.onProgress(progress)
+        }
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onFullScreen(s: GeckoSession, fullScreen: Boolean) {
+                fullscreen = fullScreen
+                host.onFullscreen(fullScreen)
+            }
+
+            override fun onCrash(s: GeckoSession) = recover("crashed")
+            override fun onKill(s: GeckoSession) = recover("was killed by Android")
+        }
+        session.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            // Like the WebView side: protected video (Netflix, Prime, Disney+…) and autoplay; nothing else.
+            override fun onContentPermissionRequest(s: GeckoSession, perm: ContentPermission): GeckoResult<Int>? {
+                val allow = perm.permission == GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS ||
+                    perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ||
+                    perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
+                if (perm.permission == GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS) {
+                    AppLog.i("PlusWeb[gecko]: protected video asked by ${hostOf(perm.uri)} -> allowed")
+                }
+                return GeckoResult.fromValue(if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+            }
+        }
+        session.open(runtime)
+        geckoView.setSession(session)
+    }
+
+    override fun load(url: String) {
+        if (destroyed) return
+        if (!session.isOpen) session.open(runtime)
+        session.loadUri(url)
+    }
+
+    override fun reload() { if (!destroyed) session.reload() }
+    override fun canGoBack(): Boolean = canBack
+    override fun goBack() { if (!destroyed) session.goBack() }
+    override fun canGoForward(): Boolean = canForward
+    override fun goForward() { if (!destroyed) session.goForward() }
+
+    override fun setDesktop(desktop: Boolean) {
+        session.settings.userAgentMode =
+            if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+        session.settings.viewportMode =
+            if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+    }
+
+    override fun setActive(active: Boolean) {
+        if (destroyed || !session.isOpen) return
+        session.setActive(active)
+        session.setFocused(active)
+    }
+
+    override fun exitFullscreen() {
+        if (!destroyed && fullscreen) session.exitFullScreen()
+    }
+
+    override fun destroy() {
+        if (destroyed) return
+        destroyed = true
+        runCatching { geckoView.releaseSession() }
+        runCatching { session.close() }
+    }
+
+    /** The page process died (memory, a bug): open the session again and return to the page. */
+    private fun recover(what: String) {
+        AppLog.w("PlusWeb[gecko]: the page process $what at ${hostOf(currentUrl)}")
+        if (destroyed) return
+        val back = currentUrl.takeIf { it.startsWith("http") }
+        runCatching {
+            if (!session.isOpen) session.open(runtime)
+            if (back != null) session.loadUri(back)
+        }
+    }
+
+    private fun elapsedMs(): Long = if (pageStartMs > 0L) SystemClock.elapsedRealtime() - pageStartMs else 0L
+
+    private fun routeTag(): String = if (PhoneInternetRoute.isActive) "via=phone-gateway" else "via=car"
+
+    /** Host only, never the full address: the report must not carry what was browsed. */
+    private fun hostOf(url: String?): String =
+        runCatching { Uri.parse(url.orEmpty()).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "?"
+
+    companion object {
+        @Volatile private var shared: GeckoRuntime? = null
+
+        /** One Firefox runtime per app process; it cannot be created twice. */
+        fun runtime(context: Context): GeckoRuntime = shared ?: synchronized(this) {
+            shared ?: GeckoRuntime.create(
+                context.applicationContext,
+                GeckoRuntimeSettings.Builder()
+                    .aboutConfigEnabled(false)
+                    .consoleOutput(false)
+                    .remoteDebuggingEnabled(false)
+                    .contentBlocking(
+                        ContentBlocking.Settings.Builder()
+                            .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
+                            .build(),
+                    )
+                    .build(),
+            ).also {
+                shared = it
+                AppLog.i("PlusWeb[gecko]: Firefox engine ${org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION} started")
+            }
+        }
+    }
+}

@@ -43,6 +43,9 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Helper processes of an embedded engine (lab: Firefox's page and media processes) also get an
+        // Application; nothing of ours belongs there. Public builds only have the main process.
+        if (Build.VERSION.SDK_INT >= 28 && getProcessName() != packageName) return
         com.andrerinas.openheadunit.utils.CrashRecorder.install(this)
         com.headqlink.unit.look.QFonts.init(this)
 

@@ -32,7 +32,8 @@ object ExtendedI18n {
         de: String,
         it: String = en,
         pt: String = en,
-    ): String = trLang(currentLang(context), es, en, de, it, pt)
+        zh: String = en,
+    ): String = trLang(currentLang(context), es, en, de, it, pt, zh)
 
     fun trLang(
         lang: String,
@@ -41,11 +42,13 @@ object ExtendedI18n {
         de: String,
         it: String = en,
         pt: String = en,
+        zh: String = en,
     ): String = when (lang.lowercase(Locale.ROOT)) {
         "es" -> es
         "de" -> de
         "it" -> it
         "pt" -> pt
+        "zh" -> zh
         else -> en
     }
 }

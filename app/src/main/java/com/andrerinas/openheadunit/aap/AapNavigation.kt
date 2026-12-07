@@ -21,6 +21,9 @@ class AapNavigation(
     private val debounceHandler = Handler(Looper.getMainLooper())
     private var isBroadcastScheduled = false
     private var pendingNavEventType = NAV_EVENT_TYPE_TURN
+    private var lastLoggedDestinations: String? = null
+    private var lastLoggedDestKm = -1
+    private val seenNavTypes = HashSet<Int>()
 
     private val debouncedBroadcastEmitter = Runnable {
         isBroadcastScheduled = false
@@ -29,6 +32,8 @@ class AapNavigation(
 
     fun process(message: AapMessage): Boolean {
         if (message.channel != Channel.ID_NAV) return false
+        // Once per message type: shows in the car's log which navigation data the phone sends.
+        if (seenNavTypes.add(message.type)) AppLog.i("[QU-Nav] Android Auto nav message type ${message.type}")
 
         return when (message.type) {
             NavigationStatus.MsgType.INSTRUMENT_CLUSTER_START_VALUE -> {
@@ -110,6 +115,14 @@ class AapNavigation(
                     if (!firstStepRoad.isNullOrBlank()) {
                         snapshot.currentStreet = AapNavigationHelper.TimedMessage(firstStepRoad, helper.nowElapsedRealtimeMs())
                     }
+                    // Destination typed in the phone's navigator (Google Maps): logged once per change
+                    // to check in the car that it arrives, before the planner uses it.
+                    val dests = state.destinationsList.mapNotNull { d -> d.address?.takeIf { it.isNotBlank() } }
+                    val destKey = dests.joinToString(" | ")
+                    if (destKey != lastLoggedDestinations) {
+                        lastLoggedDestinations = destKey
+                        AppLog.i("[QU-Nav] Android Auto destinations (${dests.size}): ${destKey.ifEmpty { "-" }}")
+                    }
                     scheduleDebouncedBroadcast(NAV_EVENT_TYPE_STATE)
                     true
                 } catch (e: Exception) {
@@ -120,6 +133,14 @@ class AapNavigation(
             NavigationStatus.MsgType.INSTRUMENT_CLUSTER_NAVIGATION_CURRENT_POSITION_VALUE -> {
                 try {
                     val position = message.parse(NavigationStatus.NavigationCurrentPosition.newBuilder()).build()
+                    position.destinationDistancesList.firstOrNull()?.let { dd ->
+                        val km = if (dd.hasDistance() && dd.distance.hasMeters()) dd.distance.meters / 1000 else -1
+                        // Logged only when the remaining distance changes by 10 km or more.
+                        if (km >= 0 && (lastLoggedDestKm < 0 || kotlin.math.abs(km - lastLoggedDestKm) >= 10)) {
+                            lastLoggedDestKm = km
+                            AppLog.i("[QU-Nav] Android Auto destination: $km km left · ETA ${dd.estimatedTimeAtArrival}")
+                        }
+                    }
                     snapshot.currentPosition = AapNavigationHelper.TimedMessage(position, helper.nowElapsedRealtimeMs())
                     val road = position
                         .takeIf { it.hasCurrentRoad() && it.currentRoad.hasName() }

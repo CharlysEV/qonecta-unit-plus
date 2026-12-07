@@ -73,8 +73,8 @@ android {
         applicationId = "com.tencent.qqmusiccar"
         minSdk = 28
         targetSdk = 36
-        versionCode = 131
-        versionName = "0.6.90-extended"
+        versionCode = 141
+        versionName = "0.6.100-extended"
         setProperty("archivesBaseName", "QonectaUnit_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -236,7 +236,8 @@ android {
             .forEach { output ->
                 var outputFileName = "QonectaUnit_${variant.versionName}_debug.apk"
                 if(variant.buildType.name == "release" || variant.buildType.name == "coche" || variant.buildType.name == "lab") {
-                    outputFileName = "QonectaUnit_${variant.versionName}.apk"
+                    val firefox = if (project.hasProperty("gecko")) "-firefox" else ""
+                    outputFileName = "QonectaUnit_${variant.versionName}$firefox.apk"
                     output.outputFileName = outputFileName
                 }
                 output.outputFileName = outputFileName
@@ -244,10 +245,32 @@ android {
     }
 }
 
+if (project.hasProperty("gecko")) {
+    // The engine's own code lives apart, so a build without -Pgecko does not need the library. Since
+    // 0.6.100 every version comes in two APKs, with and without Firefox (lab and car build alike).
+    android.sourceSets.getByName("lab").java.srcDir("src/gecko/java")
+    android.sourceSets.getByName("coche").java.srcDir("src/gecko/java")
+    // Every library the app already uses keeps the version it has without Firefox: -Pgecko only adds it.
+    afterEvaluate {
+        configurations.getByName("githubCocheRuntimeClasspath")
+            .shouldResolveConsistentlyWith(configurations.getByName("githubReleaseRuntimeClasspath"))
+        configurations.getByName("githubLabRuntimeClasspath")
+            .shouldResolveConsistentlyWith(configurations.getByName("githubCocheRuntimeClasspath"))
+    }
+}
+
 dependencies {
     // Conscrypt (Flavor specific: 2.6.1 for Playstore 16KB alignment; 2.5.3 for Github minSdk 16)
     "playstoreImplementation"("org.conscrypt:conscrypt-android:2.6.1")
     "githubImplementation"("org.conscrypt:conscrypt-android:2.5.3")
+
+    // Firefox's engine (GeckoView, ~90 MB), only when asked for (-Pgecko): the «-firefox» APK.
+    // The car is arm64; for the PC emulator add -PgeckoAbi=x86_64.
+    if (project.hasProperty("gecko")) {
+        val geckoAbi = (project.findProperty("geckoAbi") as? String) ?: "arm64-v8a"
+        "labImplementation"("org.mozilla.geckoview:geckoview-$geckoAbi:150.0.20260511200624")
+        "cocheImplementation"("org.mozilla.geckoview:geckoview-$geckoAbi:150.0.20260511200624")
+    }
 
     implementation("com.google.protobuf:protobuf-java:3.25.1")
     implementation("androidx.activity:activity-ktx:1.8.2")
@@ -291,6 +314,9 @@ dependencies {
 
     // ZXing for QR Code generation
     implementation("com.google.zxing:core:3.5.3")
+    // Reads the destination card of Google Maps on the Android Auto picture (on-device, bundled model).
+    // Lab only while it is tested in the car (MapsOcrSession lives in src/lab).
+    "labImplementation"("com.google.mlkit:text-recognition:16.0.1")
 
     // Apple CarPlay (AirPlay 2 / HomeKit / MFi / Bonjour mDNS)
     implementation("org.bouncycastle:bcprov-jdk18on:1.79")

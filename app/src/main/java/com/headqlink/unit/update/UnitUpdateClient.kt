@@ -129,6 +129,15 @@ object UnitUpdateClient {
     fun edition(versionName: String = BuildConfig.VERSION_NAME): String =
         if (versionName.endsWith("-core", ignoreCase = true)) "core" else "unit_plus"
 
+    /**
+     * Release channel the car asks for updates: the Firefox build (since 0.6.100) follows its own
+     * releases, so it never updates itself to the APK without Firefox, and the other way round.
+     */
+    fun updateEdition(
+        versionName: String = BuildConfig.VERSION_NAME,
+        firefox: Boolean = com.headqlink.unit.extended.plus.AltWebEngine.factory() != null,
+    ): String = edition(versionName).let { if (it == "unit_plus" && firefox) "unit_plus_firefox" else it }
+
     /** "v0.6.60-extended" → [0, 6, 60]. */
     internal fun versionParts(v: String): List<Int> =
         v.trim().trimStart('v', 'V').substringBefore('-').substringBefore(' ')
@@ -215,7 +224,7 @@ object UnitUpdateClient {
         if (token.isNullOrBlank()) return Check.NotLinked
         return try {
             val lang = Locale.getDefault().language.ifBlank { "en" }
-            val (code, json) = request("GET", "/api/app-update/unit?edition=${edition()}&lang=$lang", token = token)
+            val (code, json) = request("GET", "/api/app-update/unit?edition=${updateEdition()}&lang=$lang", token = token)
             when {
                 code == 401 -> {
                     forget(ctx)

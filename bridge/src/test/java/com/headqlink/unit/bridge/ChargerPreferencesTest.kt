@@ -27,6 +27,19 @@ class ChargerPreferencesTest {
     }
 
     @Test
+    fun detectsTheNetworksAddedOn06Dec() {
+        assertEquals("wenea", ChargerPreferences.detectNetworkId("Wenea", "Wenea Talavera"))
+        assertEquals("iberdrola", ChargerPreferences.detectNetworkId("Iberdrola | bp pulse", ""))
+        assertEquals("bppulse", ChargerPreferences.detectNetworkId("bp pulse", "Estación"))
+        assertEquals("fenie", ChargerPreferences.detectNetworkId("Feníe Energía", ""))
+        assertEquals("edp", ChargerPreferences.detectNetworkId("EDP", ""))
+        assertEquals("aral", ChargerPreferences.detectNetworkId("Aral pulse", "Aral Tankstelle"))
+        // Short names only as a whole word.
+        assertNull(ChargerPreferences.detectNetworkId("", "Calle Paralela 3"))
+        assertNull(ChargerPreferences.detectNetworkId("", "Redpoint parking"))
+    }
+
+    @Test
     fun softPriorityPrefersNetworkFallsBackGracefullyAndRespectsAvoid() {
         val zunder = DummyCharger("Zunder Motilla", "Zunder", 180.0, 39.5612, -1.9110)
         val ionity = DummyCharger("IONITY Honrubia", "IONITY", 350.0, 39.6132, -2.2814)

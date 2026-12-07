@@ -24,6 +24,9 @@ class UnitUpdateClientTest {
     fun asksTheHubForTheRightEdition() {
         assertEquals("unit_plus", UnitUpdateClient.edition("0.6.66-extended"))
         assertEquals("core", UnitUpdateClient.edition("1.1.16-core"))
+        assertEquals("unit_plus", UnitUpdateClient.updateEdition("0.6.100-extended", firefox = false))
+        assertEquals("unit_plus_firefox", UnitUpdateClient.updateEdition("0.6.100-extended", firefox = true))
+        assertEquals("core", UnitUpdateClient.updateEdition("1.1.16-core", firefox = true))
     }
 
     @Test

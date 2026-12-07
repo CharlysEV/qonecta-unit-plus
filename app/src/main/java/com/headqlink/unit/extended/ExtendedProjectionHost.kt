@@ -49,6 +49,8 @@ class ExtendedProjectionHost(
     private val onPickLeapCloudCertFiles: ((List<android.net.Uri>) -> Unit) -> Unit = {},
     private val onPickEmuRomFolder: ((android.net.Uri?) -> Unit) -> Unit = { it(null) },
     private val onStageLayoutChanged: ((leftMarginPx: Int, rightMarginPx: Int, splitActive: Boolean) -> Unit)? = null,
+    /** Taps the Android Auto screen at container coordinates (used to open Maps' route card). */
+    private val onTapAa: ((Float, Float) -> Unit)? = null,
 ) : ExtendedMarginsController.Listener, DriverSideRailView.Callbacks {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -83,6 +85,19 @@ class ExtendedProjectionHost(
     private var lastAaGear = -1
     private var lastAaSocInt = -1
     private var lastAaRangeInt = -1
+
+    // Low battery warning (LowSocAlert): nearest fast chargers once the SoC goes under the driver's %.
+    private var lowSocView: LowSocAlertView? = null
+    private var lowSocArmed = true
+    private var lowSocActive = false
+    private var lowSocThresholdSeen = -1
+    private var lowSocChargers: List<EvRouteEngine.ChargerStop>? = null
+    private var lowSocFetchLat = Double.NaN
+    private var lowSocFetchLon = Double.NaN
+    private var lowSocFetchAtMs = 0L
+    private var lowSocFetching = false
+    private var lowSocFetchFailed = false
+    private var lowSocLastSoc = Double.NaN
 
     private val autoCollapseRunnable = Runnable {
         if (activeTab == DriverSideRailView.Tab.AUTO && !splitMode && railExpandedOnAuto) {
@@ -272,6 +287,50 @@ class ExtendedProjectionHost(
         )
         routeOverlayView = routeOverlay
 
+        val lowSoc = LowSocAlertView(context).apply {
+            visibility = View.GONE
+            callbacks = object : LowSocAlertView.Callbacks {
+                override fun onNavigate(charger: EvRouteEngine.ChargerStop) = sendChargerToNav(charger)
+                override fun onDismiss() {
+                    AppLog.i("[QU-Unit+] Low battery warning dismissed by the driver")
+                    lowSocActive = false
+                    updateLowSocBounds()
+                }
+            }
+        }
+        container.addView(
+            lowSoc,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START,
+            ),
+        )
+        lowSocView = lowSoc
+
+        // Lab: «📍 Ruta de Maps» reads the destination Google Maps is guiding to.
+        if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB && onTapAa != null && mapsReader != null) {
+            val sf = PanelScale.factor(context)
+            val btn = android.widget.TextView(context).apply {
+                text = "📍 Ruta de Maps"
+                setTextColor(android.graphics.Color.WHITE)
+                with(PanelScale) { setScaledTextSize(sf, 15f) }
+                setPadding((14 * sf).roundToInt(), (9 * sf).roundToInt(), (14 * sf).roundToInt(), (9 * sf).roundToInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 40 * sf
+                    setColor(0xCC1E2A3A.toInt())
+                    setStroke((1.5f * sf).roundToInt().coerceAtLeast(1), 0xFF6EE7B7.toInt())
+                }
+                isClickable = true
+                setOnClickListener { readMapsRoute() }
+            }
+            container.addView(
+                btn,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START),
+            )
+            mapsReadBtn = btn
+        }
+
         bringOverlaysToFront()
 
         if (commManager != null && videoDecoder != null) {
@@ -335,6 +394,7 @@ class ExtendedProjectionHost(
         routeOverlayJob = lifecycleOwner.lifecycleScope.launch {
             ActiveEvRouteBus.state.collect { _ ->
                 updateRouteOverlayVisibilityAndBounds()
+                updateLowSocBounds()
             }
         }
         bridgeEventsJob?.cancel()
@@ -358,6 +418,7 @@ class ExtendedProjectionHost(
     private fun repaintTheme() {
         railView?.applyTheme()
         routeOverlayView?.applyTheme()
+        lowSocView?.applyTheme()
         shellView?.rebuildForTheme()
         applyLayoutViews()
     }
@@ -398,6 +459,10 @@ class ExtendedProjectionHost(
         shellView = null
         routeOverlayView?.let { container.removeView(it) }
         routeOverlayView = null
+        lowSocView?.let { container.removeView(it) }
+        mapsReadBtn?.let { container.removeView(it) }
+        mapsReadBtn = null
+        lowSocView = null
         syncProbeLifecycle(visible = false)
         if (bridgeAcquired) {
             bridgeAcquired = false
@@ -763,6 +828,7 @@ class ExtendedProjectionHost(
         }
         updateLoadingOverlayMargins(g.compactRailPx, g.railOnRight)
         updateRouteOverlayVisibilityAndBounds()
+        updateLowSocBounds()
         bringOverlaysToFront()
         updateFreshnessTicker()
     }
@@ -949,9 +1015,260 @@ class ExtendedProjectionHost(
         }
     }
 
+    // ==================== Low battery warning ====================
+
+    /** Lab builds only: `adb shell setprop debug.qu.lowsoc 18` fakes the SoC to test the warning. */
+    private fun labTestSoc(): Double? {
+        if (!com.andrerinas.openheadunit.BuildConfig.CAR_LAB) return null
+        return runCatching {
+            Class.forName("android.os.SystemProperties")
+                .getMethod("get", String::class.java)
+                .invoke(null, "debug.qu.lowsoc") as? String
+        }.getOrNull()?.toDoubleOrNull()?.takeIf { it > 0.0 }
+    }
+
+    private fun currentPosition(snap: SafeLeapBatteryProbe.VehicleSnapshot): Pair<Double, Double>? {
+        snap.nmeaFix?.let { return it.lat to it.lon }
+        val loc = settings.lastKnownLocation
+        val valid = loc.latitude != 0.0 && kotlin.math.abs(loc.latitude - 32.0864169) > 0.05
+        return if (valid) loc.latitude to loc.longitude else null
+    }
+
+    private fun onLowSocSnapshot(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
+        val threshold = settings.lowSocAlertPct
+        if (threshold != lowSocThresholdSeen) {
+            // New % chosen (or switched off): start again.
+            lowSocThresholdSeen = threshold
+            lowSocArmed = true
+            if (lowSocActive) {
+                lowSocActive = false
+                updateLowSocBounds()
+            }
+        }
+        val soc = labTestSoc() ?: if (snap.hasBatteryData) snap.socPct else return
+        lowSocLastSoc = soc
+        when (LowSocAlert.evaluate(soc, threshold, lowSocArmed)) {
+            LowSocAlert.Action.FIRE -> {
+                lowSocArmed = false
+                lowSocActive = true
+                lowSocChargers = null
+                lowSocFetchAtMs = 0L
+                lowSocFetchFailed = false
+                AppLog.i("[QU-Unit+] Low battery warning: SoC ${soc.roundToInt()}% < $threshold%")
+            }
+            LowSocAlert.Action.REARM -> {
+                lowSocArmed = true
+                lowSocActive = false
+                AppLog.i("[QU-Unit+] Low battery warning re-armed at ${soc.roundToInt()}%")
+            }
+            LowSocAlert.Action.NONE -> Unit
+        }
+        if (!lowSocActive) {
+            updateLowSocBounds()
+            return
+        }
+        val pos = currentPosition(snap)
+        if (pos != null) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val movedKm = if (lowSocFetchLat.isNaN()) Double.MAX_VALUE
+            else EvRouteEngine.haversineKm(pos.first, pos.second, lowSocFetchLat, lowSocFetchLon)
+            // No list yet: first try now, then once a minute (public map servers go down at
+            // times). With a list: look again only after driving a good bit, at most every 2 min.
+            val due = if (lowSocChargers == null) {
+                lowSocFetchAtMs == 0L || now - lowSocFetchAtMs > 60_000L
+            } else {
+                movedKm > 8.0 && now - lowSocFetchAtMs > 120_000L
+            }
+            if (due && !lowSocFetching) fetchLowSocChargers(pos.first, pos.second)
+        }
+        lowSocView?.bind(
+            soc, threshold, nearbyFor(pos),
+            noPosition = pos == null && lowSocChargers == null,
+            serverFailed = lowSocFetchFailed,
+        )
+        updateLowSocBounds()
+    }
+
+    private fun nearbyFor(pos: Pair<Double, Double>?): List<LowSocAlert.Nearby>? {
+        val list = lowSocChargers ?: return null
+        val p = pos ?: (lowSocFetchLat to lowSocFetchLon)
+        return LowSocAlert.pick(list, p.first, p.second, settings.loadChargerPreferences())
+    }
+
+    private fun fetchLowSocChargers(lat: Double, lon: Double) {
+        lowSocFetching = true
+        lowSocFetchAtMs = android.os.SystemClock.elapsedRealtime()
+        lifecycleOwner.lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                EvRouteEngine.fetchFastChargersNear(lat, lon, radiusM = 30_000, dcOnly = true)
+            }
+            lowSocFetching = false
+            // Nothing back is taken as the server failing (30 km with no fast charger at all is
+            // very unlikely): keep the last list, if any, and try again in a minute.
+            if (found.isNotEmpty()) {
+                lowSocChargers = found
+                lowSocFetchLat = lat
+                lowSocFetchLon = lon
+                lowSocFetchFailed = false
+            } else {
+                lowSocFetchFailed = true
+            }
+            AppLog.i("[QU-Unit+] Low battery warning: ${found.size} fast chargers within 30 km")
+            if (lowSocActive) {
+                lowSocView?.bind(lowSocLastSoc, settings.lowSocAlertPct, nearbyFor(lat to lon), serverFailed = lowSocFetchFailed)
+                updateLowSocBounds()
+            }
+        }
+    }
+
+    private fun sendChargerToNav(charger: EvRouteEngine.ChargerStop) {
+        val navApp = settings.preferredNavApp
+        val appLabel = if (navApp == "waze") "Waze" else "Google Maps"
+        if (!CompanionBridgeHost.isConnected) {
+            Toast.makeText(context, context.getString(R.string.qy_route_connect, appLabel), Toast.LENGTH_LONG).show()
+            return
+        }
+        lifecycleOwner.lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                CompanionBridgeHost.sendRoute(com.headqlink.unit.bridge.NavPoint(charger.lat, charger.lon, charger.name), app = navApp)
+            }
+            val msg = when (res) {
+                is CompanionBridgeHost.RouteSendResult.Sent -> context.getString(R.string.qy_route_sent, appLabel)
+                is CompanionBridgeHost.RouteSendResult.NeedsTap -> context.getString(R.string.qy_tap_notif_app, appLabel)
+                CompanionBridgeHost.RouteSendResult.NoWaze -> context.getString(R.string.qy_no_waze)
+                CompanionBridgeHost.RouteSendResult.NoMaps -> context.getString(R.string.qy_no_maps)
+                CompanionBridgeHost.RouteSendResult.NotConnected -> context.getString(R.string.qy_companion_off)
+                is CompanionBridgeHost.RouteSendResult.Error -> "⚠️ Error: ${res.message}"
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Top-left of the Android Auto side, under the trip card when both would overlap. */
+    private fun updateLowSocBounds() {
+        updateMapsReadBtnBounds()
+        val ov = lowSocView ?: return
+        if (!lowSocActive || inPiP || settings.lowSocAlertPct <= 0) {
+            if (ov.visibility != View.GONE) ov.visibility = View.GONE
+            return
+        }
+        val g = geometry
+        val sf = PanelScale.factor(context)
+        val edgePad = overlayEdgePadPx(sf)
+        val railPad = if (isExtendedActive && g != null) g.compactRailPx else 0
+        val paneMinX: Int
+        val paneMaxX: Int
+        if (isExtendedActive && g != null && splitMode && g.split(splitSwapped).available) {
+            val sp = g.split(splitSwapped)
+            val aaOnLeft = sp.panelLeftMarginPx > sp.panelRightMarginPx
+            paneMinX = (if (aaOnLeft) (if (!g.railOnRight) railPad else 0) else sp.aaVideoW) + edgePad
+            paneMaxX = (if (aaOnLeft) sp.panelLeftMarginPx else container.width - (if (g.railOnRight) railPad else 0)) - edgePad
+        } else {
+            paneMinX = (if (isExtendedActive && g != null && !g.railOnRight) railPad else 0) + edgePad
+            paneMaxX = container.width - (if (isExtendedActive && g != null && g.railOnRight) railPad else 0) - edgePad
+        }
+        val w = minOf((620 * sf).roundToInt(), (paneMaxX - paneMinX).coerceAtLeast((260 * sf).roundToInt()))
+        ov.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(container.height.coerceAtLeast(1), View.MeasureSpec.AT_MOST),
+        )
+        var top = edgePad
+        val route = routeOverlayView
+        if (route != null && route.visibility == View.VISIBLE) {
+            val rlp = route.layoutParams as? FrameLayout.LayoutParams
+            if (rlp != null) {
+                val rw = if (route.width > 0) route.width else route.measuredWidth
+                val rh = if (route.height > 0) route.height else route.measuredHeight
+                val overlapX = rlp.leftMargin < paneMinX + w && rlp.leftMargin + rw > paneMinX
+                val overlapY = rlp.topMargin < top + ov.measuredHeight && rlp.topMargin + rh > top
+                if (overlapX && overlapY) top = rlp.topMargin + rh + (8 * sf).roundToInt()
+            }
+        }
+        val lp = ov.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != w || lp.leftMargin != paneMinX || lp.topMargin != top) {
+            lp.width = w
+            lp.leftMargin = paneMinX
+            lp.topMargin = top
+            ov.layoutParams = lp
+        }
+        if (ov.visibility != View.VISIBLE) ov.visibility = View.VISIBLE
+        ov.bringToFront()
+    }
+
+    // ==================== Read the route from Google Maps (lab) ====================
+
+    private var mapsReadBtn: android.widget.TextView? = null
+    private val mapsReader: MapsCardReader.Reader? by lazy {
+        MapsCardReader.createReader(MapsCardReader.Callbacks(
+            projectionView = { projectionView },
+            container = container,
+            tap = { x, y -> onTapAa?.invoke(x, y) },
+            back = {
+                val cm = commManager ?: return@Callbacks
+                val t = android.os.SystemClock.uptimeMillis()
+                cm.sendKey(android.view.KeyEvent.KEYCODE_BACK, true, t, "maps-reader")
+                cm.sendKey(android.view.KeyEvent.KEYCODE_BACK, false, t, "maps-reader")
+            },
+            onDestination = { card ->
+                mapsReadBtn?.text = "📍 Ruta de Maps"
+                planIncomingDestinationInBackground(
+                    CompanionBridgeHost.IncomingDestination(
+                        id = android.os.SystemClock.elapsedRealtimeNanos(),
+                        name = card.name,
+                        query = card.query,
+                    ),
+                )
+            },
+            onFail = { _ ->
+                mapsReadBtn?.text = "📍 Ruta de Maps"
+                Toast.makeText(context, "No he podido leer la ruta de Maps", Toast.LENGTH_SHORT).show()
+            },
+        ))
+    }
+
+    private fun readMapsRoute() {
+        val reader = mapsReader ?: return
+        AppLog.i("[QU-MapsRead] driver asked to read the Maps route")
+        mapsReadBtn?.text = "📍 Leyendo…"
+        reader.run()
+    }
+
+    /** Top-right corner of the Android Auto pane, below the status strip. */
+    private fun updateMapsReadBtnBounds() {
+        val btn = mapsReadBtn ?: return
+        if (inPiP) {
+            btn.visibility = View.GONE
+            return
+        }
+        val g = geometry
+        val sf = PanelScale.factor(context)
+        val edgePad = overlayEdgePadPx(sf)
+        val railPad = if (isExtendedActive && g != null) g.compactRailPx else 0
+        val paneMaxX = if (isExtendedActive && g != null && splitMode && g.split(splitSwapped).available) {
+            val sp = g.split(splitSwapped)
+            val aaOnLeft = sp.panelLeftMarginPx > sp.panelRightMarginPx
+            (if (aaOnLeft) sp.panelLeftMarginPx else container.width - (if (g.railOnRight) railPad else 0)) - edgePad
+        } else {
+            container.width - (if (isExtendedActive && g != null && g.railOnRight) railPad else 0) - edgePad
+        }
+        btn.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val lp = btn.layoutParams as FrameLayout.LayoutParams
+        val left = (paneMaxX - btn.measuredWidth).coerceAtLeast(0)
+        val top = edgePad + (40 * sf).roundToInt()
+        if (lp.leftMargin != left || lp.topMargin != top) {
+            lp.leftMargin = left
+            lp.topMargin = top
+            btn.layoutParams = lp
+        }
+        if (btn.visibility != View.VISIBLE) btn.visibility = View.VISIBLE
+        btn.bringToFront()
+    }
+
     private fun bringOverlaysToFront() {
         shellView?.bringToFront()
         routeOverlayView?.bringToFront()
+        lowSocView?.bringToFront()
+        mapsReadBtn?.bringToFront()
         railView?.bringToFront()
     }
 
@@ -983,6 +1300,7 @@ class ExtendedProjectionHost(
                             shellView?.bind(snap)
                         }
                         ActiveEvRouteBus.updateFromSnapshot(snap)
+                        onLowSocSnapshot(snap)
                         CompanionBridgeHost.onVehicleSnapshot(context, snap)
                         forwardPassiveSensorsToAa(snap)
                     }

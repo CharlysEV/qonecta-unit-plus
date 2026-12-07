@@ -20,6 +20,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -125,6 +126,8 @@ class PlusKaraokeView(
     private val drivingModeBtn: TextView
     private val fullscreenBtn: TextView
     private val searchEdit: EditText
+    private val topRowRef: LinearLayout
+    private val manualRowRef: LinearLayout
 
     // Stage
     private val lyricsStage: FrameLayout
@@ -235,6 +238,7 @@ class PlusKaraokeView(
         topRow.addView(drivingModeBtn, LayoutParams(WRAP, dp(46)).apply { rightMargin = dp(6) })
         topRow.addView(fullscreenBtn, LayoutParams(WRAP, dp(46)))
         headerCard.addView(topRow, LayoutParams(MATCH, WRAP))
+        topRowRef = topRow
 
         // Row 2: search + follow car/radio
         val manualRow = LinearLayout(context).apply {
@@ -265,6 +269,7 @@ class PlusKaraokeView(
         manualRow.addView(searchBtn, LayoutParams(WRAP, dp(44)).apply { rightMargin = dp(6) })
         manualRow.addView(syncLiveBtn, LayoutParams(WRAP, dp(44)))
         headerCard.addView(manualRow, LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        manualRowRef = manualRow
 
         // Row 3: one-tap classic karaoke songs
         val quickScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
@@ -356,12 +361,25 @@ class PlusKaraokeView(
     fun setCompactMode(compact: Boolean) {
         if (compactMode == compact) return
         compactMode = compact
-        // As in v0.1.6 split screen: slightly smaller verses and no offset / safe-view buttons.
-        offsetMinusBtn.visibility = if (compact) GONE else VISIBLE
-        offsetPlusBtn.visibility = if (compact) GONE else VISIBLE
+        // Split screen: slightly smaller verses and no safe-view button. The −/+ lyric timing
+        // buttons don't fit in the top row there, so they move to the search row (asked for in
+        // the car, 06/12/2026) and come back to the top row in full screen.
+        moveOffsetButtons(toSearchRow = compact)
         drivingModeBtn.visibility = if (compact) GONE else VISIBLE
         fullscreenBtn.text = if (compact) context.getString(R.string.qy_kar_fill_half) else context.getString(R.string.qy_kar_fullscreen)
         activeLyrics?.let { renderLyricsStructure(it, shownMovingState) }
+    }
+
+    private fun moveOffsetButtons(toSearchRow: Boolean) {
+        val target = if (toSearchRow) manualRowRef else topRowRef
+        if (offsetMinusBtn.parent === target) return
+        (offsetMinusBtn.parent as? ViewGroup)?.removeView(offsetMinusBtn)
+        (offsetPlusBtn.parent as? ViewGroup)?.removeView(offsetPlusBtn)
+        // Search row: right after the search box. Top row: right after play/pause.
+        val at = if (toSearchRow) 1 else topRowRef.indexOfChild(playPauseBtn) + 1
+        val h = if (toSearchRow) dp(44) else dp(46)
+        target.addView(offsetMinusBtn, at, LayoutParams(WRAP, h).apply { rightMargin = dp(4) })
+        target.addView(offsetPlusBtn, at + 1, LayoutParams(WRAP, h).apply { rightMargin = dp(if (toSearchRow) 8 else 6) })
     }
 
     /** The full lyrics stay on screen while driving; nothing changes with speed any more. */

@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -248,23 +249,191 @@ object EvRouteEngine {
     /** Busca una dirección o ciudad con Nominatim (OpenStreetMap). Ejecutar en hilo secundario. */
     fun geocode(query: String): GeoPoint? = geocodeList(query, limit = 1).firstOrNull()
 
-    /** Busca hasta [limit] coincidencias en Nominatim (OpenStreetMap) para el buscador de Ruta. */
-    fun geocodeList(query: String, limit: Int = 5): List<GeoPoint> {
+    /**
+     * Search box of the Ruta tab: up to [limit] places, nearest-first when [near] is known.
+     *
+     * Photon (OpenStreetMap, komoot) first, biased to where the car is: plain Nominatim had no position
+     * nor country, so «talavera» listed Lleida, the Philippines and Peru before Talavera de la Reina, and
+     * streets such as «calle entrada barrio de san juan 1» or «calle albares de la ribera 3» gave nothing
+     * (06/12/2026, in the car). Nominatim, also biased, fills in when Photon has nothing.
+     */
+    fun geocodeList(query: String, limit: Int = 5, near: GeoPoint? = null): List<GeoPoint> {
         val clean = query.trim()
         if (clean.isEmpty()) return emptyList()
+        val n = limit.coerceIn(1, 8)
         val q = URLEncoder.encode(clean, "UTF-8")
-        val body = httpGet("https://nominatim.openstreetmap.org/search?format=json&limit=${limit.coerceIn(1, 8)}&q=$q") ?: return emptyList()
+        val out = ArrayList<GeoPoint>(n)
+        fun addUnique(pt: GeoPoint) {
+            if (out.size >= n) return
+            if (out.any { it.label.equals(pt.label, ignoreCase = true) && abs(it.lat - pt.lat) < 0.01 && abs(it.lon - pt.lon) < 0.01 }) return
+            out.add(pt)
+        }
+
+        val bias = near?.let { String.format(Locale.ROOT, "&lat=%.5f&lon=%.5f", it.lat, it.lon) }.orEmpty()
+        httpGet("https://photon.komoot.io/api/?q=$q&limit=$n$bias")?.let { body ->
+            GeocodeParse.photon(body).map { GeoPoint(it.lat, it.lon, it.label) }.forEach(::addUnique)
+        }
+        if (out.size < n) {
+            val box = near?.let {
+                String.format(Locale.ROOT, "&viewbox=%.4f,%.4f,%.4f,%.4f", it.lon - 1.5, it.lat + 1.5, it.lon + 1.5, it.lat - 1.5)
+            }.orEmpty()
+            httpGet("https://nominatim.openstreetmap.org/search?format=json&limit=$n$box&q=$q")?.let { body ->
+                parseNominatim(body, clean).forEach(::addUnique)
+            }
+        }
+        // Si hay resultados a menos de 1500 km del coche, los de otros continentes
+        // (Costa Rica, México…) solo estorban: se quitan.
+        if (near != null) {
+            val close = out.filter { haversineKm(near.lat, near.lon, it.lat, it.lon) <= 1500.0 }
+            if (close.isNotEmpty()) return close
+        }
+        return out
+    }
+
+    private fun parseNominatim(body: String, fallbackLabel: String): List<GeoPoint> {
         val arr = runCatching { JSONArray(body) }.getOrNull() ?: return emptyList()
         val out = ArrayList<GeoPoint>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val lat = o.optString("lat").toDoubleOrNull() ?: continue
             val lon = o.optString("lon").toDoubleOrNull() ?: continue
-            val parts = o.optString("display_name", clean).split(",").map { it.trim() }.filter { it.isNotEmpty() }
-            val display = parts.take(3).joinToString(", ").ifEmpty { clean }
+            val parts = o.optString("display_name", fallbackLabel).split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            val display = parts.take(3).joinToString(", ").ifEmpty { fallbackLabel }
             out.add(GeoPoint(lat, lon, display))
         }
         return out
+    }
+
+    // ==================== Several stops in a row (06/12/2026) ====================
+
+    data class MultiLeg(
+        val name: String,
+        val distanceKm: Double,
+        val durationMin: Double,
+        val kwh: Double,
+        val startSocPct: Double,
+        /** Can go below 0: it then says how short the battery falls. */
+        val arriveSocPct: Double,
+        val estimated: Boolean,
+    )
+
+    data class MultiStopPlan(val legs: List<MultiLeg>) {
+        val totalKm: Double get() = legs.sumOf { it.distanceKm }
+        val totalMin: Double get() = legs.sumOf { it.durationMin }
+        val finalSocPct: Double get() = legs.lastOrNull()?.arriveSocPct ?: Double.NaN
+        /** First stop you don't reach without charging (index), or -1. */
+        val firstShortLeg: Int get() = legs.indexOfFirst { it.arriveSocPct < 0.0 }
+    }
+
+    /** Battery at the start and end of each leg with no charging in between. */
+    fun chainSoc(startSocPct: Double, nominalKwh: Double, legKwh: List<Double>): List<Pair<Double, Double>> {
+        val nom = if (!nominalKwh.isNaN() && nominalKwh > 20.0) nominalKwh else DEFAULT_BATTERY_KWH
+        var soc = if (startSocPct.isNaN()) 80.0 else startSocPct.coerceIn(0.0, 100.0)
+        return legKwh.map { kwh ->
+            val start = soc
+            soc = start - (kwh / nom) * 100.0
+            start to soc
+        }
+    }
+
+    /**
+     * Origin → stop 1 → stop 2 → … one after another: distance, time and the battery you reach
+     * each stop with, if you don't charge on the way. Same energy maths as [planRoute] (slopes,
+     * speed, temperature) but without the charger search, so it stays quick.
+     */
+    fun planMultiStop(
+        origin: GeoPoint,
+        stops: List<GeoPoint>,
+        startSocPct: Double,
+        nominalKwh: Double,
+        exteriorTempC: Double,
+        profile: ChargeLogEngine.VehicleChargeProfile? = null,
+    ): MultiStopPlan {
+        val nodes = listOf(origin) + stops
+        // Each leg's route and heights only depend on its two ends, so they all run together.
+        val legFs = (1 until nodes.size).map { i ->
+            val a = nodes[i - 1]
+            val b = nodes[i]
+            async {
+                val url = String.format(
+                    Locale.ROOT,
+                    "https://router.project-osrm.org/route/v1/driving/%.5f,%.5f;%.5f,%.5f?overview=simplified&geometries=geojson",
+                    a.lon, a.lat, b.lon, b.lat,
+                )
+                var distKm = Double.NaN
+                var durMin = Double.NaN
+                var pts: List<GeoPoint> = emptyList()
+                runCatching {
+                    val r = JSONObject(httpGet(url) ?: "").optJSONArray("routes")?.optJSONObject(0)
+                    if (r != null) {
+                        distKm = r.optDouble("distance", Double.NaN) / 1000.0
+                        durMin = r.optDouble("duration", Double.NaN) / 60.0
+                        val coords = r.optJSONObject("geometry")?.optJSONArray("coordinates")
+                        val raw = ArrayList<GeoPoint>()
+                        if (coords != null) for (k in 0 until coords.length()) {
+                            val c = coords.getJSONArray(k)
+                            raw.add(GeoPoint(c.getDouble(1), c.getDouble(0)))
+                        }
+                        pts = downsample(raw, 48)
+                    }
+                }
+                val estimated = distKm.isNaN() || distKm <= 0.0
+                if (estimated) {
+                    distKm = haversineKm(a.lat, a.lon, b.lat, b.lon) * 1.18
+                    durMin = (distKm / 92.0) * 60.0
+                    pts = interpolatePoints(a, b, 24)
+                }
+                val elev = runCatching { fetchElevations(pts) }.getOrDefault(emptyList())
+                var climb = 0.0
+                var descent = 0.0
+                for (k in 1 until elev.size) {
+                    val d = elev[k] - elev[k - 1]
+                    if (d > 0) climb += d else descent += -d
+                }
+                Triple(Triple(distKm, durMin, estimated), climb, descent)
+            }
+        }
+        val ms = java.util.concurrent.TimeUnit.MILLISECONDS
+        val started = android.os.SystemClock.elapsedRealtime()
+        val raw = legFs.mapIndexed { i, f ->
+            val left = (LOOKUP_BUDGET_MS + 8_000L - (android.os.SystemClock.elapsedRealtime() - started)).coerceAtLeast(1L)
+            runCatching { f.get(left, ms) }.getOrElse {
+                f.cancel(true)
+                val a = nodes[i]
+                val b = nodes[i + 1]
+                val d = haversineKm(a.lat, a.lon, b.lat, b.lon) * 1.18
+                Triple(Triple(d, (d / 92.0) * 60.0, true), 0.0, 0.0)
+            }
+        }
+        val temp = if (!exteriorTempC.isNaN()) exteriorTempC else 19.0
+        val legKwh = raw.map { (route, climb, descent) ->
+            estimateEvEnergy(
+                distanceKm = route.first,
+                durationMin = route.second,
+                climbM = climb,
+                descentM = descent,
+                startSocPct = 100.0,
+                nominalBatteryKwh = nominalKwh,
+                exteriorTempC = temp,
+                profile = profile,
+            ).totalKwh
+        }
+        // Same battery size estimateEvEnergy uses, so the % match the single-route planner.
+        val batKwh = nominalKwh.takeIf { !it.isNaN() && it in 20.0..150.0 } ?: profile?.nominalKwh ?: DEFAULT_BATTERY_KWH
+        val socs = chainSoc(startSocPct, batKwh, legKwh)
+        val legs = raw.mapIndexed { i, (route, _, _) ->
+            MultiLeg(
+                name = stops[i].label.ifBlank { "#${i + 1}" },
+                distanceKm = route.first,
+                durationMin = route.second,
+                kwh = legKwh[i],
+                startSocPct = socs[i].first,
+                arriveSocPct = socs[i].second,
+                estimated = route.third,
+            )
+        }
+        AppLog.i("[QU-Route] multi-stop: ${legs.size} legs · ${"%.0f".format(Locale.ROOT, legs.sumOf { it.distanceKm })} km · final ${"%.0f".format(Locale.ROOT, socs.lastOrNull()?.second ?: Double.NaN)}% in ${android.os.SystemClock.elapsedRealtime() - started} ms")
+        return MultiStopPlan(legs)
     }
 
     /** Planifica una ruta EV real (OSRM + Open-Meteo elevación/clima + Overpass cargadores DC). */
@@ -356,7 +525,7 @@ object EvRouteEngine {
         val chargers = runCatching { chargersF.get(remainingMs(CHARGER_BUDGET_MS), ms) }.getOrElse {
             chargersF.cancel(true)
             AppLog.w("[QU-Route] charger search gave up after ${CHARGER_BUDGET_MS} ms: ${it.javaClass.simpleName}")
-            emptyList()
+            offlineCorridorChargers(points, distanceKm)
         }
         AppLog.i("[QU-Route] lookups done in ${android.os.SystemClock.elapsedRealtime() - lookupsStartedMs} ms · ${"%.0f".format(Locale.ROOT, distanceKm)} km · chargers=${chargers.size} · elevation=${elevations.size} · weather=${weather != null}")
         val nomBat = if (!nominalKwh.isNaN() && nominalKwh > 20.0) nominalKwh else DEFAULT_BATTERY_KWH
@@ -886,7 +1055,16 @@ object EvRouteEngine {
         val broadChargers = runCatching { broadF.get() }.getOrDefault(emptyList())
         val merged = (fastChargers + broadChargers)
             .sortedByDescending { it.powerKw }
+        if (merged.isEmpty()) return offlineCorridorChargers(points, distanceKm)
         return distributeCorridorChargers(merged, distanceKm)
+    }
+
+    /** Overpass no contesta: cargadores rápidos de la lista interna (España y Portugal) junto a la ruta. */
+    private fun offlineCorridorChargers(points: List<GeoPoint>, distanceKm: Double): List<ChargerStop> {
+        val json = ChargerDb.overpassJsonAround(downsample(points, 250), radiusKm = 12.0, dcOnly = true)
+        val offline = parseOverpassChargers(json, points, distanceKm)
+        AppLog.w("[QU-Route] Overpass without answer, ${offline.size} chargers from the built-in list")
+        return distributeCorridorChargers(offline.sortedByDescending { it.powerKw }, distanceKm)
     }
 
     private fun queryOverpassChargers(query: String, points: List<GeoPoint>, distanceKm: Double): List<ChargerStop> {
@@ -983,32 +1161,63 @@ object EvRouteEngine {
             distanceKm > 200.0 -> 3
             else -> 2
         }
-        val picked = ArrayList<ChargerStop>(24)
+        // Chargers in the town you leave from are no use as a stop on the trip, and a big city
+        // filled the whole first stretch with them (Madrid → Barcelona: six at «km 1»).
+        val skipStartKm = if (distanceKm > 60.0) min(15.0, distanceKm * 0.1) else 0.0
+        val picked = ArrayList<ChargerStop>(40)
         for (b in 0 until bucketCount) {
             val lo = (distanceKm * b) / bucketCount
             val hi = (distanceKm * (b + 1)) / bucketCount
-            picked.addAll(
-                dedup.filter { it.distanceAlongKm >= lo && it.distanceAlongKm <= hi }
-                    .sortedByDescending { it.powerKw }
-                    .take(6),
-            )
+            val inStretch = ArrayList<ChargerStop>(10)
+            for (c in dedup.filter { it.distanceAlongKm >= max(lo, skipStartKm) && it.distanceAlongKm <= hi }
+                .sortedByDescending { it.powerKw }) {
+                // At most 2 per 15 km, so the list spreads along the route instead of one town.
+                if (inStretch.count { abs(it.distanceAlongKm - c.distanceAlongKm) < 15.0 } >= 2) continue
+                inStretch.add(c)
+                // 10 per stretch (was 6): the full-screen list lets the driver pick among them.
+                if (inStretch.size >= 10) break
+            }
+            picked.addAll(inStretch)
         }
         return picked.distinctBy { "${it.name}|${it.distanceAlongKm.roundToInt()}" }
             .sortedBy { it.distanceAlongKm }
-            .take(24)
+            .take(40)
     }
 
-    fun fetchFastChargersNear(lat: Double, lon: Double, radiusM: Int = 20_000, distAlongKm: Double = 0.0): List<ChargerStop> {
+    fun fetchFastChargersNear(
+        lat: Double,
+        lon: Double,
+        radiusM: Int = 20_000,
+        distAlongKm: Double = 0.0,
+        dcOnly: Boolean = false,
+    ): List<ChargerStop> {
         return try {
             // Enough results to find the nearest ones: Overpass returns an arbitrary subset of the
             // area, so a cap of 18 used to list whatever 18 it picked rather than the closest.
-            val q = "[out:json][timeout:12];nwr[\"amenity\"=\"charging_station\"](around:$radiusM,$lat,$lon);out center 150;"
+            // dcOnly (low battery warning): only CCS sockets or the big fast networks, so slow
+            // street chargers in a town can't fill the list.
+            val latS = String.format(Locale.ROOT, "%.5f", lat)
+            val lonS = String.format(Locale.ROOT, "%.5f", lon)
+            val q = if (dcOnly) {
+                "[out:json][timeout:12];(" +
+                    "nwr[\"amenity\"=\"charging_station\"][\"socket:type2_combo\"](around:$radiusM,$latS,$lonS);" +
+                    "nwr[\"amenity\"=\"charging_station\"][\"operator\"~\"IONITY|Tesla|Zunder|Wenea|Fastned|Powerdot|Moeve|Electra|Atlante|Allego\",i](around:$radiusM,$latS,$lonS);" +
+                    ");out center 150;"
+            } else {
+                "[out:json][timeout:12];nwr[\"amenity\"=\"charging_station\"](around:$radiusM,$latS,$lonS);out center 150;"
+            }
             val encoded = URLEncoder.encode(q, "UTF-8")
             // A second public mirror when the main instance is busy, which is what left the guide
             // on its offline reference list.
-            val raw = OVERPASS_ENDPOINTS.firstNotNullOfOrNull { base -> httpGet("$base?data=$encoded") }
-                ?: return emptyList()
-            val elems = JSONObject(raw).optJSONArray("elements") ?: return emptyList()
+            val online = OVERPASS_ENDPOINTS.firstNotNullOfOrNull { base -> httpGet("$base?data=$encoded") }
+                ?.let { runCatching { JSONObject(it).optJSONArray("elements") }.getOrNull() }
+                ?.takeIf { it.length() > 0 }
+            // Sin respuesta de Overpass (o vacía): lista interna de Europa. Siempre solo las rápidas:
+            // lleva todas las estaciones y en ciudades como Múnich los cargadores lentos de calle
+            // llenaban la lista de «rápidos cercanos».
+            val elems = online ?: JSONObject(
+                ChargerDb.overpassJsonAround(listOf(GeoPoint(lat, lon)), radiusM / 1000.0, dcOnly = true),
+            ).optJSONArray("elements") ?: return emptyList()
             val out = ArrayList<ChargerStop>()
             for (i in 0 until elems.length()) {
                 val el = elems.optJSONObject(i) ?: continue
@@ -1051,6 +1260,8 @@ object EvRouteEngine {
         val combined = "$operator $name".lowercase(Locale.ROOT)
         val hasCcs = tags.optString("socket:type2_combo").isNotBlank() || tags.optString("socket:ccs").isNotBlank()
         return when {
+            // Tesla Destination: cargador lento de hotel o restaurante, no un Supercharger.
+            "destination" in combined -> 11.0
             "ionity" in combined -> 350.0
             "fastned" in combined -> 300.0
             "tesla" in combined || "supercharger" in combined -> 250.0

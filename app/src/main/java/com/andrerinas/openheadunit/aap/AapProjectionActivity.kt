@@ -1074,6 +1074,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 com.headqlink.unit.files.CarReturnPillOverlay.showIfPermitted(this, AapProjectionActivity::class.java)
                 emuRomTreePicker.launch(com.headqlink.unit.files.CarFiles.openUsbTreeIntent(this))
             },
+            onTapAa = { x, y -> tapAaAt(x, y) },
         ).also { it.attach(projectionView as View) }
 
         // Set up custom loading screen if configured
@@ -1849,6 +1850,19 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             projectionView.setVideoSize(width, height)
             ProjectionViewScaler.updateScale(projectionView as View, width, height)
         }
+    }
+
+    /** A tap on the Android Auto screen at touch-overlay coordinates, through the same mapping as a finger. */
+    private fun tapAaAt(x: Float, y: Float) {
+        val t = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
+        sendTouchEvent(down)
+        down.recycle()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            val up = MotionEvent.obtain(t, t + 90, MotionEvent.ACTION_UP, x, y, 0)
+            sendTouchEvent(up)
+            up.recycle()
+        }, 90L)
     }
 
     private fun sendTouchEvent(event: MotionEvent) {
