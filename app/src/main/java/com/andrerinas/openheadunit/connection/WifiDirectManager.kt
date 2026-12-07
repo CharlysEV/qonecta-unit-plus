@@ -227,7 +227,24 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             armNativeJoinWatchdog()
             return@Runnable
         }
+        if (phoneOpenedAaChannelSince?.invoke(groupCreateStartedAtElapsedMs) == false) {
+            // No phone has even opened the Android Auto Bluetooth channel, so none holds this group's
+            // credentials. A new group cannot help it, and each recreate risks the P2P radio sticking
+            // BUSY for the rest of the run (#138). Keep the group and wait for the phone.
+            if (silentPhoneLoggedForSsid != nativeJoinWatchdogSsid) {
+                silentPhoneLoggedForSsid = nativeJoinWatchdogSsid
+                AppLog.i("WifiDirectManager: no phone has opened the Android Auto Bluetooth channel since this group was created; keeping the group instead of recreating it.")
+            }
+            rearmNativeJoinWatchdogForSameGroup()
+            return@Runnable
+        }
         recoverNativeGroup("no phone joined within ${NATIVE_JOIN_TIMEOUT_MS / 1000}s")
+    }
+    private var silentPhoneLoggedForSsid: String? = null
+
+    private fun rearmNativeJoinWatchdogForSameGroup() {
+        handler.removeCallbacks(nativeJoinWatchdog)
+        handler.postDelayed(nativeJoinWatchdog, NATIVE_JOIN_TIMEOUT_MS)
     }
 
     private var onCredentialsReady: ((ssid: String, psk: String, ip: String, bssid: String) -> Unit)? = null
@@ -252,6 +269,14 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
 
     fun setNativeSessionConnectedProvider(provider: () -> Boolean) {
         this.isNativeSessionConnected = provider
+    }
+
+    // Set by AapService: whether a phone opened the Android Auto Bluetooth channel at or after the
+    // given elapsedRealtime. Without that, no phone has this group's credentials to join with.
+    private var phoneOpenedAaChannelSince: ((Long) -> Boolean)? = null
+
+    fun setPhoneOpenedAaChannelProvider(provider: (Long) -> Boolean) {
+        this.phoneOpenedAaChannelSince = provider
     }
 
     private var onNativeGroupCreationFailed: (() -> Unit)? = null

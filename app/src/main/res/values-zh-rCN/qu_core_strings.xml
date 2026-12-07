@@ -414,4 +414,5 @@
     <string name="qu_set_sim_iphone">模拟 iPhone（CarPlay 视频测试）</string>
     <string name="qu_set_hub_qr_title">Qonecta Hub 门户</string>
     <string name="qu_set_hub_qr_sub">下载、测试版与版本发布</string>
+    <string name="core_live_phone_silent_repair">%1$s 已通过蓝牙连接，但其 Android Auto 没有响应。只需操作一次：在手机的蓝牙中忘记这辆车，然后在 Qonecta Unit 打开的情况下重新配对。另请在手机的 Android Auto 设置中确认已开启无线 Android Auto。</string>
 </resources>

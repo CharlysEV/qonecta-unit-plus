@@ -1149,6 +1149,10 @@ object CompanionBridgeHost {
                 settings.customIptvUrl = cfg.optString("customIptvUrl", "").trim()
                 changed = true
             }
+            if (cfg.has("customRadioM3uUrl")) {
+                settings.customRadioM3uUrl = cfg.optString("customRadioM3uUrl", "").trim()
+                changed = true
+            }
             cfg.optString("car3dColor", "").trim().takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) }?.let {
                 settings.car3dColor = it.lowercase()
                 changed = true

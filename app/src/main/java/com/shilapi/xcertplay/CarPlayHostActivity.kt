@@ -321,9 +321,9 @@ class CarPlayHostActivity : ComponentActivity() {
     private var carPlayVideoBox: FrameLayout? = null
     private var extendedTvFullscreenOverride = false
     private var extendedSplitActive = false
-    /** Experimental setting (off by default): CarPlay gets a second view area the size of the split-screen half. */
+    /** Setting (on by default): CarPlay gets a second view area the size of the split-screen half. */
     private val cpSplitAreasEnabled: Boolean
-        get() = runCatching { com.andrerinas.openheadunit.App.provide(this).settings.carPlaySplitViewAreas }.getOrDefault(false)
+        get() = runCatching { com.andrerinas.openheadunit.App.provide(this).settings.carPlaySplitViewAreas }.getOrDefault(true)
     /** This session declared a split view area (surface width it was made for), and the area shown now. */
     private var cpSplitAreaSurfaceW = 0
     private var cpSplitAreaShown = 0

@@ -153,6 +153,9 @@ class PlusHomeAssistantView(
         compactMode = compact
         val pad = if (compact) u(10) else u(16)
         setPadding(pad, u(10), pad, u(10))
+        // Empty the grid first: after layout each tile holds a fixed column, and lowering columnCount
+        // below it throws (crash going from full screen to split screen, #145). rebuildTiles() refills it.
+        tilesGrid.removeAllViews()
         tilesGrid.columnCount = if (compact) 2 else if (resources.displayMetrics.widthPixels >= 2000) 4 else 3
         rebuildTiles()
     }

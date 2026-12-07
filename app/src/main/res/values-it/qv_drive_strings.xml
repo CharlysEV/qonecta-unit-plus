@@ -18,4 +18,6 @@
     <string name="qv_trip_consumption">CONSUMO</string>
     <string name="qv_trip_cost_saving">COSTO / RISPARMIO</string>
     <string name="qv_trip_co2_avoided">CO₂ EVITATA</string>
+    <string name="qv_dial_pace">PASSO</string>
+    <string name="qv_dial_speed">VELOCITÀ</string>
 </resources>

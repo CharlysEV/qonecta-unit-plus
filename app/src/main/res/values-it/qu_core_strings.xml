@@ -412,4 +412,5 @@
     <string name="qu_set_sim_iphone">Simula iPhone (Demo video CarPlay)</string>
     <string name="qu_set_hub_qr_title">Portale Qonecta Hub</string>
     <string name="qu_set_hub_qr_sub">Download, beta e aggiornamenti</string>
+    <string name="core_live_phone_silent_repair">%1$s è connesso via Bluetooth, ma il suo Android Auto non risponde. Fallo una sola volta: sul telefono, dimentica questa auto nel Bluetooth e riassociala con Qonecta Unit aperta. Controlla anche che Android Auto wireless sia attivo nelle impostazioni di Android Auto del telefono.</string>
 </resources>

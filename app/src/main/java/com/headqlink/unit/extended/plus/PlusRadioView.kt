@@ -84,6 +84,7 @@ class PlusRadioView(
         }
         val filters = listOf(
             "FAV" to "★ ${context.getString(R.string.qu_plus_favorites)}",
+            M3U to "📋 ${context.getString(R.string.qy_radio_m3u_tab)}",
             "ES" to "🇪🇸 ES",
             "DE" to "🇩🇪 DE",
             "AT" to "🇦🇹 AT",
@@ -256,8 +257,43 @@ class PlusRadioView(
     private fun selectFilter(code: String) {
         activeFilter = code
         searchInput.setText("")
+        // In "My list" the search box also takes the playlist address.
+        searchInput.hint = context.getString(if (code == M3U) R.string.qy_radio_m3u_hint else R.string.qu_plus_radio_search_hint)
         applyFilterVisuals()
         loadStations(code, "")
+    }
+
+    /** "My list": typing an http(s) address saves it as the playlist; any other text filters it by name. */
+    private fun loadM3u(query: String) {
+        val q = query.trim()
+        if (q.startsWith("http://", ignoreCase = true) || q.startsWith("https://", ignoreCase = true)) {
+            settings.customRadioM3uUrl = q
+            searchInput.setText("")
+            loadM3u("")
+            return
+        }
+        val url = settings.customRadioM3uUrl
+        if (url.isBlank()) {
+            stations = emptyList()
+            statusTv.text = context.getString(R.string.qy_radio_m3u_empty)
+            adapter.notifyDataSetChanged()
+            return
+        }
+        statusTv.text = context.getString(R.string.qu_plus_loading)
+        ioExecutor.execute {
+            val all = runCatching { PlusRadioController.fetchM3u(url) }.getOrDefault(emptyList())
+            val shown = if (q.isEmpty()) all else all.filter { it.name.contains(q, ignoreCase = true) || it.tags.contains(q, ignoreCase = true) }
+            mainHandler.post {
+                if (destroyed || activeFilter != M3U) return@post
+                stations = shown
+                statusTv.text = if (all.isEmpty()) {
+                    context.getString(R.string.qy_radio_m3u_failed)
+                } else {
+                    context.getString(R.string.qy_radio_m3u_count, shown.size.toString())
+                }
+                adapter.notifyDataSetChanged()
+            }
+        }
     }
 
     private fun applyFilterVisuals() {
@@ -278,6 +314,10 @@ class PlusRadioView(
 
     private fun loadStations(country: String, query: String) {
         refreshFavoritesSet()
+        if (country == M3U) {
+            loadM3u(query)
+            return
+        }
         if (country == "FAV" && query.isBlank()) {
             stations = PlusRadioController.loadFavorites(settings)
             statusTv.text = if (stations.isEmpty()) {
@@ -292,7 +332,7 @@ class PlusRadioView(
         ioExecutor.execute {
             val fetched = PlusRadioController.fetchStations(if (country == "FAV") "ES" else country, query)
             mainHandler.post {
-                if (destroyed) return@post
+                if (destroyed || activeFilter == M3U) return@post
                 stations = fetched
                 statusTv.text = context.getString(R.string.qy_radio_count, fetched.size.toString())
                 adapter.notifyDataSetChanged()
@@ -427,4 +467,9 @@ class PlusRadioView(
     }
 
     private fun u(v: Int): Int = (v * sf).roundToInt()
+
+    private companion object {
+        /** Filter code of the "My list" tab (the user's .m3u playlist). */
+        const val M3U = "M3U"
+    }
 }

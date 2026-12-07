@@ -457,6 +457,11 @@ class Settings(private val context: Context) {
         get() = prefs.getString("qu-plus-radio-favs", "[]") ?: "[]"
         set(value) { prefs.edit().putString("qu-plus-radio-favs", value).apply() }
 
+    /** The user's own radio playlist (.m3u / .m3u8 URL) for the "My list" tab of the radio (#117). */
+    var customRadioM3uUrl: String
+        get() = prefs.getString("qu-plus-radio-m3u-url", "") ?: ""
+        set(value) { prefs.edit().putString("qu-plus-radio-m3u-url", value.trim()).apply() }
+
     var tvFavoritesJson: String
         get() = prefs.getString("qu-plus-tv-favs", "[]") ?: "[]"
         set(value) { prefs.edit().putString("qu-plus-tv-favs", value).apply() }
@@ -526,9 +531,9 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("qu-plus-auto-split", false)
         set(value) { prefs.edit().putBoolean("qu-plus-auto-split", value).apply() }
 
-    /** Experimental (off by default): CarPlay draws in a view area the size of the split-screen half (#111). */
+    /** On by default since 0.6.102 (the cp3 test won): CarPlay draws in a view area the size of the split-screen half (#111, #136). */
     var carPlaySplitViewAreas: Boolean
-        get() = prefs.getBoolean("qu-plus-cp-split-areas", false)
+        get() = prefs.getBoolean("qu-plus-cp-split-areas", true)
         set(value) { prefs.edit().putBoolean("qu-plus-cp-split-areas", value).apply() }
 
     /** Pestaña favorita al arrancar en 50/50 automático: `"CAR"`, `"GUIDE"`, `"KARAOKE"` o `"RADIO"`. */

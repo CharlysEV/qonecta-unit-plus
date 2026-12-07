@@ -220,6 +220,13 @@ public class LeapStatusTest {
         assertEquals("230", closeWin.cmdId());
         assertTrue(openWin.needsConfirm());
         assertFalse(closeWin.needsConfirm());
+        // Venting: 10 % on percentage cars, step 2 (~20 %) on the B-series 0-10 scale (#142).
+        assertEquals("{\"value\":\"10\"}", openWin.content("C10", Double.NaN));
+        assertEquals("{\"value\":\"10\"}", openWin.content("T03", Double.NaN));
+        assertEquals("{\"value\":\"2\"}", openWin.content("B10", Double.NaN));
+        assertEquals("{\"value\":\"2\"}", openWin.content("B05", Double.NaN));
+        assertEquals("{\"value\":\"2\"}", openWin.content("B03X", Double.NaN));
+        assertEquals("{\"value\":\"0\"}", closeWin.content("B10", Double.NaN));
     }
 
     @Test

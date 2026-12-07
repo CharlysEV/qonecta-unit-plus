@@ -227,6 +227,54 @@ object PlusRadioController {
         return out
     }
 
+    /**
+     * Downloads the user's playlist and reads its stations. If the URL is itself a live HLS stream
+     * (an .m3u8 with #EXT-X- tags), it becomes a single station. Run off the main thread.
+     */
+    fun fetchM3u(url: String): List<Station> {
+        val body = EvRouteEngine.httpGet(url) ?: return emptyList()
+        if (body.contains("#EXT-X-")) {
+            val name = url.substringAfterLast('/').substringBefore('?').ifBlank { url }
+            return listOf(Station(id = url, name = name, url = url, country = "", tags = "M3U"))
+        }
+        return parseM3u(body)
+    }
+
+    /** Reads an extended or plain .m3u: `#EXTINF:-1 tvg-logo="…" group-title="…",Name` followed by the URL. */
+    fun parseM3u(text: String): List<Station> {
+        val out = ArrayList<Station>()
+        val seen = HashSet<String>()
+        var pendingName = ""
+        var pendingLogo = ""
+        var pendingGroup = ""
+        for (raw in text.lineSequence()) {
+            val line = raw.trim().removePrefix("﻿")
+            when {
+                line.isEmpty() -> Unit
+                line.startsWith("#EXTINF", ignoreCase = true) -> {
+                    pendingName = line.substringAfter(',', "").trim()
+                    pendingLogo = M3U_ATTR_LOGO.find(line)?.groupValues?.get(1).orEmpty()
+                    pendingGroup = M3U_ATTR_GROUP.find(line)?.groupValues?.get(1).orEmpty()
+                }
+                line.startsWith("#") -> Unit
+                line.startsWith("http://", ignoreCase = true) || line.startsWith("https://", ignoreCase = true) -> {
+                    if (seen.add(line)) {
+                        val name = pendingName.ifBlank { line.substringAfterLast('/').substringBefore('?').ifBlank { line } }
+                        out.add(Station(id = line, name = name, url = line, country = "", tags = pendingGroup.ifBlank { "M3U" }, favicon = pendingLogo))
+                    }
+                    pendingName = ""
+                    pendingLogo = ""
+                    pendingGroup = ""
+                }
+                else -> Unit
+            }
+        }
+        return out
+    }
+
+    private val M3U_ATTR_LOGO = Regex("tvg-logo=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+    private val M3U_ATTR_GROUP = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+
     fun loadFavorites(settings: Settings): List<Station> {
         val arr = runCatching { JSONArray(settings.radioFavoritesJson) }.getOrNull() ?: return emptyList()
         val out = ArrayList<Station>()

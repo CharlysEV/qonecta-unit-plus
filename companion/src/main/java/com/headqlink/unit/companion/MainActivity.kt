@@ -2058,6 +2058,11 @@ class MainActivity : Activity() {
         val haUrlEt = field("🏠 Home Assistant URL", "https://tu-casa.ui.nabu.casa", st.haUrl)
         val haTokEt = field("🔑 Home Assistant Token", "Token de larga duración", st.haToken, isSecret = true)
         val iptvEt = field("📺 IPTV M3U URL (vacío = TDTChannels)", "https://.../lista.m3u8", sp.getString("custom_iptv_url", "").orEmpty())
+        val radioEt = field(
+            "📻 " + tr("Radio: tu lista M3U (pestaña «Mi lista»)", "Radio: your M3U list (\"My list\" tab)", "Radio: deine M3U-Liste (Reiter „Meine Liste“)", "Radio: la tua lista M3U (scheda «La mia lista»)", "Rádio: a tua lista M3U (separador «A minha lista»)"),
+            "https://.../radio.m3u",
+            sp.getString("custom_radio_m3u_url", "").orEmpty(),
+        )
         val railEt = field("🎨 Color barra lateral (#RRGGBB, vacío = tema)", "#0D1B2A", sp.getString("extended_rail_color_hex", "").orEmpty())
 
         AlertDialog.Builder(this)
@@ -2067,10 +2072,12 @@ class MainActivity : Activity() {
                 val haU = haUrlEt.text.toString().trim().trimEnd('/')
                 val haT = haTokEt.text.toString().trim()
                 val iptv = iptvEt.text.toString().trim()
+                val radioM3u = radioEt.text.toString().trim()
                 val rail = railEt.text.toString().trim()
                 CompanionVehicleState.update(this) { it.copy(haUrl = haU, haToken = haT) }
                 sp.edit()
                     .putString("custom_iptv_url", iptv)
+                    .putString("custom_radio_m3u_url", radioM3u)
                     .putString("extended_rail_color_hex", rail)
                     .apply()
                 val sentNow = BridgeService.sendConfigSyncToCar(
@@ -2080,6 +2087,7 @@ class MainActivity : Activity() {
                     customIptvUrl = iptv,
                     car3dColor = CompanionVehicleState.current.paintHex,
                     extendedRailColorHex = rail,
+                    customRadioM3uUrl = radioM3u,
                 )
                 toast(
                     if (sentNow) tr("✓ Configuración aplicada en tu Qonecta Unit del C10", "✓ Settings applied on your C10", "✓ Einstellungen auf dem C10 übernommen", "✓ Impostazioni applicate sulla tua C10", "✓ Definições aplicadas no C10")

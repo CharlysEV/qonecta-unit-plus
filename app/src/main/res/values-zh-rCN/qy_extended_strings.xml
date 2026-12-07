@@ -181,6 +181,11 @@
     <string name="qy_pair_bt_starting">🔵 蓝牙启动中…</string>
     <string name="qy_radio_sub">radio-browser.info · 与 Android Auto 连续播放</string>
     <string name="qy_radio_count">%1$s 个电台 · radio-browser.info</string>
+    <string name="qy_radio_m3u_tab">我的列表</string>
+    <string name="qy_radio_m3u_hint">搜索，或粘贴你的 .m3u 列表地址</string>
+    <string name="qy_radio_m3u_empty">在搜索框中粘贴你的 .m3u 列表地址（或在 Companion › Configure C10 from the couch 中发送）。</string>
+    <string name="qy_radio_m3u_failed">无法读取列表。请检查地址和网络连接。</string>
+    <string name="qy_radio_m3u_count">%1$s 个电台 · 你的列表</string>
     <string name="qy_no_file_explorer">此车机没有可用的文件管理器</string>
     <string name="qy_list_loaded">列表已加载:%1$s</string>
     <string name="qy_file_unreadable">无法读取该文件(最大 12 MB)</string>
@@ -201,6 +206,6 @@
     <string name="qy_apk_verified">✓ %1$s 已校验并保存到 %2$s。正在打开车机文件管理器进行安装。</string>
     <string name="qy_radio_error">播放出错</string>
     <string name="qy_usb_keep_wifi">📡 继续使用 Wi-Fi</string>
-    <string name="qy_cp_split_areas_title">🍎 分屏时放大 CarPlay（实验性）</string>
+    <string name="qy_cp_split_areas_title">🍎 分屏时放大 CarPlay</string>
     <string name="qy_cp_split_areas_desc">分屏时 CarPlay 会填满半个屏幕，而不是显示得很小。下次连接 iPhone 时生效。如有问题，请关闭此选项。</string>
 </resources>

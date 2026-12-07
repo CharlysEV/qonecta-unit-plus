@@ -257,11 +257,13 @@ class BridgeService : Service() {
             customIptvUrl: String? = null,
             car3dColor: String? = null,
             extendedRailColorHex: String? = null,
+            customRadioM3uUrl: String? = null,
         ): Boolean {
             val cfg = org.json.JSONObject()
             if (!haUrl.isNullOrBlank()) cfg.put("haUrl", haUrl.trim())
             if (!haToken.isNullOrBlank()) cfg.put("haToken", haToken.trim())
             if (customIptvUrl != null) cfg.put("customIptvUrl", customIptvUrl.trim())
+            if (customRadioM3uUrl != null) cfg.put("customRadioM3uUrl", customRadioM3uUrl.trim())
             if (!car3dColor.isNullOrBlank()) cfg.put("car3dColor", car3dColor.trim())
             if (extendedRailColorHex != null) cfg.put("extendedRailColorHex", extendedRailColorHex.trim())
             if (cfg.length() == 0) return false

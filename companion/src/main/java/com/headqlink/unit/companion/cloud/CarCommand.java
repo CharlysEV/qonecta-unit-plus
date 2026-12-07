@@ -72,6 +72,11 @@ final class CarCommand {
      * coche decide) con el modo según el interior (interiorC; NaN sin dato: frío). El apagado depende del modelo (el T03
      * quiere el cuerpo entero).
      */
+    /** Models whose window command uses a 0-10 scale (B10 observed on-car) instead of 0-100 %. */
+    static boolean tenStepWindows(String carType) {
+        return CarCloudStore.isB10(carType) || CarCloudStore.isB05(carType) || CarCloudStore.isB03X(carType);
+    }
+
     String content(String carType, double interiorC) {
         switch (kind) {
             case LOCK:
@@ -86,7 +91,10 @@ final class CarCommand {
             case CABLE_UNLOCK:
                 return "{\"operation\":\"unlock\"}";
             case WINDOWS_OPEN:
-                return "{\"value\":\"10\"}";
+                // Venting, not opening. C10/T03 read the value as a percentage (10 = 10 %), but a B10
+                // reads 0-10 and only moves on 0/2/5/10, so "10" opened every window fully (#142).
+                // The B05 and B03X share the B10's platform; on a percentage car "2" is a harmless 2 %.
+                return "{\"value\":\"" + (tenStepWindows(carType) ? "2" : "10") + "\"}";
             case WINDOWS_CLOSE:
                 return "{\"value\":\"0\"}";
             case DEFROST:

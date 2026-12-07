@@ -444,6 +444,8 @@ public final class CarCloudStore {
                 // el PIN ya no se puede leer; hay que volver a escribirlo.
                 L.w("nube Leapmotor: el PIN guardado ya no se puede abrir (" + e.getClass().getSimpleName() + "); hay que volver a escribirlo");
                 wipeFile(F_PIN_AUTH);
+                // La clave muerta no revive: sin borrarla, guardar el PIN de nuevo fallaba siempre (#142).
+                pinBox.destroy();
                 return null;
             } catch (IOException e) {
                 return null;
@@ -494,7 +496,16 @@ public final class CarCloudStore {
                 writeSealedWith(pinBox, F_PIN_AUTH, pin.getBytes(StandardCharsets.UTF_8));
             } catch (GeneralSecurityException e) {
                 if (userNotAuthenticated(e)) throw new PinLockedException();
-                throw e;
+                // La clave quedó invalidada (se cambiaron las huellas o el bloqueo de pantalla) y Android no la
+                // repara: el PIN no se podía volver a guardar nunca (#142). Se crea una clave nueva y se reintenta.
+                L.w("nube Leapmotor: la clave del PIN no sirve (" + e.getClass().getSimpleName() + "); se crea una nueva");
+                pinBox.destroy();
+                try {
+                    writeSealedWith(pinBox, F_PIN_AUTH, pin.getBytes(StandardCharsets.UTF_8));
+                } catch (GeneralSecurityException e2) {
+                    if (userNotAuthenticated(e2)) throw new PinLockedException();
+                    throw e2;
+                }
             }
             wipeFile(F_PIN);
             return;

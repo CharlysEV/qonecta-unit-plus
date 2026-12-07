@@ -181,6 +181,11 @@
     <string name="qy_pair_bt_starting">🔵 BT in avvio…</string>
     <string name="qy_radio_sub">radio-browser.info · Audio continuo con Android Auto</string>
     <string name="qy_radio_count">%1$s stazioni · radio-browser.info</string>
+    <string name="qy_radio_m3u_tab">La mia lista</string>
+    <string name="qy_radio_m3u_hint">Cerca o incolla l\'indirizzo della tua lista .m3u</string>
+    <string name="qy_radio_m3u_empty">Incolla nella ricerca l\'indirizzo della tua lista .m3u (o invialo dalla Companion › Configura la C10 dal divano).</string>
+    <string name="qy_radio_m3u_failed">Impossibile leggere la lista. Controlla l\'indirizzo e la connessione a internet.</string>
+    <string name="qy_radio_m3u_count">%1$s stazioni · la tua lista</string>
     <string name="qy_no_file_explorer">Quest\'auto non ha un esplora file disponibile</string>
     <string name="qy_list_loaded">Lista caricata: %1$s</string>
     <string name="qy_file_unreadable">Impossibile leggere quel file (max 12 MB)</string>
@@ -201,6 +206,6 @@
     <string name="qy_apk_verified">✓ %1$s verificato e salvato in %2$s. Apro l\'esplora file dell\'auto per installarlo.</string>
     <string name="qy_radio_error">Errore di trasmissione</string>
     <string name="qy_usb_keep_wifi">📡 Continua con il Wi-Fi</string>
-    <string name="qy_cp_split_areas_title">🍎 CarPlay più grande a schermo diviso (sperimentale)</string>
+    <string name="qy_cp_split_areas_title">🍎 CarPlay più grande a schermo diviso</string>
     <string name="qy_cp_split_areas_desc">CarPlay si adatta a metà schermo invece di apparire piccolo. Vale dalla prossima connessione dell\'iPhone. Se qualcosa non va, disattivalo.</string>
 </resources>

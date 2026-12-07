@@ -181,6 +181,11 @@
     <string name="qy_pair_bt_starting">🔵 BT startet…</string>
     <string name="qy_radio_sub">radio-browser.info · Durchgehender Ton mit Android Auto</string>
     <string name="qy_radio_count">%1$s Sender · radio-browser.info</string>
+    <string name="qy_radio_m3u_tab">Meine Liste</string>
+    <string name="qy_radio_m3u_hint">Suchen oder Adresse deiner .m3u-Liste einfügen</string>
+    <string name="qy_radio_m3u_empty">Füge die Adresse deiner .m3u-Liste ins Suchfeld ein (oder sende sie aus der Companion › C10 vom Sofa einrichten).</string>
+    <string name="qy_radio_m3u_failed">Die Liste konnte nicht gelesen werden. Prüfe die Adresse und die Internetverbindung.</string>
+    <string name="qy_radio_m3u_count">%1$s Sender · deine Liste</string>
     <string name="qy_no_file_explorer">Dieses Auto hat keinen Datei-Explorer</string>
     <string name="qy_list_loaded">Liste geladen: %1$s</string>
     <string name="qy_file_unreadable">Diese Datei konnte nicht gelesen werden (max. 12 MB)</string>
@@ -201,6 +206,6 @@
     <string name="qy_apk_verified">✓ %1$s geprüft und in %2$s gespeichert. Datei-Explorer des Autos wird zum Installieren geöffnet.</string>
     <string name="qy_radio_error">Sendefehler</string>
     <string name="qy_usb_keep_wifi">📡 Weiter über WLAN</string>
-    <string name="qy_cp_split_areas_title">🍎 Größeres CarPlay bei geteiltem Bildschirm (experimentell)</string>
+    <string name="qy_cp_split_areas_title">🍎 Größeres CarPlay bei geteiltem Bildschirm</string>
     <string name="qy_cp_split_areas_desc">CarPlay füllt die Bildschirmhälfte, statt klein zu erscheinen. Gilt ab der nächsten Verbindung des iPhones. Falls etwas nicht stimmt, einfach ausschalten.</string>
 </resources>

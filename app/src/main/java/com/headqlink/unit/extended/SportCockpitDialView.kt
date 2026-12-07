@@ -26,6 +26,21 @@ import kotlin.math.sin
 class SportCockpitDialView(context: Context) : View(context) {
 
     private val sf = PanelScale.factor(context)
+    private val lblPace = context.getString(R.string.qv_dial_pace)
+    private val lblSpeed = context.getString(R.string.qv_dial_speed)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Pace mode (#119): the centre shows minutes per km/mi instead of speed. A tap switches; it is remembered. */
+    private var paceMode = prefs.getBoolean(KEY_PACE, false)
+
+    init {
+        isClickable = true
+        setOnClickListener {
+            paceMode = !paceMode
+            prefs.edit().putBoolean(KEY_PACE, paceMode).apply()
+            invalidate()
+        }
+    }
     private val lblTrip = context.getString(R.string.qv_dial_trip)
     private val lblAvg = context.getString(R.string.qv_dial_avg)
     private val lblSteer = context.getString(R.string.qv_dial_steer)
@@ -188,17 +203,37 @@ class SportCockpitDialView(context: Context) : View(context) {
             }
         }
 
-        // 5. Velocidad digital central + unidad + potencia
+        // 5. Velocidad (o ritmo, #119) digital central + unidad + potencia
         val bigSize = (rad * 0.56f).coerceIn(34f * sf, 68f * sf)
+        val distUnit = if (useMph) "mi" else "km"
+
+        // Qué muestra y a qué cambia un toque, encima del número.
+        textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        textPaint.textSize = (if (compact) 9.5f else 11f) * sf
+        textPaint.color = PanelFormat.FAINT
+        canvas.drawText("⇄ " + (if (paceMode) lblSpeed else lblPace), cx, cy - bigSize * 0.78f, textPaint)
+
         textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-light", Typeface.BOLD)
         textPaint.textSize = bigSize
         textPaint.color = PanelFormat.TEXT
-        canvas.drawText(dispSpd.roundToInt().toString(), cx, cy + bigSize * 0.22f, textPaint)
+        val bigText = if (paceMode) PaceMath.format(PaceMath.secondsPerUnit(dispSpd.toDouble())) else dispSpd.roundToInt().toString()
+        canvas.drawText(bigText, cx, cy + bigSize * 0.22f, textPaint)
 
         textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
         textPaint.textSize = (if (compact) 12f else 14.5f) * sf
         textPaint.color = PanelFormat.DIM
-        canvas.drawText(speedUnit, cx, cy + bigSize * 0.22f + 18f * sf, textPaint)
+        canvas.drawText(if (paceMode) "min/$distUnit" else speedUnit, cx, cy + bigSize * 0.22f + 18f * sf, textPaint)
+        if (paceMode) {
+            // Lo que enseña un ritmómetro: cuánto se gana yendo 10 más rápido (cada vez menos).
+            val gain = PaceMath.gainSecondsPerUnit(dispSpd.toDouble(), 10.0)
+            // Solo con sitio: en diales pequeños pisaría la potencia, que va en cy + rad * 0.62.
+            if (gain != null && !compact && rad >= 110f * sf) {
+                textPaint.textSize = (if (compact) 10f else 11.5f) * sf
+                textPaint.color = PanelFormat.FAINT
+                canvas.drawText(String.format(loc, "+10 %s → −%.0f s/%s", speedUnit, gain, distUnit),
+                    cx, cy + bigSize * 0.22f + 34f * sf, textPaint)
+            }
+        }
 
         textPaint.textSize = (if (compact) 13.5f else 16.5f) * sf
         val labelFrac = (powerKw.toFloat() / maxPowerKw).coerceIn(0f, 1f)
@@ -269,6 +304,11 @@ class SportCockpitDialView(context: Context) : View(context) {
         drawChip(canvas, 0f, chipTop, chipW, chipH, lblTrip, String.format(loc, "%.1f %s", dispTrip, if (useMph) "mi" else "km"), PanelFormat.TEXT)
         drawChip(canvas, chipW + chipGap, chipTop, chipW, chipH, lblAvg, if (dispAvg > 0.5) "${dispAvg.roundToInt()} $speedUnit" else PanelFormat.NONE, PanelFormat.ACCENT)
         drawChip(canvas, 2f * (chipW + chipGap), chipTop, chipW, chipH, context.getString(R.string.qz_dial_max), "${dispMax.roundToInt()} $speedUnit", PanelFormat.AMBER)
+    }
+
+    private companion object {
+        const val PREFS = "sport_dial"
+        const val KEY_PACE = "pace_mode"
     }
 
     private fun drawChip(

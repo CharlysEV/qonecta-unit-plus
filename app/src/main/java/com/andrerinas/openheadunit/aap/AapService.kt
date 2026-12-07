@@ -966,6 +966,9 @@ class AapService : Service(), UsbReceiver.Listener {
                 nativeAaHandshakeManager?.isHandoffSettling() == true
         }
         wifiDirectManager?.setNativeSessionConnectedProvider { commManager.isConnected }
+        wifiDirectManager?.setPhoneOpenedAaChannelProvider { since ->
+            nativeAaHandshakeManager?.aaChannelOpenedSince(since) ?: true
+        }
         wifiDirectManager?.setNativeGroupInvalidatedListener { nativeAaHandshakeManager?.invalidateCredentials() }
         wifiDirectManager?.setNativeGroupCreationFailedListener {
             if (!suppressAutoRestart && !isDestroying && p2pHotspotFallbackCount < 2) {

@@ -33,6 +33,8 @@ class PinUserLockTest {
         }
         override fun seal(plain: ByteArray): ByteArray { check(); return super.seal(plain) }
         override fun open(sealed: ByteArray): ByteArray { check(); return super.open(sealed) }
+        /** Like deleting the Keystore entry: the next use creates a fresh, valid key. */
+        override fun destroy() { invalidated = false }
     }
 
     private fun locked(block: () -> Unit) {
@@ -98,6 +100,36 @@ class PinUserLockTest {
         st.savePin("1357")
         user.invalidated = true
         assertNull(st.pin())
+        assertFalse(st.hasPin())
+    }
+
+    /** #142: after the fingerprints changed, the dead key used to make every later save fail. */
+    @Test fun aDeadKeyIsReplacedWhenSavingAgain() {
+        val dir = tmp.newFolder("carcloud")
+        val user = UserBox().apply { unlocked = true }
+        val st = CarCloudStore(dir, null, PlainBox(), user)
+        st.savePin("1357")
+        user.invalidated = true
+        st.savePin("2468")
+        assertEquals("2468", st.pin())
+    }
+
+    @Test fun aDroppedPinCanBeSavedAgain() {
+        val dir = tmp.newFolder("carcloud")
+        val user = UserBox().apply { unlocked = true }
+        val st = CarCloudStore(dir, null, PlainBox(), user)
+        st.savePin("1357")
+        user.invalidated = true
+        assertNull(st.pin())
+        st.savePin("9753")
+        assertEquals("9753", st.pin())
+    }
+
+    @Test fun savingAfterAKeyChangeStillNeedsTheUser() {
+        val dir = tmp.newFolder("carcloud")
+        val user = UserBox().apply { unlocked = false; invalidated = true }
+        val st = CarCloudStore(dir, null, PlainBox(), user)
+        locked { st.savePin("1234") }
         assertFalse(st.hasPin())
     }
 
