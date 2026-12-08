@@ -1609,6 +1609,21 @@ class MainActivity : Activity() {
                 if (cloud.message.isNotBlank()) sb.appendLine("Cloud detail: ${cloud.message}")
                 cloud.data?.chargeSignals?.takeIf { it.isNotBlank() }?.let { sb.appendLine("Cloud charge signals: $it") }
                 sb.appendLine("UnitTelemetry live: ${unit != null} · soc=${unit?.socPct} · range=${unit?.rangeKm} · gear=${unit?.gear}")
+                sb.appendLine("PIN: screen lock=${com.headqlink.unit.companion.cloud.CompanionCloud.savingPinNeedsUser(this@MainActivity)} · without fingerprint=${com.headqlink.unit.companion.cloud.CompanionCloud.pinUserLockOff(this@MainActivity)}")
+                // Some phones (Honor) encrypt logcat: Android's own record of how the app last closed tells us crashes.
+                if (Build.VERSION.SDK_INT >= 30) {
+                    runCatching {
+                        val am = getSystemService(android.app.ActivityManager::class.java)
+                        val exits = am?.getHistoricalProcessExitReasons(packageName, 0, 4).orEmpty()
+                        if (exits.isNotEmpty()) {
+                            sb.appendLine("--- Last app exits ---")
+                            val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+                            for (x in exits) {
+                                sb.appendLine("${fmt.format(java.util.Date(x.timestamp))} reason=${x.reason} status=${x.status} ${x.description.orEmpty().take(300)}")
+                            }
+                        }
+                    }
+                }
                 sb.appendLine()
                 sb.appendLine(CompanionLogStore.buildSyncedTripsSummary(this@MainActivity))
                 val todaySession = CompanionLogStore.readTodaySessionLog(this@MainActivity)

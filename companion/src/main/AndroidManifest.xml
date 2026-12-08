@@ -4,6 +4,8 @@
 
     <!-- Conexión con el coche -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Fingerprint/face prompt before using the saved vehicle PIN (PinGate). Without it some phones closed the app (#142, #146). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

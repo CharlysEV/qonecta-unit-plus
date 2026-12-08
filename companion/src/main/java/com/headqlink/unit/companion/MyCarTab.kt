@@ -2686,8 +2686,22 @@ object MyCarTab {
                 PinGate.runForSave(
                     activity,
                     onDenied = { Toast.makeText(activity, CompanionCloud.pinLockedMessage(), Toast.LENGTH_LONG).show() },
-                ) {
-                    val ok = CompanionCloud.savePin(typed)
+                ) { gate ->
+                    // If this phone can't confirm the user, or its Keystore refuses the fingerprint-bound key even
+                    // right after confirming, the PIN is saved like 0.2.38 did instead of never (#142, #146).
+                    var ok = gate != PinGate.SaveGate.UNAVAILABLE && CompanionCloud.savePin(typed)
+                    if (!ok && gate != PinGate.SaveGate.UNAVAILABLE) {
+                        PinGate.log(activity, "PIN: saving with fingerprint failed after $gate (${CompanionCloud.lastPinError})")
+                    }
+                    if (!ok && gate != PinGate.SaveGate.NOT_NEEDED) {
+                        ok = CompanionCloud.savePinWithoutUserLock(typed)
+                        PinGate.log(
+                            activity,
+                            if (ok) "PIN: saved without fingerprint on this phone" else "PIN: saving without fingerprint failed too (${CompanionCloud.lastPinError})",
+                        )
+                    } else if (ok) {
+                        PinGate.log(activity, "PIN: saved ($gate)")
+                    }
                     Toast.makeText(
                         activity,
                         if (ok) tr("✓ PIN guardado", "✓ PIN saved", "✓ PIN gespeichert", "✓ PIN salvato", "✓ PIN guardado")

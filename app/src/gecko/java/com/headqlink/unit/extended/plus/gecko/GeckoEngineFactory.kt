@@ -8,6 +8,8 @@ import android.view.View
 import com.andrerinas.openheadunit.utils.AppLog
 import com.headqlink.unit.bridgehost.PhoneInternetRoute
 import com.headqlink.unit.extended.plus.AltWebEngine
+import com.headqlink.unit.extended.plus.StreamingUserAgent
+import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -57,6 +59,19 @@ private class GeckoEngine(context: Context, private val host: AltWebEngine.Host)
             override fun onLocationChange(s: GeckoSession, url: String?, perms: MutableList<ContentPermission>, hasUserGesture: Boolean) {
                 currentUrl = url.orEmpty()
                 if (!currentUrl.startsWith("data:")) host.onUrl(currentUrl)
+            }
+
+            // Netflix answers "update your browser" to Firefox for Android (and Linux): on its pages the
+            // engine says it is Firefox for Windows, which Netflix supports. Any other site keeps the normal one.
+            override fun onLoadRequest(s: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
+                val wanted = StreamingUserAgent.forUrl(request.uri)
+                if (s.settings.userAgentOverride == wanted) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+                s.settings.userAgentOverride = wanted
+                if (wanted == null) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+                // The new identity only applies to the next request: load this page again with it.
+                AppLog.i("PlusWeb[gecko]: ${hostOf(request.uri)} opened as Firefox for Windows")
+                s.loadUri(request.uri)
+                return GeckoResult.fromValue(AllowOrDeny.DENY)
             }
 
             override fun onCanGoBack(s: GeckoSession, canGoBack: Boolean) { canBack = canGoBack }

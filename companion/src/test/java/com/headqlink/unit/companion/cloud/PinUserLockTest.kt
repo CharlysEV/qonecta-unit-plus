@@ -144,4 +144,37 @@ class PinUserLockTest {
         st.deletePin()
         assertFalse(st.hasPin())
     }
+
+    /** A phone whose fingerprint-bound key never works (Honor Magic V5, Android 17, #142/#146). */
+    @Test fun aPhoneWithoutAWorkingFingerprintKeySavesThePinLikeBefore() {
+        val dir = tmp.newFolder("carcloud")
+        val user = UserBox().apply { invalidated = true }
+        val box = PlainBox()
+        val st = CarCloudStore(dir, null, box, user)
+        assertTrue(st.savingPinNeedsUser())
+        assertFalse(st.pinUserLockOff())
+        st.savePinWithoutUserLock("4321")
+        assertTrue(st.pinUserLockOff())
+        assertTrue(File(dir, "pin.bin").isFile)
+        assertFalse(File(dir, "pin_auth.bin").isFile)
+        // From now on nothing asks for the fingerprint on this phone, and the PIN opens straight away.
+        assertFalse(st.savingPinNeedsUser())
+        assertFalse(st.pinNeedsUser())
+        assertEquals("4321", st.pin())
+        assertTrue("not moved to the fingerprint key", File(dir, "pin.bin").isFile)
+        // A new store on the same phone remembers it.
+        val again = CarCloudStore(dir, null, box, UserBox())
+        assertFalse(again.savingPinNeedsUser())
+        again.savePin("5555")
+        assertEquals("5555", again.pin())
+        assertFalse(File(dir, "pin_auth.bin").isFile)
+    }
+
+    @Test fun phonesWithoutAScreenLockAreNeverMarked() {
+        val dir = tmp.newFolder("carcloud")
+        val st = CarCloudStore(dir, null, PlainBox(), null)
+        st.savePin("1111")
+        assertFalse(st.pinUserLockOff())
+        assertEquals("1111", st.pin())
+    }
 }

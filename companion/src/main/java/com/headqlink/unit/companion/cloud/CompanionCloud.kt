@@ -656,16 +656,37 @@ object CompanionCloud {
     /** ¿Mandar una orden con el PIN guardado pide antes la huella o el código del móvil? */
     fun pinNeedsUser(ctx: Context): Boolean = runCatching { CarCloudStore(ctx).pinNeedsUser() }.getOrDefault(false)
 
+    /** ¿Este móvil guarda el PIN sin huella porque la clave con huella no le funciona? (#142, #146) */
+    fun pinUserLockOff(ctx: Context): Boolean = runCatching { CarCloudStore(ctx).pinUserLockOff() }.getOrDefault(false)
+
     /** ¿Guardar el PIN pide antes la huella o el código del móvil? */
     fun savingPinNeedsUser(ctx: Context): Boolean = runCatching { CarCloudStore(ctx).savingPinNeedsUser() }.getOrDefault(false)
 
     /** ¿Se puede abrir ya el PIN (el usuario desbloqueó el móvil hace poco)? También pasa un PIN antiguo a la clave nueva. */
     fun pinOpenNow(ctx: Context): Boolean = runCatching { CarCloudStore(ctx).pin(); true }.getOrDefault(false)
 
+    /** Why the last [savePin] or [savePinWithoutUserLock] failed (exception class and message), for the session log. */
+    @Volatile var lastPinError: String = ""
+        private set
+
     fun savePin(pin: String): Boolean {
         val st = store() ?: return false
         if (!pin.matches(Regex("[0-9]{4,12}"))) return false
-        return runCatching { st.savePin(pin) }.isSuccess.also { refreshMeta() }
+        val r = runCatching { st.savePin(pin) }
+        lastPinError = r.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message.orEmpty().take(120)}" }.orEmpty()
+        return r.isSuccess.also { refreshMeta() }
+    }
+
+    /**
+     * Saves the PIN like 0.2.38 did (encrypted, no fingerprint) when this phone can't confirm the user or its
+     * Keystore refuses the fingerprint-bound key (#142, #146). Remembered for this phone.
+     */
+    fun savePinWithoutUserLock(pin: String): Boolean {
+        val st = store() ?: return false
+        if (!pin.matches(Regex("[0-9]{4,12}"))) return false
+        val r = runCatching { st.savePinWithoutUserLock(pin) }
+        lastPinError = r.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message.orEmpty().take(120)}" }.orEmpty()
+        return r.isSuccess.also { refreshMeta() }
     }
 
     fun acceptServerKey(done: () -> Unit) {

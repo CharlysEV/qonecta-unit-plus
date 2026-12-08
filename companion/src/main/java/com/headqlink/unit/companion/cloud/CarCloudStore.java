@@ -58,6 +58,11 @@ public final class CarCloudStore {
      * si el usuario ha desbloqueado el móvil (huella, cara o código) en los últimos [PinLockedException#VALID_SECONDS] s.
      */
     private static final String F_PIN_AUTH = "pin_auth.bin";
+    /**
+     * Marca: en este móvil la clave atada al usuario no funciona (no muestra la huella o su Keystore la rechaza), así
+     * que el PIN se guarda como antes de la 0.2.39: cifrado, sin pedir la huella (#142, #146).
+     */
+    private static final String F_PIN_AUTH_OFF = "pin_auth_off";
     private static final String K_ENABLED = "enabled";
     private static final String K_PROFILE = "profile";
     private static final String K_CUSTOM_KWH = "custom_kwh";
@@ -116,6 +121,29 @@ public final class CarCloudStore {
         this.sp = sp;
         this.box = box;
         this.pinBox = pinBox;
+    }
+
+    /** La caja del PIN en uso: null si el móvil no tiene bloqueo de pantalla o si su clave con huella no funciona. */
+    private Box pinBox() {
+        return pinBox == null || new File(dir, F_PIN_AUTH_OFF).isFile() ? null : pinBox;
+    }
+
+    /** ¿Se guarda el PIN sin pedir la huella porque en este móvil no funciona? */
+    boolean pinUserLockOff() {
+        return pinBox != null && new File(dir, F_PIN_AUTH_OFF).isFile();
+    }
+
+    /**
+     * Guarda el PIN sin atarlo al usuario, como antes de la 0.2.39, y lo recuerda para este móvil. Solo cuando la
+     * huella o la clave con huella no funcionan aquí: mejor eso que no poder usar las órdenes remotas (#142, #146).
+     */
+    void savePinWithoutUserLock(String pin) throws IOException, GeneralSecurityException {
+        writeSealed(F_PIN, pin.getBytes(StandardCharsets.UTF_8));
+        File off = new File(dir, F_PIN_AUTH_OFF);
+        if (!off.isFile() && !off.createNewFile()) throw new IOException("no se pudo marcar el PIN sin huella");
+        wipeFile(F_PIN_AUTH);
+        if (pinBox != null) pinBox.destroy();
+        L.w("nube Leapmotor: este móvil no puede usar la clave con huella; el PIN se guarda como antes de la 0.2.39");
     }
 
     /** ¿Tiene el móvil bloqueo de pantalla (PIN, patrón, contraseña)? Sin él no hay clave atada al usuario. */
@@ -434,9 +462,9 @@ public final class CarCloudStore {
      * desbloquear).
      */
     String pin() throws PinLockedException {
-        if (pinBox != null && new File(dir, F_PIN_AUTH).isFile()) {
+        if (pinBox() != null && new File(dir, F_PIN_AUTH).isFile()) {
             try {
-                byte[] b = readSealedWith(pinBox, F_PIN_AUTH);
+                byte[] b = readSealedWith(pinBox(), F_PIN_AUTH);
                 return b == null ? null : new String(b, StandardCharsets.UTF_8);
             } catch (GeneralSecurityException e) {
                 if (userNotAuthenticated(e)) throw new PinLockedException();
@@ -445,7 +473,7 @@ public final class CarCloudStore {
                 L.w("nube Leapmotor: el PIN guardado ya no se puede abrir (" + e.getClass().getSimpleName() + "); hay que volver a escribirlo");
                 wipeFile(F_PIN_AUTH);
                 // La clave muerta no revive: sin borrarla, guardar el PIN de nuevo fallaba siempre (#142).
-                pinBox.destroy();
+                pinBox().destroy();
                 return null;
             } catch (IOException e) {
                 return null;
@@ -458,9 +486,9 @@ public final class CarCloudStore {
         } catch (IOException | GeneralSecurityException e) {
             return null;
         }
-        if (legacy == null || legacy.isEmpty() || pinBox == null) return legacy;
+        if (legacy == null || legacy.isEmpty() || pinBox() == null) return legacy;
         try {
-            writeSealedWith(pinBox, F_PIN_AUTH, legacy.getBytes(StandardCharsets.UTF_8));
+            writeSealedWith(pinBox(), F_PIN_AUTH, legacy.getBytes(StandardCharsets.UTF_8));
             wipeFile(F_PIN);
             L.i("nube Leapmotor: PIN pasado a la clave que pide desbloquear el móvil");
             return legacy;
@@ -481,27 +509,27 @@ public final class CarCloudStore {
 
     /** ¿Usar el PIN pide haber desbloqueado el móvil? (Hay PIN y el móvil tiene bloqueo de pantalla.) */
     boolean pinNeedsUser() {
-        return pinBox != null && hasPin();
+        return pinBox() != null && hasPin();
     }
 
     /** ¿Guardar un PIN pide haber desbloqueado el móvil? */
     boolean savingPinNeedsUser() {
-        return pinBox != null;
+        return pinBox() != null;
     }
 
     /** Guarda el PIN. Con bloqueo de pantalla, lanza [PinLockedException] si el móvil no se desbloqueó hace poco. */
     void savePin(String pin) throws IOException, GeneralSecurityException {
-        if (pinBox != null) {
+        if (pinBox() != null) {
             try {
-                writeSealedWith(pinBox, F_PIN_AUTH, pin.getBytes(StandardCharsets.UTF_8));
+                writeSealedWith(pinBox(), F_PIN_AUTH, pin.getBytes(StandardCharsets.UTF_8));
             } catch (GeneralSecurityException e) {
                 if (userNotAuthenticated(e)) throw new PinLockedException();
                 // La clave quedó invalidada (se cambiaron las huellas o el bloqueo de pantalla) y Android no la
                 // repara: el PIN no se podía volver a guardar nunca (#142). Se crea una clave nueva y se reintenta.
                 L.w("nube Leapmotor: la clave del PIN no sirve (" + e.getClass().getSimpleName() + "); se crea una nueva");
-                pinBox.destroy();
+                pinBox().destroy();
                 try {
-                    writeSealedWith(pinBox, F_PIN_AUTH, pin.getBytes(StandardCharsets.UTF_8));
+                    writeSealedWith(pinBox(), F_PIN_AUTH, pin.getBytes(StandardCharsets.UTF_8));
                 } catch (GeneralSecurityException e2) {
                     if (userNotAuthenticated(e2)) throw new PinLockedException();
                     throw e2;
@@ -553,6 +581,7 @@ public final class CarCloudStore {
         wipeFile(F_HISTORY);
         wipeFile(F_PIN);
         wipeFile(F_PIN_AUTH);
+        wipeFile(F_PIN_AUTH_OFF);
         sp.edit().clear().apply();
         box.destroy();
         if (pinBox != null) pinBox.destroy();
