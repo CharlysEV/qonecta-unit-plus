@@ -1366,6 +1366,7 @@ class CarRouteTabView(
         // Resumen de paradas elegidas en ruta + selector directo en pantalla
         val prefs = settings.loadChargerPreferences()
         styleFilterChip(editNetworksBtn, prefs.hasAnyCustomization)
+        requestAdHocPrices(plan)
         val chosenList = plan.selectedStops.ifEmpty { listOfNotNull(plan.recommendedStop) }
         val dcFallback = settings.tariffDcFastEur.toDouble().coerceIn(0.05, 3.50)
         val snapNow = lastSnapshot
@@ -1544,7 +1545,56 @@ class CarRouteTabView(
                 setOnClickListener { showNetworksConfigDialog() }
             })
         }
+        if (plan.chargers.any { EvRouteEngine.adHocPrice(it) != null }) {
+            chargersListCol.addView(TextView(context).apply {
+                text = adHocSourceText()
+                setTextColor(PanelFormat.FAINT)
+                setScaledTextSize(sf, 10.5f)
+                setPadding(0, u(6), 0, 0)
+            })
+        }
     }
+
+    /**
+     * Pide los precios ad hoc de los cargadores de la ruta (solo Alemania, [AdHocPrices]); cuando llegan, se vuelve a
+     * pintar la lista (y la lista grande si está abierta). Barato si ya están.
+     */
+    private fun requestAdHocPrices(plan: EvRouteEngine.RoutePlan) {
+        AdHocPrices.listener = Runnable {
+            if (!isAttachedToWindow) return@Runnable
+            currentPlan?.let { renderChargersList(it) }
+            if (chargersOverlayList != null) fillChargersOverlay()
+        }
+        AdHocPrices.wantPoints(context, plan.chargers.map { doubleArrayOf(it.lat, it.lon) })
+    }
+
+    /** «💶 0,59 €/kWh ad hoc · +0,24 €/min desde el min 30 · +0,50 € por carga». */
+    private fun adHocText(p: AdHocPrices.Price, loc: Locale): String {
+        val b = StringBuilder(String.format(loc, "💶 %.2f €/kWh ad hoc", p.kwh))
+        if (!p.minute.isNaN() && p.minute > 0.0) {
+            val m = String.format(loc, "%.2f €/min", p.minute)
+            val from = p.minuteFrom
+            b.append(" · ").append(
+                if (from > 0) tr("+$m desde el min $from", "+$m from minute $from", "+$m ab Minute $from", "+$m dal minuto $from", "+$m a partir do minuto $from", zh = "第 $from 分钟起 +$m")
+                else "+$m",
+            )
+        }
+        if (!p.session.isNaN() && p.session > 0.0) {
+            val s = String.format(loc, "%.2f €", p.session)
+            b.append(" · ").append(tr("+$s por carga", "+$s per session", "+$s pro Ladevorgang", "+$s a sessione", "+$s por carregamento", zh = "每次 +$s"))
+        }
+        return b.toString()
+    }
+
+    /** De dónde salen los precios ad hoc (la licencia CC BY 4.0 pide citarlo). */
+    private fun adHocSourceText(): String = tr(
+        "💶 Precios ad hoc (pagar en el cargador, sin contrato), solo en Alemania: datos AFIR de los operadores (Mobilithek, CC0 / CC BY 4.0), reunidos por Ladekrone y puestos al día una vez al día.",
+        "💶 Ad hoc prices (pay at the charger, no contract), Germany only: the operators' AFIR data (Mobilithek, CC0 / CC BY 4.0), gathered by Ladekrone and updated once a day.",
+        "💶 Ad-hoc-Preise (am Lader zahlen, ohne Vertrag), nur in Deutschland: AFIR-Daten der Betreiber (Mobilithek, CC0 / CC BY 4.0), gesammelt von Ladekrone und einmal täglich aktualisiert.",
+        "💶 Prezzi ad hoc (si paga alla colonnina, senza contratto), solo in Germania: dati AFIR degli operatori (Mobilithek, CC0 / CC BY 4.0), raccolti da Ladekrone e aggiornati una volta al giorno.",
+        "💶 Preços ad hoc (pagar no carregador, sem contrato), só na Alemanha: dados AFIR dos operadores (Mobilithek, CC0 / CC BY 4.0), reunidos pelo Ladekrone e atualizados uma vez por dia.",
+        zh = "💶 临时充电价（在充电桩付款，无需合同），仅限德国：运营商的 AFIR 数据（Mobilithek，CC0 / CC BY 4.0），由 Ladekrone 汇总，每天更新一次。",
+    )
 
     private fun buildChargerRow(
         c: EvRouteEngine.ChargerStop,
@@ -1628,6 +1678,15 @@ class CarRouteTabView(
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         })
+        EvRouteEngine.adHocPrice(c)?.let { p ->
+            col.addView(TextView(context).apply {
+                text = adHocText(p, loc)
+                setTextColor(PanelFormat.ACCENT)
+                setScaledTextSize(sf, 12f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+        }
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(8) })
 
         val goBtn = pillButton(
@@ -1879,6 +1938,14 @@ class CarRouteTabView(
             setScaledTextSize(sf, 13.5f)
             setPadding(0, u(4), 0, u(14))
         })
+        EvRouteEngine.adHocPrice(c)?.let { p ->
+            box.addView(TextView(context).apply {
+                text = adHocText(p, Locale.getDefault())
+                setTextColor(PanelFormat.ACCENT)
+                setScaledTextSize(sf, 14f)
+                setPadding(0, 0, 0, u(14))
+            })
+        }
 
         var dlg: android.app.AlertDialog? = null
         val isStationFav = mark?.state == com.headqlink.unit.bridge.ChargerPreferences.STATE_PREFERRED

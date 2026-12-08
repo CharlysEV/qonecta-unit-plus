@@ -427,6 +427,11 @@ class Settings(private val context: Context) {
         get() = prefs.getString("qu-car3d-color", "#e6e8e6") ?: "#e6e8e6"
         set(value) { prefs.edit().putString("qu-car3d-color", value).apply() }
 
+    /** C10 owners: the official photo of their car instead of the 3D model (the other models always get the photo). */
+    var carPhotoOnC10: Boolean
+        get() = prefs.getBoolean("qu-car-photo-c10", false)
+        set(value) { prefs.edit().putBoolean("qu-car-photo-c10", value).apply() }
+
     // Qonecta Unit+ (Full Extended): preferencias locales de Radio, TV, Web, Juegos, Ruta y Home Assistant
     var haUrl: String
         get() = prefs.getString("qu-plus-ha-url", "") ?: ""

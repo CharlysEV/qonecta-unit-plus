@@ -232,21 +232,7 @@ object MyCarTab {
                 },
             )
         }
-        if (onOpenSupport != null) {
-            headerRow.addView(
-                TextView(activity).apply {
-                    text = "☕"
-                    gravity = Gravity.CENTER
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                    setTextColor(WARN)
-                    background = rounded(activity, SURFACE_TOP, dp(activity, 20), WARN)
-                    setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 10), dp(activity, 7))
-                    isClickable = true
-                    setOnClickListener { onOpenSupport() }
-                },
-            )
-        }
+        headerRow.addView(settingsButton(activity) { showSettingsScreen(activity, onRefresh, onOpenSupport) })
         root.addView(headerRow)
 
         // ---------------- Pipeline visual 3 nodos (Companion ── Unit/Nube ── Coche)
@@ -322,11 +308,78 @@ object MyCarTab {
             },
         )
 
-        // ---------------- Tarifas de energía y combustible (Casa CA · Rápida CC · Gasolina · Diésel · REEV)
-        root.addView(LeapCompanionHub.buildEnergyPricingCard(activity, onRefresh))
+        // ---------------- Cuenta Leapmotor: aquí solo hasta iniciar sesión; después, en ⚙️ Ajustes con las tarifas y los avisos.
+        if (!cloudReady) root.addView(accountCard(activity, onRefresh))
+    }
 
-        // ---------------- Cuenta Leapmotor
-        root.addView(accountCard(activity, onRefresh))
+    /** Botón redondo «⚙️» de las cabeceras (Coche y Conexión). */
+    fun settingsButton(activity: Activity, onClick: () -> Unit): TextView = TextView(activity).apply {
+        text = "⚙️"
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        background = rounded(activity, SURFACE_TOP, dp(activity, 20), OUTLINE)
+        setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6))
+        contentDescription = tr("Ajustes", "Settings", "Einstellungen", "Impostazioni", "Definições")
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    /**
+     * ⚙️ Ajustes a pantalla completa: tarifas, cuenta Leapmotor (PIN, coche, sesión), avisos al móvil, rutina de salida y
+     * apoyar el proyecto. Antes estaban sueltos al final de Coche y repetidos en Viajes.
+     */
+    fun showSettingsScreen(activity: Activity, onRefresh: () -> Unit, onOpenSupport: (() -> Unit)? = null) {
+        val d = android.app.Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 24))
+        }
+        fun fill() {
+            content.removeAllViews()
+            val refresh = {
+                onRefresh()
+                if (d.isShowing) fill()
+            }
+            content.addView(LeapCompanionHub.buildEnergyPricingCard(activity, refresh))
+            content.addView(accountCard(activity, refresh))
+            if (onOpenSupport != null) {
+                content.addView(pill(activity, tr("💙 Apoyar el proyecto", "💙 Support the project", "💙 Projekt unterstützen", "💙 Sostieni il progetto", "💙 Apoiar o projeto")) {
+                    onOpenSupport()
+                }, lp(activity, top = 14))
+            }
+        }
+        val top = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 14), dp(activity, 10), dp(activity, 6))
+            addView(
+                text(activity, tr("⚙️ Ajustes", "⚙️ Settings", "⚙️ Einstellungen", "⚙️ Impostazioni", "⚙️ Definições"), 22f, TEXT, bold = true),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(TextView(activity).apply {
+                text = "✕"
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                setTextColor(DIM)
+                setPadding(dp(activity, 14), dp(activity, 6), dp(activity, 14), dp(activity, 6))
+                contentDescription = tr("Cerrar", "Close", "Schließen", "Chiudi", "Fechar")
+                isClickable = true
+                setOnClickListener { d.dismiss() }
+            })
+        }
+        val page = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(BG)
+            fitsSystemWindows = true
+            addView(top)
+            addView(android.widget.ScrollView(activity).apply { addView(content) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        fill()
+        d.setContentView(page)
+        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(BG))
+        d.setOnDismissListener { onRefresh() }
+        d.show()
     }
 
     // -------------------------------------------------------------------------
@@ -558,6 +611,28 @@ object MyCarTab {
         addView(statPairRow(tr("Temp. batería", "Battery temp", "Batterietemp.", "Temp. batteria", "Temp. bateria"), btStr, btCol, tr("Potencia", "Power", "Leistung", "Potenza", "Potência"), pwStr, pwCol).apply {
             setPadding(0, dp(activity, 8), 0, 0)
         })
+
+        // #117: km since the last charge (as in Qonecta+), once unplugged.
+        if (cd != null && !cd.charging && !cd.pluggedIn) {
+            val mark = LastCharge.get(activity)
+            val since = LastCharge.kmSince(mark, cd.odometerKm)
+            if (mark != null && !since.isNaN()) {
+                val day = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(mark.atMs))
+                addView(LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(activity, 8), 0, 0)
+                    addView(
+                        text(activity, tr("Desde la última carga", "Since the last charge", "Seit dem letzten Laden", "Dall'ultima ricarica", "Desde o último carregamento"), 11.5f, DIM).apply {
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                    addView(text(activity, String.format(Locale.getDefault(), "%,.0f km · %s", since, day), 13f, TEXT, bold = true).apply { maxLines = 1 })
+                })
+            }
+        }
 
         // Filas finas inferiores: Neumáticos › · Seguridad · READY · Última señal
         addView(hairline(activity, top = 10, bottom = 8))
@@ -924,10 +999,10 @@ object MyCarTab {
             return col
         }
 
-        fun sendWithConfirm(o: CompanionCloud.Order, temp: Int = 22) {
+        fun sendWithConfirm(o: CompanionCloud.Order, temp: Int = 22, openPct: Int = CompanionCloud.WINDOW_VENT_PCT) {
             showStyledConfirmDialog(
                 activity = activity,
-                title = CompanionCloud.orderLabel(o, temp),
+                title = CompanionCloud.orderLabel(o, temp, openPct = openPct),
                 message = if (o == CompanionCloud.Order.CABLE_UNLOCK) {
                     tr(
                         "Se detendrá la carga si estaba activa y se liberará el conector del cargador.",
@@ -946,7 +1021,7 @@ object MyCarTab {
                     )
                 },
                 confirmLabel = tr("Enviar", "Send", "Senden", "Invia", "Enviar"),
-                onConfirm = { sendOrder(activity, o, temp, onRefresh) },
+                onConfirm = { sendOrder(activity, o, temp, onRefresh, openPct) },
             )
         }
 
@@ -987,7 +1062,7 @@ object MyCarTab {
         )
         circlesRow.addView(
             circleBtn("🪟", tr("Ventanillas", "Windows", "Fenster", "Finestrini", "Vidros"), enabled = canSend && !busy) {
-                showWindowsDialog(activity) { order -> sendWithConfirm(order) }
+                showWindowsDialog(activity) { order, pct -> sendWithConfirm(order, openPct = pct) }
             },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
@@ -1621,7 +1696,7 @@ object MyCarTab {
         d.show()
     }
 
-    private fun showWindowsDialog(activity: Activity, onChoose: (CompanionCloud.Order) -> Unit) {
+    private fun showWindowsDialog(activity: Activity, onChoose: (CompanionCloud.Order, Int) -> Unit) {
         val d = android.app.Dialog(activity)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -1636,21 +1711,29 @@ object MyCarTab {
         root.addView(text(
             activity,
             tr(
-                "Elige si quieres bajar ligeramente las ventanillas para ventilar el coche o cerrarlas por completo.",
-                "Choose whether to slightly lower the windows to vent the cabin or close them completely.",
-                "Wähle, ob die Fenster zum Lüften leicht geöffnet oder komplett geschlossen werden sollen.",
-                "Scegli se abbassare leggermente i finestrini per arieggiare o chiuderli del tutto.",
-                "Escolhe entre ventilar ligeiramente os vidros ou fechá-los por completo.",
+                "Elige cuánto bajar las ventanillas o ciérralas. El coche solo admite estos pasos.",
+                "Choose how far to lower the windows, or close them. The car only takes these steps.",
+                "Wähle, wie weit die Fenster öffnen, oder schließe sie. Das Auto kennt nur diese Stufen.",
+                "Scegli quanto abbassare i finestrini, o chiudili. L'auto accetta solo questi livelli.",
+                "Escolhe quanto abrir os vidros, ou fecha-os. O carro só aceita estes níveis.",
             ),
             13f, DIM,
         ).apply { setPadding(0, dp(activity, 6), 0, dp(activity, 14)) })
-        root.addView(pill(activity, tr("🌬️ Ventilar (abrir un poco)", "🌬️ Vent windows", "🌬️ Lüften (leicht öffnen)", "🌬️ Arieggia (apri poco)", "🌬️ Ventilar vidros"), primary = true) {
+        root.addView(pill(activity, tr("🌬️ Ventilar (~20 %)", "🌬️ Vent (~20 %)", "🌬️ Lüften (~20 %)", "🌬️ Arieggia (~20 %)", "🌬️ Ventilar (~20 %)"), primary = true) {
             d.dismiss()
-            onChoose(CompanionCloud.Order.WINDOWS_OPEN)
+            onChoose(CompanionCloud.Order.WINDOWS_OPEN, 20)
         })
+        root.addView(pill(activity, tr("↕️ A la mitad (~50 %)", "↕️ Halfway (~50 %)", "↕️ Halb (~50 %)", "↕️ A metà (~50 %)", "↕️ A meio (~50 %)")) {
+            d.dismiss()
+            onChoose(CompanionCloud.Order.WINDOWS_OPEN, 50)
+        }, lp(activity, top = 8))
+        root.addView(pill(activity, tr("⬇️ Del todo (100 %)", "⬇️ Fully (100 %)", "⬇️ Ganz (100 %)", "⬇️ Del tutto (100 %)", "⬇️ Por completo (100 %)")) {
+            d.dismiss()
+            onChoose(CompanionCloud.Order.WINDOWS_OPEN, 100)
+        }, lp(activity, top = 8))
         root.addView(pill(activity, tr("⬆️ Cerrar ventanillas", "⬆️ Close windows", "⬆️ Fenster schließen", "⬆️ Chiudi finestrini", "⬆️ Fechar vidros")) {
             d.dismiss()
-            onChoose(CompanionCloud.Order.WINDOWS_CLOSE)
+            onChoose(CompanionCloud.Order.WINDOWS_CLOSE, 0)
         }, lp(activity, top = 8))
         root.addView(TextView(activity).apply {
             text = tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar")
@@ -2008,22 +2091,34 @@ object MyCarTab {
         )
     }
 
-    private fun sendOrder(activity: Activity, o: CompanionCloud.Order, temp: Int, onRefresh: () -> Unit) {
+    private fun sendOrder(
+        activity: Activity,
+        o: CompanionCloud.Order,
+        temp: Int,
+        onRefresh: () -> Unit,
+        openPct: Int = CompanionCloud.WINDOW_VENT_PCT,
+    ) {
         PinGate.run(
             activity,
             onDenied = {
-                Toast.makeText(activity, "✗ ${CompanionCloud.orderLabel(o, temp)}: ${CompanionCloud.pinLockedMessage()}", Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, "✗ ${CompanionCloud.orderLabel(o, temp, openPct = openPct)}: ${CompanionCloud.pinLockedMessage()}", Toast.LENGTH_LONG).show()
             },
-        ) { sendOrderNow(activity, o, temp, onRefresh) }
+        ) { sendOrderNow(activity, o, temp, onRefresh, openPct) }
     }
 
-    private fun sendOrderNow(activity: Activity, o: CompanionCloud.Order, temp: Int, onRefresh: () -> Unit) {
+    private fun sendOrderNow(
+        activity: Activity,
+        o: CompanionCloud.Order,
+        temp: Int,
+        onRefresh: () -> Unit,
+        openPct: Int = CompanionCloud.WINDOW_VENT_PCT,
+    ) {
         busy = true
         onRefresh()
         kotlin.concurrent.thread(name = "mycar-order", isDaemon = true) {
-            val label = CompanionCloud.orderLabel(o, temp)
+            val label = CompanionCloud.orderLabel(o, temp, openPct = openPct)
             val r = runCatching {
-                CompanionCarOrders.sendBlocking(activity, o, temp)
+                CompanionCarOrders.sendBlocking(activity, o, temp, openPct = openPct)
             }
             val msg = r.fold(
                 onSuccess = { ok ->
@@ -2383,11 +2478,11 @@ object MyCarTab {
                         "🔓 Alerta de carro aberto ou destrancado",
                     ),
                     subtitleText = tr(
-                        "Tras 5 min aparcado con puertas, ventanillas o maletero abiertos (+ botones de cierre)",
-                        "After 5 min parked with unlocked doors, open windows or trunk (+ lock actions)",
-                        "Nach 5 Min. Parken mit offenen Türen, Fenstern oder Kofferraum",
-                        "Dopo 5 min di sosta con porte, finestrini o bagagliaio aperti",
-                        "Após 5 min estacionado com portas, vidros ou bagageira abertos",
+                        "Aparcado con puertas, ventanillas o maletero abiertos (+ botones de cierre). Con la app cerrada el coche se lee cada 15 min.",
+                        "Parked with unlocked doors, open windows or trunk (+ lock actions). With the app closed the car is read every 15 min.",
+                        "Geparkt mit offenen Türen, Fenstern oder Kofferraum. Bei geschlossener App wird das Auto alle 15 Min. gelesen.",
+                        "In sosta con porte, finestrini o bagagliaio aperti (+ pulsanti di chiusura). Con l'app chiusa l'auto viene letta ogni 15 min.",
+                        "Estacionado com portas, vidros ou bagageira abertos. Com a app fechada o carro é lido a cada 15 min.",
                     ),
                     checked = companionPrefs.safetyOpenAlertsEnabled,
                 ) { isChecked ->
@@ -2397,6 +2492,32 @@ object MyCarTab {
                     if (isChecked) {
                         CompanionCloud.readNow { onRefresh() }
                     }
+                }
+                if (companionPrefs.safetyOpenAlertsEnabled) {
+                    addView(text(
+                        activity,
+                        tr("Avisar tras…", "Alert after…", "Warnen nach…", "Avvisa dopo…", "Avisar após…"),
+                        12f, DIM,
+                    ).apply { setPadding(dp(activity, 4), dp(activity, 8), 0, dp(activity, 4)) })
+                    val graceRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                    OPEN_ALERT_GRACE_CHOICES.forEachIndexed { i, min ->
+                        val label = if (min == 0) {
+                            tr("Al momento", "Right away", "Sofort", "Subito", "De imediato")
+                        } else {
+                            "$min min"
+                        }
+                        graceRow.addView(
+                            pill(activity, label, primary = companionPrefs.openAlertGraceMin == min) {
+                                companionPrefs.openAlertGraceMin = min
+                                VehicleSafetyAlertMonitor.onStateUpdated(activity, CompanionCloud.current.data, UnitTelemetry.current)
+                                onRefresh()
+                            },
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                if (i > 0) leftMargin = dp(activity, 8)
+                            },
+                        )
+                    }
+                    addView(graceRow)
                 }
 
                 addNotificationToggleRow(

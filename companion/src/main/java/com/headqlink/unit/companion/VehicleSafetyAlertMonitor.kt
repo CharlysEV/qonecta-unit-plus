@@ -284,7 +284,7 @@ object VehicleSafetyAlertMonitor {
             prevNotifiedMs = sp.getLong(K_OPEN_NOTIF_MS, 0L),
             newSig = eval.signature,
             nowMs = nowMs,
-            graceMs = OPEN_GRACE_MS,
+            graceMs = prefs.openAlertGraceMin * 60_000L,
             cooldownMs = OPEN_COOLDOWN_MS,
         )
         when (decision.action) {
@@ -434,11 +434,11 @@ object VehicleSafetyAlertMonitor {
         )
         val summary = items.joinToString(" · ").replaceFirstChar { it.uppercaseChar() }
         val body = tr(
-            "Lleva varios minutos aparcado con: ${items.joinToString(", ")}.",
-            "Parked for several minutes with: ${items.joinToString(", ")}.",
-            "Steht seit mehreren Minuten geparkt mit: ${items.joinToString(", ")}.",
-            "Parcheggiata da diversi minuti con: ${items.joinToString(", ")}.",
-            "Estacionado há vários minutos com: ${items.joinToString(", ")}.",
+            "Aparcado con: ${items.joinToString(", ")}.",
+            "Parked with: ${items.joinToString(", ")}.",
+            "Geparkt mit: ${items.joinToString(", ")}.",
+            "In sosta con: ${items.joinToString(", ")}.",
+            "Estacionado com: ${items.joinToString(", ")}.",
         )
 
         val builder = NotificationCompat.Builder(ctx, CHANNEL_VEHICLE_SAFETY)

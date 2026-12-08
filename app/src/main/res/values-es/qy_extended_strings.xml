@@ -208,4 +208,12 @@
     <string name="qy_usb_keep_wifi">📡 Seguir por Wi-Fi</string>
     <string name="qy_cp_split_areas_title">🍎 CarPlay más grande en pantalla partida</string>
     <string name="qy_cp_split_areas_desc">CarPlay se adapta a la mitad de la pantalla en vez de verse pequeño. Se aplica la próxima vez que conectes el iPhone. Si algo va mal, apágalo.</string>
+    <string name="qy_car_photo_c10_title">📷 Foto de mi coche en lugar del C10 en 3D</string>
+    <string name="qy_car_photo_c10_desc">Muestra la foto oficial de Leapmotor de tu coche (con su color, a través del Companion). El B05, el B10 y los demás modelos siempre ven la foto.</string>
+    <string-array name="qu_ext_tyre_tags">
+        <item>DI</item>
+        <item>DD</item>
+        <item>TI</item>
+        <item>TD</item>
+    </string-array>
 </resources>

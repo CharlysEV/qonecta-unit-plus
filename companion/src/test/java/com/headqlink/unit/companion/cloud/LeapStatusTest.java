@@ -220,13 +220,21 @@ public class LeapStatusTest {
         assertEquals("230", closeWin.cmdId());
         assertTrue(openWin.needsConfirm());
         assertFalse(closeWin.needsConfirm());
-        // Venting: 10 % on percentage cars, step 2 (~20 %) on the B-series 0-10 scale (#142).
-        assertEquals("{\"value\":\"10\"}", openWin.content("C10", Double.NaN));
-        assertEquals("{\"value\":\"10\"}", openWin.content("T03", Double.NaN));
+        // Venting: step 2 (~20 %) on the 0-10 scale of B10/C10 (#142), 20 % on the T03.
+        assertEquals("{\"value\":\"2\"}", openWin.content("C10", Double.NaN));
+        assertEquals("{\"value\":\"2\"}", openWin.content("C10 REEV", Double.NaN));
+        assertEquals("{\"value\":\"20\"}", openWin.content("T03", Double.NaN));
         assertEquals("{\"value\":\"2\"}", openWin.content("B10", Double.NaN));
         assertEquals("{\"value\":\"2\"}", openWin.content("B05", Double.NaN));
         assertEquals("{\"value\":\"2\"}", openWin.content("B03X", Double.NaN));
         assertEquals("{\"value\":\"0\"}", closeWin.content("B10", Double.NaN));
+        // Half and full: 5 / 10 on the steps, 50 / 100 on the T03.
+        CarCommand half = new CarCommand(CarCommand.Kind.WINDOWS_OPEN, 22, CarCommand.Mode.AUTO, 50);
+        CarCommand full = new CarCommand(CarCommand.Kind.WINDOWS_OPEN, 22, CarCommand.Mode.AUTO, 100);
+        assertEquals("{\"value\":\"5\"}", half.content("C10", Double.NaN));
+        assertEquals("{\"value\":\"10\"}", full.content("B10", Double.NaN));
+        assertEquals("{\"value\":\"50\"}", half.content("T03", Double.NaN));
+        assertEquals("{\"value\":\"100\"}", full.content("T03", Double.NaN));
     }
 
     @Test

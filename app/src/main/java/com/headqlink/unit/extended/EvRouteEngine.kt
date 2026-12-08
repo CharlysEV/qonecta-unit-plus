@@ -730,6 +730,30 @@ object EvRouteEngine {
     }
 
     /**
+     * Lo que costaría una parada: con el precio que el usuario puso a esa red, ese; si no, el precio ad hoc publicado
+     * (solo Alemania, [AdHocPrices]: €/kWh, €/min y lo fijo por carga); si no, el precio de referencia.
+     */
+    internal fun stopCostEur(
+        chargerPrefs: com.headqlink.unit.bridge.ChargerPreferences.Config,
+        stop: ChargerStop,
+        chargeKwh: Double,
+        chargeMin: Int,
+        priceKwh: Double,
+    ): Double {
+        val netId = com.headqlink.unit.bridge.ChargerPreferences.detectNetworkId(stop.operator, stop.name)
+        val custom = netId?.let { chargerPrefs.networkPricesEur[it] }?.takeIf { !it.isNaN() && it > 0.0 }
+        if (custom == null) {
+            val cost = AdHocPrices.stopCost(adHocPrice(stop), chargeKwh, chargeMin.toDouble())
+            if (!cost.isNaN()) return cost
+        }
+        return chargeKwh * priceKwh
+    }
+
+    /** El precio ad hoc de ahora de un cargador (null fuera de Alemania o sin datos). Sin potencia conocida, rápida. */
+    fun adHocPrice(c: ChargerStop, nowMs: Long = System.currentTimeMillis()): AdHocPrices.Price? =
+        runCatching { AdHocPrices.priceAt(c.lat, c.lon, c.operator, c.name, c.powerKw <= 0.0 || c.powerKw > 22.0, nowMs) }.getOrNull()
+
+    /**
      * Simulación unificada de la curva de batería (% SoC) desde la posición actual (`drivenKm`) y
      * batería actual (`currentSocPct`) hasta el destino pasando por `plan.selectedStops`.
      * Fuente única de verdad para la gráfica, tarjeta `BATERÍA AL LLEGAR` y cartel flotante.
@@ -805,7 +829,7 @@ object EvRouteEngine {
                     departSocPct = departSoc,
                     chargeKwh = chargeKwh,
                     chargeMinutes = chargeMin,
-                    estCostEur = chargeKwh * priceKwh,
+                    estCostEur = stopCostEur(chargerPrefs, stop, chargeKwh, chargeMin, priceKwh),
                 )
             )
             samples.add(SocSample(stopKm, departSoc))

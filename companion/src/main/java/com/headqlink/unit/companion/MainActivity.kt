@@ -40,6 +40,7 @@ import com.headqlink.unit.companion.widget.CompanionWidgetUpdater
 class MainActivity : Activity() {
 
     companion object {
+        private const val PAIR_INPUT_TAG = "qonecta_pair_code"
         /** Off while Ko-fi verifies the page (unpublished 2026-12-02): its link would lead nowhere. */
         private const val KOFI_ENABLED = false
         private const val REQ_PERMS = 11
@@ -81,9 +82,17 @@ class MainActivity : Activity() {
     private var waitingInstallPermission: Boolean = false
     private var activeUpdateDialog: AlertDialog? = null
 
+    /** What the screen shows of the bridge state; counters left out (they change with every request). */
+    private var lastStateKey: BridgeState.Snapshot? = null
     private val stateListener: (BridgeState.Snapshot) -> Unit = { s ->
         CompanionCloud.setConnectedToUnit(s.phase == BridgeState.Phase.CONNECTED)
-        render()
+        // Foro #122: while pairing, the bridge reports its state again and again; repainting the whole screen each
+        // time made it jump up and down and closed the keyboard of the PIN field. Only when something visible changes.
+        val key = s.copy(dataRequestsServed = 0, lastDataHost = "", lastRoute = "")
+        if (key != lastStateKey) {
+            lastStateKey = key
+            render()
+        }
     }
     private val cloudListener: (CompanionCloud.Snapshot) -> Unit = { snap ->
         snap.data?.let { d ->
@@ -91,7 +100,7 @@ class MainActivity : Activity() {
                 CompanionVehicleState.update { it.copy(socPct = d.socPct.toInt(), rangeKm = d.rangeKm.toInt()) }
             }
             if (BridgeState.current.phase == BridgeState.Phase.CONNECTED) {
-                BridgeService.pushCloudEnrichToCar(d)
+                BridgeService.pushCloudEnrichToCar(this, d)
             }
         }
         if (activeTab == TAB_CAR || activeTab == TAB_ROUTE) render()
@@ -226,6 +235,13 @@ class MainActivity : Activity() {
 
     @android.annotation.SuppressLint("MissingPermission")
     private fun applyPairingInput(raw: String, fromQr: Boolean) {
+        // Leave the PIN field first, so the screen can show how the pairing goes.
+        currentFocus?.let { f ->
+            (getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                ?.hideSoftInputFromWindow(f.windowToken, 0)
+            f.clearFocus()
+        }
+        if (renderWaitingForPin) render()
         val decoded = CompanionQrPayload.decode(raw)
         val code = decoded?.pairCode ?: raw.filter { it.isDigit() }
         if (code.length != 6) {
@@ -378,7 +394,36 @@ class MainActivity : Activity() {
         }
     }
 
+    private var lastRenderedTab = -1
+    private var renderWaitingForPin = false
+
+    /**
+     * Repaints the tab. Same tab: keeps the scroll position (it used to jump to the top) and, while the PIN field
+     * has the keyboard, waits until the field is left so the keyboard doesn't close under the user's fingers (#122).
+     */
     private fun render() {
+        val sameTab = lastRenderedTab == activeTab
+        if (sameTab && (currentFocus as? EditText)?.tag == PAIR_INPUT_TAG) {
+            renderWaitingForPin = true
+            return
+        }
+        renderWaitingForPin = false
+        val keepY = if (sameTab) scrollView.scrollY else 0
+        renderNow()
+        lastRenderedTab = activeTab
+        if (keepY > 0) scrollView.post { scrollView.scrollTo(0, keepY) }
+    }
+
+    private fun renderNow() {
+        // Los textos dicen «C10»: con otro modelo vinculado, el suyo (B10, T03, B05…).
+        CompanionI18n.carModel = runCatching {
+            val store = runCatching { com.headqlink.unit.companion.cloud.CarCloudStore(this) }.getOrNull()
+            LeapmotorVehicleCatalog.resolveEffective(
+                profileId = prefs.vehicleProfileId,
+                cloudCarType = store?.carType(),
+                cloudStoreProfile = store?.profile(),
+            ).family
+        }.getOrDefault("C10")
         renderBottomNav()
         root.removeAllViews()
         when (activeTab) {
@@ -469,19 +514,8 @@ class MainActivity : Activity() {
                 rightMargin = dp(6)
             },
         )
-        headerRow.addView(
-            TextView(this).apply {
-                text = "☕"
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(WARN)
-                background = rounded(SURFACE_TOP, dp(20), WARN)
-                setPadding(dp(10), dp(7), dp(10), dp(7))
-                isClickable = true
-                setOnClickListener { showSupportDialog() }
-            },
-        )
+        // ⚙️ Ajustes (tarifas, cuenta, avisos y apoyar): el mismo botón que en Coche.
+        headerRow.addView(MyCarTab.settingsButton(this) { MyCarTab.showSettingsScreen(this, { render() }) { showSupportDialog() } })
         root.addView(headerRow)
 
         // ======================================================================================
@@ -1291,6 +1325,8 @@ class MainActivity : Activity() {
     }
 
     private fun buildPairCodeInput(): EditText = EditText(this).apply {
+        tag = PAIR_INPUT_TAG
+        setOnFocusChangeListener { _, has -> if (!has && renderWaitingForPin) root.post { render() } }
         hint = "000000"
         setHintTextColor(FAINT)
         setTextColor(TEXT)

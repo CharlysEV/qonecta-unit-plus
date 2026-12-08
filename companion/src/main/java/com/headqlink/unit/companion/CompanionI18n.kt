@@ -107,47 +107,60 @@ object CompanionI18n {
         return currentLang()
     }
 
+    /**
+     * Modelo del coche vinculado («C10», «B10», «T03», «B05»…): los textos se escribieron para el C10 y, con otro
+     * modelo, «C10» se cambia por el suyo al mostrarlos. Lo pone MainActivity al pintar.
+     */
+    @Volatile
+    @JvmStatic
+    var carModel: String = "C10"
+
+    /** Puro: el texto con el modelo del coche en vez de «C10» (sin cambios si es un C10). */
+    @JvmStatic
+    fun withModel(s: String, model: String = carModel): String =
+        if (model.isBlank() || model == "C10") s else s.replace("C10", model)
+
     @JvmStatic
     fun tr(es: String, en: String, de: String, pt: String): String =
         trFor(currentLang(), es, en, de, pt)
 
     @JvmStatic
-    fun tr(es: String, en: String, de: String, it: String, pt: String): String = when (currentLang()) {
+    fun tr(es: String, en: String, de: String, it: String, pt: String): String = withModel(when (currentLang()) {
         Lang.ES -> es
         Lang.EN -> en
         Lang.DE -> de
         Lang.IT -> it
         Lang.PT -> pt
         Lang.ZH -> CompanionZhStrings.translate(es, en)
-    }
+    })
 
     @JvmStatic
-    fun tr(es: String, en: String, de: String, it: String, pt: String, zh: String): String = when (currentLang()) {
+    fun tr(es: String, en: String, de: String, it: String, pt: String, zh: String): String = withModel(when (currentLang()) {
         Lang.ES -> es
         Lang.EN -> en
         Lang.DE -> de
         Lang.IT -> it
         Lang.PT -> pt
         Lang.ZH -> zh
-    }
+    })
 
     @JvmStatic
-    fun trFor(lang: Lang, es: String, en: String, de: String, it: String, pt: String): String = when (lang) {
+    fun trFor(lang: Lang, es: String, en: String, de: String, it: String, pt: String): String = withModel(when (lang) {
         Lang.ES -> es
         Lang.EN -> en
         Lang.DE -> de
         Lang.IT -> it
         Lang.PT -> pt
         Lang.ZH -> CompanionZhStrings.translate(es, en)
-    }
+    })
 
     @JvmStatic
-    fun trFor(lang: Lang, es: String, en: String, de: String, pt: String): String = when (lang) {
+    fun trFor(lang: Lang, es: String, en: String, de: String, pt: String): String = withModel(when (lang) {
         Lang.ES -> es
         Lang.EN -> en
         Lang.DE -> de
         Lang.IT -> en
         Lang.PT -> pt
         Lang.ZH -> CompanionZhStrings.translate(es, en)
-    }
+    })
 }

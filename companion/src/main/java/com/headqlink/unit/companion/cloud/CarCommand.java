@@ -21,12 +21,16 @@ final class CarCommand {
     static final int TEMP_MIN = 18;
     static final int TEMP_MAX = 32;
     static final int TEMP_DEFAULT = 22;
+    /** Ventanillas: apertura pedida (%), por defecto ventilar. */
+    static final int VENT_PCT = 20;
 
     final Kind kind;
     /** Clima: la temperatura pedida (°C). */
     final int tempC;
     /** Clima: el modo. */
     final Mode mode;
+    /** Ventanillas: cuánto abrir (%), 0-100. */
+    final int openPct;
 
     CarCommand(Kind kind) {
         this(kind, TEMP_DEFAULT, Mode.AUTO);
@@ -37,7 +41,12 @@ final class CarCommand {
     }
 
     CarCommand(Kind kind, int tempC, Mode mode) {
+        this(kind, tempC, mode, VENT_PCT);
+    }
+
+    CarCommand(Kind kind, int tempC, Mode mode, int openPct) {
         this.kind = kind;
+        this.openPct = Math.max(10, Math.min(100, openPct));
         this.tempC = Math.max(TEMP_MIN, Math.min(TEMP_MAX, tempC));
         this.mode = mode == null ? Mode.AUTO : mode;
     }
@@ -72,9 +81,19 @@ final class CarCommand {
      * coche decide) con el modo según el interior (interiorC; NaN sin dato: frío). El apagado depende del modelo (el T03
      * quiere el cuerpo entero).
      */
-    /** Models whose window command uses a 0-10 scale (B10 observed on-car) instead of 0-100 %. */
+    /**
+     * Models whose window command uses a 0-10 scale where only 0/2/5/10 move the glass. Seen on-car on the B10 and on
+     * the C10 (kerniger, leapmotor-ha discussion #47, 22/06/2026: «5» opens about half, «50»/«100» ignored; and #142,
+     * a C10 REEV fully opened by «10»). Only the T03 is known to read 0-100 %, so every other model gets the steps.
+     */
     static boolean tenStepWindows(String carType) {
-        return CarCloudStore.isB10(carType) || CarCloudStore.isB05(carType) || CarCloudStore.isB03X(carType);
+        return !CarCloudStore.isT03(carType);
+    }
+
+    /** The value for an opening of pct %: the nearest step that moves the glass (2/5/10), or the % on a T03. */
+    static String windowValue(String carType, int pct) {
+        if (!tenStepWindows(carType)) return Integer.toString(pct);
+        return pct <= 30 ? "2" : pct <= 70 ? "5" : "10";
     }
 
     String content(String carType, double interiorC) {
@@ -91,10 +110,8 @@ final class CarCommand {
             case CABLE_UNLOCK:
                 return "{\"operation\":\"unlock\"}";
             case WINDOWS_OPEN:
-                // Venting, not opening. C10/T03 read the value as a percentage (10 = 10 %), but a B10
-                // reads 0-10 and only moves on 0/2/5/10, so "10" opened every window fully (#142).
-                // The B05 and B03X share the B10's platform; on a percentage car "2" is a harmless 2 %.
-                return "{\"value\":\"" + (tenStepWindows(carType) ? "2" : "10") + "\"}";
+                // «10» opened every window fully on B10 and C10 (#142): they read 0-10, only the T03 reads %.
+                return "{\"value\":\"" + windowValue(carType, openPct) + "\"}";
             case WINDOWS_CLOSE:
                 return "{\"value\":\"0\"}";
             case DEFROST:
@@ -153,8 +170,18 @@ final class CarCommand {
                 return com.headqlink.unit.companion.CompanionI18n.tr(
                         "Soltar el cable de carga", "Unlock charging cable", "Ladekabel entriegeln", "Soltar o cabo de carregamento");
             case WINDOWS_OPEN:
+                if (openPct > 70) {
+                    return com.headqlink.unit.companion.CompanionI18n.tr(
+                            "Abrir ventanillas del todo", "Open windows fully", "Fenster ganz öffnen",
+                            "Apri del tutto i finestrini", "Abrir os vidros por completo");
+                }
+                if (openPct > 30) {
+                    return com.headqlink.unit.companion.CompanionI18n.tr(
+                            "Abrir ventanillas a la mitad", "Open windows halfway", "Fenster halb öffnen",
+                            "Apri i finestrini a metà", "Abrir os vidros a meio");
+                }
                 return com.headqlink.unit.companion.CompanionI18n.tr(
-                        "Ventilar ventanillas", "Vent windows", "Fenster lüften", "Ventilar vidros");
+                        "Ventilar ventanillas", "Vent windows", "Fenster lüften", "Arieggia i finestrini", "Ventilar vidros");
             case WINDOWS_CLOSE:
                 return com.headqlink.unit.companion.CompanionI18n.tr(
                         "Cerrar ventanillas", "Close windows", "Fenster schließen", "Fechar vidros");

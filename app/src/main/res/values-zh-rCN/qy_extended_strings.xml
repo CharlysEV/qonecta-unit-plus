@@ -208,4 +208,12 @@
     <string name="qy_usb_keep_wifi">📡 继续使用 Wi-Fi</string>
     <string name="qy_cp_split_areas_title">🍎 分屏时放大 CarPlay</string>
     <string name="qy_cp_split_areas_desc">分屏时 CarPlay 会填满半个屏幕，而不是显示得很小。下次连接 iPhone 时生效。如有问题，请关闭此选项。</string>
+    <string name="qy_car_photo_c10_title">📷 用我的车照片代替 3D C10</string>
+    <string name="qy_car_photo_c10_desc">显示你车辆的 Leapmotor 官方图片（真实车色，通过 Companion 获取）。B05、B10 等其他车型始终显示照片。</string>
+    <string-array name="qu_ext_tyre_tags">
+        <item>左前</item>
+        <item>右前</item>
+        <item>左后</item>
+        <item>右后</item>
+    </string-array>
 </resources>

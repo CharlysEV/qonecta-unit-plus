@@ -427,6 +427,7 @@ class CarStatusView(
         setTextIfChanged(silhouetteExtView, "${res.getString(R.string.qu_ext_exterior)}: $extStr$humSuffix$envAlertTag")
 
         val resolvedProf = ChargeLogEngine.resolveProfile(settings.c10Variant, snap.nominalBatteryKwh, snap.isReev)
+        car3dHost.setModelFamily(resolvedProf.modelFamily)
         val hasProfileContext = snap.isDemo || snap.hasAnyCarData || !settings.c10Variant.equals("auto", ignoreCase = true)
         val modelTitle = if (resolvedProf.modelFamily != "C10" &&
             (snap.displayModel.isBlank() || snap.displayModel.contains("C10", ignoreCase = true))

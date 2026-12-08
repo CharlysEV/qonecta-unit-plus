@@ -32,6 +32,43 @@ class MapsCardReaderTest {
         assertEquals("4 min · 2,3 km", card.summary)
     }
 
+    /** 08/12 en el coche, pantalla partida: tarjeta sin nombre, con «P Fácil» y el «·» leído como «-». */
+    @Test
+    fun cardWithoutNameWithParkingLineAndOtherSeparator() {
+        val lines = listOf(
+            OcrLine("60 m - Av. de la Encina", 700, 40, 1090, 80),
+            OcrLine("C. del Talco, 12", 260, 140, 505, 180),
+            OcrLine("Villaverde", 260, 185, 410, 220),
+            OcrLine("28021 Madrid", 260, 225, 435, 262),
+            OcrLine("P Fácil >", 262, 300, 625, 340),
+            OcrLine("28 min - 35 km", 358, 375, 540, 410),
+            OcrLine("Añadir parada", 380, 450, 570, 490),
+            OcrLine("Madrid", 690, 335, 770, 360),
+        )
+        val card = MapsCardReader.parseDestinationCard(lines)
+        assertNotNull(card)
+        assertEquals("C. del Talco, 12", card!!.name)
+        assertEquals("Villaverde, 28021 Madrid", card.address)
+        assertEquals("C. del Talco, 12, Villaverde, 28021 Madrid", card.query)
+        // La guía de la misma pantalla, con el «·» leído como «-» o sin nada.
+        assertEquals("35 km - 11:02", MapsCardReader.findEtaLine(listOf(OcrLine("35 km - 11:02", 210, 990, 385, 1025)))?.text)
+        assertEquals("35 km 11:02", MapsCardReader.findEtaLine(listOf(OcrLine("35 km 11:02", 210, 990, 385, 1025)))?.text)
+    }
+
+    /** 08/12, segunda vuelta en el coche: el icono «P» no se leyó y «Fácil» acabó en la dirección. */
+    @Test
+    fun parkingDifficultyWithoutThePIsNotPartOfTheAddress() {
+        val lines = listOf(
+            OcrLine("C. del Talco, 12", 260, 140, 505, 180),
+            OcrLine("Villaverde", 260, 185, 410, 220),
+            OcrLine("28021 Madrid", 260, 225, 435, 262),
+            OcrLine("Fácil", 300, 300, 380, 340),
+            OcrLine("14 min · 15 km", 358, 375, 540, 410),
+        )
+        val card = MapsCardReader.parseDestinationCard(lines)
+        assertEquals("Villaverde, 28021 Madrid", card!!.address)
+    }
+
     @Test
     fun guidanceScreenIsNotADestinationCardButHasTheEtaLine() {
         val guidance = listOf(

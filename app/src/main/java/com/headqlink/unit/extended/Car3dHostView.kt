@@ -3,7 +3,9 @@ package com.headqlink.unit.extended
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Build
+import android.view.Gravity
 import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
@@ -13,6 +15,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
@@ -49,8 +53,50 @@ class Car3dHostView(
     private var accentGlow = false
     private var charging = false
 
+    // Photo of the real model (CarPhotoStore) for every car but the C10: B05/B10 owners saw a C10.
+    private val photoLayer = FrameLayout(context).apply { visibility = View.GONE }
+    private val photoView = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+    private val creditView = TextView(context).apply {
+        textSize = 8.5f
+        alpha = 0.6f
+        gravity = Gravity.CENTER
+        maxLines = 1
+    }
+    private val tyreViews = Array(4) {
+        TextView(context).apply {
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            visibility = View.GONE
+        }
+    }
+    private var profileFamily = "C10"
+    private var photoMode = false
+    private var shownPhotoKey = ""
+
     init {
         addView(fallbackView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val d = resources.displayMetrics.density
+        photoLayer.addView(photoView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
+            setMargins((8 * d).toInt(), (26 * d).toInt(), (8 * d).toInt(), (34 * d).toInt())
+        })
+        val corners = intArrayOf(
+            Gravity.TOP or Gravity.START, Gravity.TOP or Gravity.END,
+            Gravity.BOTTOM or Gravity.START, Gravity.BOTTOM or Gravity.END,
+        )
+        tyreViews.forEachIndexed { i, tv ->
+            photoLayer.addView(tv, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, corners[i]).apply {
+                setMargins((6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt(), (14 * d).toInt())
+            })
+        }
+        photoLayer.addView(creditView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        addView(photoLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    /** The model family from the car profile (C10, B10, B05, B03X), used when the exact model is not known. */
+    fun setModelFamily(family: String) {
+        if (family.isBlank() || family == profileFamily) return
+        profileFamily = family
+        refreshMode()
     }
 
     fun updateState(isMoving: Boolean, isCharging: Boolean) {
@@ -60,12 +106,82 @@ class Car3dHostView(
         fallbackView.charging = isCharging
         val cloud = CompanionBridgeHost.cloudEnrich.value?.takeIf { it.isFresh() }
         fallbackView.setTyres(cloud?.tyresBar, cloud?.tyresWarn, cloud?.tyresTempC)
-        pushStateTo3d()
+        refreshMode()
+        if (photoMode) paintPhotoTyres(cloud) else pushStateTo3d()
+    }
+
+    /** Photo or 3D, by model and setting; the photo shown is the official one when it has arrived. */
+    private fun refreshMode() {
+        if (destroyed) return
+        val st = CarPhotoStore.state(context)
+        val family = CarPhotoStore.familyFor(st.modelKey, profileFamily)
+        if (!CarPhotoStore.usePhoto(family, settings.carPhotoOnC10)) {
+            if (photoMode) {
+                photoMode = false
+                shownPhotoKey = ""
+                photoLayer.visibility = View.GONE
+                fallbackView.visibility = View.VISIBLE
+                if (!paused) resume3d()
+            }
+            return
+        }
+        if (!photoMode) {
+            photoMode = true
+            unmountWebView()
+        }
+        val cloudPhoto = st.cloudPhoto
+        val key = if (cloudPhoto != null) "cloud:${st.version}" else "bundled:$family"
+        if (key != shownPhotoKey) {
+            shownPhotoKey = key
+            val bmp = cloudPhoto ?: CarPhotoStore.bundledPhoto(context, family)
+            photoView.setImageBitmap(bmp)
+            creditView.text = if (cloudPhoto == null) CarPhotoStore.credit(family) else ""
+            AppLog.i("[QU-3D] car picture: $key (${if (bmp == null) "none, silhouette" else "${bmp.width}x${bmp.height}"})")
+        }
+        val hasPicture = photoView.drawable != null
+        photoLayer.visibility = if (hasPicture) View.VISIBLE else View.GONE
+        fallbackView.visibility = if (hasPicture) View.INVISIBLE else View.VISIBLE
+    }
+
+    private fun paintPhotoTyres(cloud: CompanionBridgeHost.CloudEnrichSnapshot?) {
+        val loc = Locale.getDefault()
+        val light = !PanelFormat.isNight
+        val tags = context.resources.getStringArray(R.array.qu_ext_tyre_tags)
+        for (i in 0 until 4) {
+            val tv = tyreViews[i]
+            val bar = cloud?.tyresBar?.getOrNull(i) ?: Double.NaN
+            if (cloud == null || !cloud.hasTyres || bar.isNaN()) {
+                tv.visibility = View.GONE
+                continue
+            }
+            val warn = cloud.tyresWarn.getOrNull(i) == true || bar < 2.2 || bar > 3.1
+            tv.text = String.format(loc, "%s %.2f bar", tags.getOrElse(i) { "" }, bar)
+            tv.setTextColor(if (warn) Color.rgb(255, 120, 90) else if (light) Color.rgb(30, 36, 40) else Color.WHITE)
+            tv.visibility = View.VISIBLE
+        }
+        creditView.setTextColor(if (light) Color.rgb(30, 36, 40) else Color.WHITE)
+    }
+
+    private fun unmountWebView() {
+        ready3d = false
+        lastSentJson = ""
+        val w = webView ?: return
+        webView = null
+        removeView(w)
+        runCatching {
+            w.stopLoading()
+            w.removeJavascriptInterface("HQL")
+            w.loadUrl("about:blank")
+            w.onPause()
+            w.destroy()
+        }
     }
 
     fun resume3d() {
         if (destroyed) return
         paused = false
+        refreshMode()
+        if (photoMode) return
         if (webView == null && !failed3d) {
             mountWebView()
         }
@@ -239,7 +355,7 @@ class Car3dHostView(
         @JavascriptInterface
         fun ready() {
             post {
-                if (destroyed) return@post
+                if (destroyed || photoMode) return@post
                 ready3d = true
                 lastSentJson = ""
                 pushStateTo3d(force = true)

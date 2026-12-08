@@ -393,270 +393,6 @@ object LeapCompanionHub {
     }
 
     // =========================================================================
-    // PESTAÑA 3: MI COCHE (PhoneCar + Modelo 3D C10 + Órdenes Remotas + Reparto Energía)
-    // =========================================================================
-
-    fun buildMyCarTab(activity: Activity, root: LinearLayout, onRefresh: () -> Unit) {
-        val st = CompanionVehicleState.current
-        val bridgeSnap = BridgeState.current
-
-        val headRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val titleCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        titleCol.addView(text(activity, "Leapmotor C10", 25f, TEXT, bold = true))
-        val subStatus = when {
-            bridgeSnap.phase == BridgeState.Phase.CONNECTED -> "● En vivo con Qonecta Unit (${bridgeSnap.transport})"
-            st.cloudConnected -> "● Leapmotor Cloud activo (${st.cloudEmail})"
-            else -> "● Telemetría C10 ProMax Design · 81,9 kWh"
-        }
-        titleCol.addView(text(activity, subStatus, 13f, if (bridgeSnap.phase == BridgeState.Phase.CONNECTED || st.cloudConnected) OK else ACCENT))
-        headRow.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        val accountBtn = pill(activity, if (st.cloudConnected) "☁️ Cuenta activa" else "🔑 Cuenta Leapmotor", primary = !st.cloudConnected) {
-            showLeapmotorAccountDialog(activity, onRefresh)
-        }
-        headRow.addView(accountBtn)
-        root.addView(headRow)
-
-        // Hero Card con barra degradada de batería
-        root.addView(card(activity).apply {
-            val topHero = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val kmCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-            val kmRow = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.BOTTOM
-            }
-            kmRow.addView(text(activity, "${st.rangeKm}", 44f, TEXT, bold = true))
-            kmRow.addView(text(activity, " km · ${st.socPct}% (63,9 kWh)", 18f, ACCENT, bold = true).apply {
-                setPadding(dp(activity, 6), 0, 0, dp(activity, 6))
-            })
-            kmCol.addView(kmRow)
-            val anyOpen = st.doorsOpen.any { it } || st.bootOpen
-            val lockLabel = when {
-                anyOpen -> "🔓 Puerta o maletero abierto · ${st.odometerKm} km"
-                st.locked -> "🔒 Cerrado · ${st.odometerKm} km · Interior ${String.format(Locale.getDefault(), "%.1f", st.cabinTempC)} °C"
-                else -> "🔓 Desbloqueado · ${st.odometerKm} km · Interior ${String.format(Locale.getDefault(), "%.1f", st.cabinTempC)} °C"
-            }
-            kmCol.addView(text(activity, lockLabel, 13.5f, if (anyOpen) WARN else OK, bold = true))
-            topHero.addView(kmCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(topHero)
-
-            addView(
-                CompanionBatteryBarView(activity, st.socPct / 100f, st.chargeLimitPct / 100f),
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 12)).apply { topMargin = dp(activity, 10) },
-            )
-        })
-
-        // TARJETA MODELO 3D LEAPMOTOR C10 + PRESIONES + ANIMACIÓN PUERTAS
-        root.addView(card(activity).apply {
-            setPadding(dp(activity, 14), dp(activity, 14), dp(activity, 14), dp(activity, 14))
-            val header3d = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            header3d.addView(
-                text(activity, "MODELO 3D · PRESIONES Y PUERTAS", 12.5f, ACCENT, bold = true),
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            header3d.addView(text(activity, "TPMS ~2,5 bar · OK", 12.5f, OK, bold = true))
-            addView(header3d)
-
-            val wv = obtain3dWebView(activity, onRefresh)
-            (wv.parent as? ViewGroup)?.removeView(wv)
-            val frame3d = FrameLayout(activity).apply {
-                background = rounded(activity, BG, dp(activity, 16), OUTLINE)
-            }
-            frame3d.addView(wv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(activity, 260)))
-            addView(frame3d, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 260)).apply {
-                topMargin = dp(activity, 8)
-            })
-            push3dState(wv)
-
-            val doorPills = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                weightSum = 5f
-            }
-            val shortDoorNames = arrayOf("Del. Izq", "Del. Der", "Tras. Izq", "Tras. Der")
-            for (i in 0..3) {
-                val open = st.doorsOpen[i]
-                val b = pill(activity, if (open) "🔓 ${shortDoorNames[i]}" else shortDoorNames[i], amber = open) {
-                    CompanionVehicleState.update(activity) { cur ->
-                        val next = cur.doorsOpen.clone()
-                        next[i] = !next[i]
-                        cur.copy(
-                            doorsOpen = next,
-                            locked = if (next[i]) false else cur.locked,
-                            lastCommandStatus = "Puerta ${shortDoorNames[i]} ${if (next[i]) "abierta" else "cerrada"}",
-                        )
-                    }
-                    push3dState()
-                    onRefresh()
-                }
-                doorPills.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    rightMargin = dp(activity, 4)
-                })
-            }
-            val bootBtn = pill(activity, if (st.bootOpen) "🔓 Portón" else "Portón", amber = st.bootOpen) {
-                CompanionVehicleState.update(activity) { cur ->
-                    val nextBoot = !cur.bootOpen
-                    cur.copy(
-                        bootOpen = nextBoot,
-                        locked = if (nextBoot) false else cur.locked,
-                        lastCommandStatus = "Maletero ${if (nextBoot) "abierto" else "cerrado"}",
-                    )
-                }
-                push3dState()
-                onRefresh()
-            }
-            doorPills.addView(bootBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(doorPills, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(activity, 10)
-            })
-        })
-
-        // CONTROL REMOTO · CUENTA LEAPMOTOR
-        root.addView(card(activity).apply {
-            addView(text(activity, "CONTROL REMOTO · LEAPMOTOR C10", 12.5f, ACCENT, bold = true))
-            addView(text(activity, st.lastCommandStatus, 13f, DIM).apply { setPadding(0, dp(activity, 4), 0, dp(activity, 10)) })
-
-            val cmdRow1 = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                weightSum = 3f
-            }
-            cmdRow1.addView(
-                pill(activity, if (st.locked) "🔓 Abrir coche" else "🔒 Cerrar coche", primary = true) {
-                    val nextLock = !st.locked
-                    CompanionVehicleState.update(activity) { cur ->
-                        cur.copy(
-                            locked = nextLock,
-                            doorsOpen = if (nextLock) booleanArrayOf(false, false, false, false) else cur.doorsOpen,
-                            bootOpen = if (nextLock) false else cur.bootOpen,
-                            lastCommandStatus = if (nextLock) "✓ Coche CERRADO y bloqueado" else "✓ Coche ABIERTO",
-                        )
-                    }
-                    push3dState()
-                    onRefresh()
-                },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) },
-            )
-            cmdRow1.addView(
-                pill(activity, if (st.acOn) "❄️ Clima (${st.cabinTempC.roundToInt()}°)" else "❄️ Clima A/C", primary = st.acOn) {
-                    showClimateControlDialog(activity, onRefresh)
-                },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) },
-            )
-            cmdRow1.addView(
-                pill(activity, "🧳 Maletero", amber = st.bootOpen) {
-                    val nextBoot = !st.bootOpen
-                    CompanionVehicleState.update(activity) { cur ->
-                        cur.copy(
-                            bootOpen = nextBoot,
-                            locked = if (nextBoot) false else cur.locked,
-                            lastCommandStatus = if (nextBoot) "✓ Portón trasero ABIERTO" else "✓ Portón trasero CERRADO",
-                        )
-                    }
-                    push3dState()
-                    onRefresh()
-                },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            addView(cmdRow1)
-
-            val cmdRow2 = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                weightSum = 3f
-            }
-            cmdRow2.addView(
-                pill(activity, "📍 Localizar") {
-                    CompanionVehicleState.update(activity) { cur ->
-                        cur.copy(lastCommandStatus = "✓ Destello de luces y claxon enviados")
-                    }
-                    Toast.makeText(activity, "📍 Señal enviada al C10", Toast.LENGTH_SHORT).show()
-                    onRefresh()
-                },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) },
-            )
-            cmdRow2.addView(
-                pill(activity, "🔌 Desbl. cable") {
-                    CompanionVehicleState.update(activity) { cur ->
-                        cur.copy(plugged = false, charging = false, lastCommandStatus = "✓ Puerto de carga desbloqueado")
-                    }
-                    onRefresh()
-                },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) },
-            )
-            cmdRow2.addView(
-                pill(activity, "🪟 Ventilar") {
-                    val nextWin = !st.windowsOpen
-                    CompanionVehicleState.update(activity) { cur ->
-                        cur.copy(
-                            windowsOpen = nextWin,
-                            lastCommandStatus = if (nextWin) "✓ Ventanillas en modo ventilación" else "✓ Ventanillas cerradas",
-                        )
-                    }
-                    onRefresh()
-                },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            addView(cmdRow2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(activity, 8)
-            })
-        })
-
-        // TARJETA CONSUMO Y ENERGÍA (Semana / Mes / Año + Barra tricolor Conducción / Clima / Otros)
-        root.addView(card(activity).apply {
-            val headCons = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            headCons.addView(
-                text(activity, "CONSUMO Y REPARTO DE ENERGÍA", 12.5f, ACCENT, bold = true),
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            val periods = arrayOf("Semana", "Mes", "Año")
-            periods.forEachIndexed { idx, pName ->
-                val sel = st.energyPeriod == idx
-                val pPill = pill(activity, pName, primary = sel) {
-                    CompanionVehicleState.update(activity) { it.copy(energyPeriod = idx) }
-                    onRefresh()
-                }
-                headCons.addView(pPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    leftMargin = dp(activity, 4)
-                })
-            }
-            addView(headCons)
-
-            val pNow = if (st.acOn) st.hvacKw + st.auxKw else st.auxKw
-            addView(text(
-                activity,
-                String.format(Locale.getDefault(), "En parado ahora: +%.2f kW (Clima A/C: %.2f kW · Aux: %.2f kW)", pNow, if (st.acOn) st.hvacKw else 0.68, st.auxKw),
-                14.5f,
-                OK,
-                bold = true,
-            ).apply { setPadding(0, dp(activity, 8), 0, dp(activity, 6)) })
-
-            addView(
-                CompanionEnergySplitBarView(activity, floatArrayOf(0.81f, 0.12f, 0.07f)),
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 14)).apply { bottomMargin = dp(activity, 8) },
-            )
-
-            val splitRow = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                weightSum = 3f
-            }
-            splitRow.addView(miniStatBox(activity, "CONDUCCIÓN", "81 %", "13,1 kWh/100", ACCENT), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 6) })
-            splitRow.addView(miniStatBox(activity, "CLIMATIZACIÓN", "12 %", "0,68 kW A/C", WARN), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 6) })
-            splitRow.addView(miniStatBox(activity, "OTROS / AUX", "7 %", "12V · 13,8 V", OK), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(splitRow)
-        })
-    }
-
-    // =========================================================================
     // PESTAÑA 1: VIAJES (PhoneInsights · Anillo + Barras 30 días + Mini-Mapas)
     // =========================================================================
 
@@ -673,6 +409,10 @@ object LeapCompanionHub {
     }
 
     private var showHiddenTripsInCompanion: Boolean = false
+
+    /** Viajes que se ven sin pulsar «Ver todos». */
+    private const val TRIPS_PREVIEW = 10
+    private var showAllTrips: Boolean = false
 
     data class CompanionEnergyPricing(
         val homeElecEurKwh: Double = 0.16,
@@ -962,6 +702,12 @@ object LeapCompanionHub {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(activity, 20), dp(activity, 12), dp(activity, 20), dp(activity, 6))
         }
+        box.addView(text(activity, tr(
+            "Se guardarán en el compañero y se trasladarán automáticamente al Qonecta Unit del coche.",
+            "Prices are saved in Companion and automatically synced to Qonecta Unit in the car.",
+            "Preise werden in Companion gespeichert und automatisch mit Qonecta Unit im Fahrzeug synchronisiert.",
+            "Serão guardados no Companion e sincronizados automaticamente com o Qonecta Unit do carro.",
+        ), 13f, DIM))
         fun field(label: String, initial: Double): EditText {
             box.addView(text(activity, label, 13f, ACCENT, bold = true).apply {
                 setPadding(0, dp(activity, 6), 0, dp(activity, 2))
@@ -1029,12 +775,6 @@ object LeapCompanionHub {
 
         AlertDialog.Builder(activity)
             .setTitle(tr("Precios de Energía y Combustible", "Energy & Fuel Prices", "Energie- & Kraftstoffpreise", "Prezzi di energia e carburante", "Preços de Energia e Combustível"))
-            .setMessage(tr(
-                "Se guardarán en el compañero y se trasladarán automáticamente al Qonecta Unit del coche.",
-                "Prices are saved in Companion and automatically synced to Qonecta Unit in the car.",
-                "Preise werden in Companion gespeichert und automatisch mit Qonecta Unit im Fahrzeug synchronisiert.",
-                "Serão guardados no Companion e sincronizados automaticamente com o Qonecta Unit do carro.",
-            ))
             // Con desplazamiento: sin él, en móviles con letra grande o con el teclado abierto los
             // campos empujaban «Guardar» fuera de la pantalla (foro #100).
             .setView(android.widget.ScrollView(activity).apply { isFillViewport = true; addView(box) })
@@ -1079,10 +819,11 @@ object LeapCompanionHub {
             text(
                 activity,
                 tr(
-                    "Viajes y Estadísticas (100 % Reales)",
-                    "Trips & Statistics (100% Real)",
-                    "Fahrten & Statistiken (100 % Echtzeit)",
-                    "Viagens e Estatísticas (100% Reais)",
+                    "Viajes",
+                    "Trips",
+                    "Fahrten",
+                    "Viaggi",
+                    "Viagens",
                 ),
                 25f,
                 TEXT,
@@ -1270,8 +1011,6 @@ object LeapCompanionHub {
             })
         }
 
-        // Tarjeta de Tarifas de Energía y Combustible (Casa CA, Rápida CC, Gasolina, Diésel y REEV)
-        root.addView(buildEnergyPricingCard(activity, onRefresh))
 
         val meanKwh100 = if (totalKm >= 0.2) (totalKwh / totalKm) * 100.0 else 0.0
         val petrolSavedEur = (totalKm * (6.5 / 100.0) * pricing.gasolineEurLiter - totalCostEur).coerceAtLeast(0.0)
@@ -1282,12 +1021,6 @@ object LeapCompanionHub {
             totalKwh = totalKwh,
             totalCostEur = totalCostEur,
         )
-
-        // Bloque B: Diario automático de sesiones de carga, objetivo y coste real (€)
-        root.addView(buildChargeJournalCard(activity, onRefresh))
-
-        // Bloque D: Exportación de informe CSV / resumen compartible
-        root.addView(buildReportExportCard(activity, tripsReportSnap))
 
         // Tarjeta 30 días con gráfica de barras en Canvas + comparativa Gasolina y Diésel
         root.addView(card(activity).apply {
@@ -1443,7 +1176,8 @@ object LeapCompanionHub {
                     setPadding(0, dp(activity, 8), 0, dp(activity, 4))
                 })
             } else {
-                realTrips.forEachIndexed { idx, item ->
+                val shownTrips = if (showAllTrips) realTrips else realTrips.take(TRIPS_PREVIEW)
+                shownTrips.forEachIndexed { idx, item ->
                     val track = if (item.isLive) emptyList() else TripTrackStore.load(activity, item.startTimeMs)
                     val rowCard = LinearLayout(activity).apply {
                         orientation = LinearLayout.VERTICAL
@@ -1477,8 +1211,8 @@ object LeapCompanionHub {
                         }
                         val hideBtn = pill(
                             activity,
-                            if (item.hidden) tr("👁 Mostrar en Unit y Móvil", "👁 Show on Unit & Phone", "👁 Auf Unit & Smartphone zeigen", "👁 Mostra su Unit e telefono", "👁 Mostrar no Unit e Telemóvel")
-                            else tr("👁 Ocultar por privacidad", "👁 Hide for privacy", "👁 Privat ausblenden", "👁 Nascondi per privacy", "👁 Ocultar por privacidade"),
+                            if (item.hidden) tr("👁 Mostrar", "👁 Show", "👁 Zeigen", "👁 Mostra", "👁 Mostrar")
+                            else tr("👁 Ocultar", "👁 Hide", "👁 Ausblenden", "👁 Nascondi", "👁 Ocultar"),
                             amber = !item.hidden,
                             primary = item.hidden,
                         ) {
@@ -1491,7 +1225,7 @@ object LeapCompanionHub {
                             ).show()
                             onRefresh()
                         }
-                        val delBtn = pill(activity, tr("🗑 Eliminar", "🗑 Delete", "🗑 Löschen", "🗑 Elimina", "🗑 Eliminar")) {
+                        val delBtn = pill(activity, "🗑") {
                             AlertDialog.Builder(activity)
                                 .setTitle(tr("Eliminar viaje", "Delete trip", "Fahrt löschen", "Elimina viaggio", "Eliminar viagem"))
                                 .setMessage(tr(
@@ -1512,18 +1246,24 @@ object LeapCompanionHub {
                                 .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
                                 .show()
                         }
+                        fun oneLine(b: TextView) = b.apply {
+                            maxLines = 1
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setPadding(dp(activity, 6), paddingTop, dp(activity, 6), paddingBottom)
+                        }
+                        fun slot() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            rightMargin = dp(activity, 6)
+                        }
                         if (track.size >= 2) {
                             val mapBtn = pill(activity, tr("🗺 Mapa", "🗺 Map", "🗺 Karte", "🗺 Mappa", "🗺 Mapa"), primary = true) {
                                 openTripMap(activity, item.title, item.subtitle, track)
                             }
-                            actionsRow.addView(mapBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                                rightMargin = dp(activity, 8)
-                            })
+                            actionsRow.addView(oneLine(mapBtn), slot())
                         }
-                        actionsRow.addView(hideBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                            rightMargin = dp(activity, 8)
-                        })
-                        actionsRow.addView(delBtn)
+                        actionsRow.addView(oneLine(hideBtn), slot())
+                        // La papelera sola: con texto no cabía («Elimin…»).
+                        delBtn.contentDescription = tr("Eliminar", "Delete", "Löschen", "Elimina", "Eliminar")
+                        actionsRow.addView(oneLine(delBtn).apply { setPadding(dp(activity, 16), paddingTop, dp(activity, 16), paddingBottom) })
                         rowCard.addView(actionsRow)
                     }
 
@@ -1531,9 +1271,56 @@ object LeapCompanionHub {
                         topMargin = dp(activity, 8)
                     })
                 }
+                if (realTrips.size > TRIPS_PREVIEW) {
+                    addView(
+                        pill(
+                            activity,
+                            if (showAllTrips) tr("Ver solo los últimos $TRIPS_PREVIEW", "Show only the last $TRIPS_PREVIEW", "Nur die letzten $TRIPS_PREVIEW", "Mostra solo gli ultimi $TRIPS_PREVIEW", "Ver só os últimos $TRIPS_PREVIEW")
+                            else tr("Ver todos (${realTrips.size})", "Show all (${realTrips.size})", "Alle zeigen (${realTrips.size})", "Mostra tutti (${realTrips.size})", "Ver todos (${realTrips.size})"),
+                        ) {
+                            showAllTrips = !showAllTrips
+                            onRefresh()
+                        },
+                        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(activity, 10) },
+                    )
+                }
             }
         })
+
+        // Debajo de los viajes: cargas (diario y coste real), tarifas en una línea y exportación.
+        root.addView(buildChargeJournalCard(activity, onRefresh))
+        root.addView(buildTariffSummaryRow(activity, pricing, onRefresh))
+        root.addView(buildReportExportCard(activity, tripsReportSnap))
     }
+
+    /** Las tarifas en una línea: se editan en ⚙️ Ajustes (antes estaba la tarjeta entera aquí y en Coche). */
+    private fun buildTariffSummaryRow(activity: Activity, pricing: CompanionEnergyPricing, onRefresh: () -> Unit): LinearLayout =
+        card(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                text(
+                    activity,
+                    String.format(
+                        Locale.getDefault(),
+                        tr(
+                            "💶 Tarifas: casa %.2f €/kWh · rápida %.2f €/kWh · gasolina %.2f €/L",
+                            "💶 Prices: home %.2f €/kWh · fast %.2f €/kWh · petrol %.2f €/L",
+                            "💶 Preise: Zuhause %.2f €/kWh · Schnell %.2f €/kWh · Benzin %.2f €/L",
+                            "💶 Tariffe: casa %.2f €/kWh · rapida %.2f €/kWh · benzina %.2f €/L",
+                            "💶 Tarifas: casa %.2f €/kWh · rápida %.2f €/kWh · gasolina %.2f €/L",
+                        ),
+                        pricing.homeElecEurKwh, pricing.dcFastElecEurKwh, pricing.gasolineEurLiter,
+                    ),
+                    12.5f,
+                    DIM,
+                ),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(pill(activity, tr("⚙️ Editar", "⚙️ Edit", "⚙️ Ändern", "⚙️ Modifica", "⚙️ Editar")) {
+                MyCarTab.showSettingsScreen(activity, onRefresh)
+            })
+        }
 
     // =========================================================================
     // PESTAÑA 2: CASA (PhoneHome · Cuadrícula 2×2 Home Assistant + Auto-Garaje)
@@ -1592,7 +1379,8 @@ object LeapCompanionHub {
                     val sent = BridgeService.sendConfigSyncToCar(activity, haUrl = st.haUrl, haToken = st.haToken)
                     Toast.makeText(
                         activity,
-                        if (sent) "✓ Home Assistant sincronizado con el C10" else "📌 Guardado en cola para el C10",
+                        if (sent) tr("✓ Home Assistant enviado al coche", "✓ Home Assistant sent to the car", "✓ Home Assistant ans Auto gesendet", "✓ Home Assistant inviato all'auto", "✓ Home Assistant enviado ao carro")
+                        else tr("📌 Guardado: se enviará al coche al conectar", "📌 Saved: it will be sent when the car connects", "📌 Gespeichert: wird beim Verbinden ans Auto gesendet", "📌 Salvato: verrà inviato quando l'auto si collega", "📌 Guardado: será enviado quando o carro ligar"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 },
@@ -1603,11 +1391,11 @@ object LeapCompanionHub {
                 fetchHaEntities(activity, st.haUrl, st.haToken) { onRefresh() }
             }
             root.addView(card(activity).apply {
-                addView(text(activity, "HOME ASSISTANT EN VIVO (${liveHaEntities.size})", 12.5f, ACCENT, bold = true).apply {
+                addView(text(activity, tr("HOME ASSISTANT EN VIVO", "HOME ASSISTANT LIVE", "HOME ASSISTANT LIVE", "HOME ASSISTANT IN DIRETTA", "HOME ASSISTANT EM DIRETO") + " (${liveHaEntities.size})", 12.5f, ACCENT, bold = true).apply {
                     setPadding(0, 0, 0, dp(activity, 8))
                 })
                 if (haLoading && liveHaEntities.isEmpty()) {
-                    addView(text(activity, "⏳ Conectando con ${st.haUrl}…", 13.5f, DIM))
+                    addView(text(activity, tr("⏳ Conectando con", "⏳ Connecting to", "⏳ Verbinde mit", "⏳ Connessione a", "⏳ A ligar a") + " ${st.haUrl}…", 13.5f, DIM))
                 } else if (haError.isNotBlank() && liveHaEntities.isEmpty()) {
                     addView(text(activity, "⚠️ $haError", 13.5f, WARN))
                 } else {
@@ -1628,17 +1416,17 @@ object LeapCompanionHub {
                         entRow.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                         if (ent.domain != "sensor") {
                             val actLabel = when (ent.domain) {
-                                "cover" -> if (isOn) "Cerrar" else "Abrir"
-                                "lock" -> if (isOn) "Bloquear" else "Abrir"
-                                "scene", "script", "button" -> "Ejecutar"
-                                else -> if (isOn) "Apagar" else "Encender"
+                                "cover" -> if (isOn) tr("Cerrar", "Close", "Schließen", "Chiudi", "Fechar") else tr("Abrir", "Open", "Öffnen", "Apri", "Abrir")
+                                "lock" -> if (isOn) tr("Bloquear", "Lock", "Verriegeln", "Blocca", "Trancar") else tr("Abrir", "Unlock", "Entriegeln", "Sblocca", "Destrancar")
+                                "scene", "script", "button" -> tr("Ejecutar", "Run", "Ausführen", "Esegui", "Executar")
+                                else -> if (isOn) tr("Apagar", "Turn off", "Ausschalten", "Spegni", "Desligar") else tr("Encender", "Turn on", "Einschalten", "Accendi", "Ligar")
                             }
                             entRow.addView(pill(activity, actLabel, primary = isOn) {
                                 val exec = { invokeHaEntity(activity, st.haUrl, st.haToken, ent) { onRefresh() } }
                                 if (ent.domain == "cover" || ent.domain == "lock") {
                                     AlertDialog.Builder(activity)
                                         .setTitle(ent.name)
-                                        .setMessage("¿Confirmar acción «$actLabel» en Home Assistant?")
+                                        .setMessage(tr("¿Confirmar «$actLabel» en Home Assistant?", "Confirm «$actLabel» in Home Assistant?", "«$actLabel» in Home Assistant bestätigen?", "Confermare «$actLabel» in Home Assistant?", "Confirmar «$actLabel» no Home Assistant?"))
                                         .setPositiveButton(actLabel) { _, _ -> exec() }
                                         .setNegativeButton(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), null)
                                         .show()
@@ -1663,17 +1451,17 @@ object LeapCompanionHub {
             )
         )
 
-        val sp = activity.getSharedPreferences("companion_ha_entities", Context.MODE_PRIVATE)
 
         // Cuadrícula 2×2 estilo PhoneHome de Qonecta+
         val gridCard = card(activity).apply {
             addView(text(
                 activity,
                 tr(
-                    "PANEL DOMÓTICO · GARAJE Y CARGADOR",
-                    "SMART HOME PANEL · GARAGE & WALLBOX",
-                    "SMART-HOME-PANEL · GARAGE & WALLBOX",
-                    "PAINEL DOMÓTICO · GARAGEM E WALLBOX",
+                    "ASÍ SE VERÁ · GARAJE Y CARGADOR (EJEMPLO)",
+                    "PREVIEW · GARAGE & WALLBOX (SAMPLE)",
+                    "VORSCHAU · GARAGE & WALLBOX (BEISPIEL)",
+                    "ANTEPRIMA · GARAGE E WALLBOX (ESEMPIO)",
+                    "PRÉ-VISUALIZAÇÃO · GARAGEM E WALLBOX (EXEMPLO)",
                 ),
                 12.5f,
                 ACCENT,
@@ -1711,30 +1499,15 @@ object LeapCompanionHub {
                 for (c in 0..1) {
                     val idx = r * 2 + c
                     val (key, title, sub) = items[idx]
-                    val active = sp.getBoolean(key, idx == 1)
                     val tile = LinearLayout(activity).apply {
                         orientation = LinearLayout.VERTICAL
-                        background = rounded(activity, if (active) 0x1E00E5C7 else BG, dp(activity, 16), if (active) ACCENT else OUTLINE)
+                        background = rounded(activity, BG, dp(activity, 16), OUTLINE)
                         setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12))
-                        isClickable = true
-                        setOnClickListener {
-                            sp.edit().putBoolean(key, !active).apply()
-                            onRefresh()
-                        }
+                        alpha = 0.6f
                     }
                     tile.addView(text(activity, title, 15.5f, TEXT, bold = true))
-                    val activeLbl = tr("● ACTIVO / ABIERTO", "● ACTIVE / OPEN", "● AKTIV / OFFEN", "● ATTIVO / APERTO", "● ATIVO / ABERTO")
-                    tile.addView(text(activity, if (active) activeLbl else sub, 12f, if (active) OK else DIM, bold = active).apply {
-                        setPadding(0, dp(activity, 4), 0, dp(activity, 10))
-                    })
-                    val btnLbl = if (active) {
-                        tr("Apagar / Cerrar", "Turn off / Close", "Aus / Schließen", "Spegni / Chiudi", "Desligar / Fechar")
-                    } else {
-                        tr("Activar ahora", "Activate now", "Jetzt aktivieren", "Attiva ora", "Ativar agora")
-                    }
-                    tile.addView(pill(activity, btnLbl, primary = active) {
-                        sp.edit().putBoolean(key, !active).apply()
-                        onRefresh()
+                    tile.addView(text(activity, sub, 12f, DIM).apply {
+                        setPadding(0, dp(activity, 4), 0, 0)
                     })
                     row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                         if (c == 0) rightMargin = dp(activity, 8)
@@ -2940,7 +2713,7 @@ object LeapCompanionHub {
                         draft = com.headqlink.unit.bridge.ChargerPreferences.withNetworkPrice(draft, net.id, v)
                         refreshRow()
                     }
-                    .setNeutralButton("Por defecto") { _, _ ->
+                    .setNeutralButton(tr("Por defecto", "Default", "Standard", "Predefinito", "Padrão")) { _, _ ->
                         draft = com.headqlink.unit.bridge.ChargerPreferences.withNetworkPrice(draft, net.id, null)
                         refreshRow()
                     }
@@ -2992,7 +2765,9 @@ object LeapCompanionHub {
         }
 
         val scroll = android.widget.ScrollView(activity).apply { addView(listCol) }
-        box.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 340)).apply {
+        // Weighted wrap_content: the list shrinks to whatever the screen leaves, so «Guardar» never ends up below
+        // the screen with the phone's font at its largest (foro #139; with a fixed 340 dp it did).
+        box.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             bottomMargin = dp(activity, 10)
         })
 
@@ -3140,47 +2915,6 @@ object LeapCompanionHub {
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
             addView(kpiRow)
-
-            // Selector de objetivo de carga (deslizador continuo 50–100 % + 70/80/90/100) + estimación hasta objetivo
-            val curSoc = cd?.socPct ?: Double.NaN
-            val estTv = text(activity, "", 11.5f, DIM).apply {
-                setPadding(0, 0, 0, dp(activity, 8))
-            }
-            fun updateJournalEst(pct: Int) {
-                val est = ChargeSessionJournal.estimateToTarget(curSoc, pct, spec.nominalKwh, pricing.homeElecEurKwh, pricing.dcFastElecEurKwh)
-                if (est != null && est.missingPct > 0.1) {
-                    estTv.visibility = View.VISIBLE
-                    estTv.text = String.format(
-                        Locale.getDefault(),
-                        tr(
-                            "Desde %.0f %% hasta %d %%: +%.1f kWh (~%.2f € casa / ~%.2f € CC)",
-                            "From %.0f%% to %d%%: +%.1f kWh (~%.2f € home / ~%.2f € DC)",
-                            "Von %.0f %% bis %d %%: +%.1f kWh (~%.2f € Haus / ~%.2f € DC)",
-                            "De %.0f%% a %d%%: +%.1f kWh (~%.2f € casa / ~%.2f € CC)",
-                        ),
-                        curSoc, pct, est.missingKwh, est.homeCostEur, est.dcCostEur,
-                    )
-                } else {
-                    estTv.visibility = View.GONE
-                }
-            }
-            addView(
-                MyCarTab.buildChargeTargetSelectorRow(
-                    activity = activity,
-                    prefs = prefs,
-                    spec = spec,
-                    currentSoc = cd?.socPct?.takeUnless { it.isNaN() },
-                    currentRangeKm = cd?.rangeKm?.takeUnless { it.isNaN() },
-                    label = tr("Objetivo", "Target", "Ladeziel", "Obiettivo", "Alvo"),
-                    chipUnselectedBg = BG,
-                    topPadDp = 2,
-                    bottomPadDp = 6,
-                    onLiveTargetChange = { livePct -> updateJournalEst(livePct) },
-                    onRefresh = onRefresh,
-                ),
-            )
-            updateJournalEst(prefs.chargeTargetPct)
-            addView(estTv)
 
             if (sessions.isEmpty()) {
                 addView(

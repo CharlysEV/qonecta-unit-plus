@@ -143,6 +143,11 @@ class CompanionPrefs(context: Context) {
         get() = p.getBoolean("safety_open_alerts_enabled", true)
         set(v) = p.edit().putBoolean("safety_open_alerts_enabled", v).apply()
 
+    /** Minutes parked with the car open before the alert: 0 (at the first reading), 5 or 15 (#142). */
+    var openAlertGraceMin: Int
+        get() = p.getInt("open_alert_grace_min", 5).let { if (it in OPEN_ALERT_GRACE_CHOICES) it else 5 }
+        set(v) = p.edit().putInt("open_alert_grace_min", v).apply()
+
     var chargeInterruptedAlertsEnabled: Boolean
         get() = p.getBoolean("charge_interrupted_alerts_enabled", true)
         set(v) = p.edit().putBoolean("charge_interrupted_alerts_enabled", v).apply()
@@ -243,3 +248,6 @@ class CompanionPrefs(context: Context) {
             .remove("car_key_pin").remove("car_secure").remove("car_legacy").remove("pair_qr_car_key").apply()
     }
 }
+
+/** Choices for [CompanionPrefs.openAlertGraceMin]. */
+val OPEN_ALERT_GRACE_CHOICES = listOf(0, 5, 15)

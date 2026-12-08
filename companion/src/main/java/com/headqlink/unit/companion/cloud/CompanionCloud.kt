@@ -297,6 +297,9 @@ object CompanionCloud {
                     "-> plugged=${s.pluggedIn()} charging=${s.charging()} dc=${s.dcPlugged()}",
             )
             val fetchedAt = System.currentTimeMillis()
+            runCatching {
+                com.headqlink.unit.companion.LastCharge.observe(ctx, data, if (data.carTimeMs > 0L) data.carTimeMs else fetchedAt)
+            }
             saveCachedData(ctx, data, fetchedAt)
             publish(current.copy(state = if (connectedToUnit) State.PAUSED_BY_UNIT else State.OK, data = data, fetchedAtMs = fetchedAt, message = ""))
             true
@@ -650,6 +653,15 @@ object CompanionCloud {
         }
     }
 
+    /** The car's model as the cloud names it («C10», «B10»…), or "". */
+    fun carType(ctx: Context): String = runCatching { CarCloudStore(ctx).carType() }.getOrDefault("")
+
+    /** Blocking (background thread): the official picture of the car in its current state, or null. */
+    fun carImageBlocking(ctx: Context, data: CarData?): android.graphics.Bitmap? = runCatching {
+        val vin = CarCloudSession.activeVin(ctx.applicationContext)
+        if (vin.isBlank()) null else CarCloudImageStore.getOrFetchBitmap(ctx.applicationContext, vin, data)
+    }.getOrNull()
+
     fun bundledCarPhoto(ctx: Context, modelKey: String): android.graphics.Bitmap? =
         CarCloudImageStore.loadBundledModelPhoto(ctx, modelKey)
 
@@ -715,6 +727,9 @@ object CompanionCloud {
 
     enum class ClimateMode { AUTO, COLD, HEAT }
 
+    /** Ventanillas: apertura por defecto (ventilar, ~20 %). */
+    const val WINDOW_VENT_PCT = 20
+
     data class CarPosition(val lat: Double, val lon: Double, val signed: Boolean, val dataMs: Long) {
         fun near(phoneLat: Double, phoneLon: Double): DoubleArray =
             LeapStatus.Position(lat, lon, signed).near(phoneLat, phoneLon)
@@ -765,11 +780,12 @@ object CompanionCloud {
         order: Order,
         tempC: Int = CarCommand.TEMP_DEFAULT,
         mode: ClimateMode = ClimateMode.AUTO,
+        openPct: Int = WINDOW_VENT_PCT,
         done: (Result<Boolean>) -> Unit,
     ) {
         val ctx = appCtx ?: return
         io.execute {
-            val cmd = CarCommand(CarCommand.Kind.valueOf(order.name), tempC, toJavaMode(mode))
+            val cmd = CarCommand(CarCommand.Kind.valueOf(order.name), tempC, toJavaMode(mode), openPct)
             val r = runCatching { CarCloudSession.command(ctx, cmd) }
             r.exceptionOrNull()?.let { if (it is LeapHttps.ServerKeyChangedException || it is LeapApi.SessionExpiredException) handleError(it as Exception) }
             main.post {
@@ -786,8 +802,9 @@ object CompanionCloud {
         order: Order,
         tempC: Int = CarCommand.TEMP_DEFAULT,
         mode: ClimateMode = ClimateMode.AUTO,
+        openPct: Int = WINDOW_VENT_PCT,
     ): Boolean {
-        val cmd = CarCommand(CarCommand.Kind.valueOf(order.name), tempC, toJavaMode(mode))
+        val cmd = CarCommand(CarCommand.Kind.valueOf(order.name), tempC, toJavaMode(mode), openPct)
         return try {
             CarCloudSession.command(ctx.applicationContext, cmd)
         } catch (e: Exception) {
@@ -831,7 +848,8 @@ object CompanionCloud {
         order: Order,
         tempC: Int = CarCommand.TEMP_DEFAULT,
         mode: ClimateMode = ClimateMode.AUTO,
-    ): String = CarCommand(CarCommand.Kind.valueOf(order.name), tempC, toJavaMode(mode)).label()
+        openPct: Int = WINDOW_VENT_PCT,
+    ): String = CarCommand(CarCommand.Kind.valueOf(order.name), tempC, toJavaMode(mode), openPct).label()
 
     fun orderNeedsConfirm(order: Order): Boolean =
         CarCommand(CarCommand.Kind.valueOf(order.name)).needsConfirm()

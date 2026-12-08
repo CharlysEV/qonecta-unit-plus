@@ -290,13 +290,16 @@ class BridgeService : Service() {
          * Enriquecimiento opcional Cloud → C10 3D: empuja puertas, maletero, presiones TPMS y odómetro
          * al modelo 3D del coche mientras el puente está conectado.
          */
-        fun pushCloudEnrichToCar(carData: com.headqlink.unit.companion.cloud.CompanionCloud.CarData?) {
+        fun pushCloudEnrichToCar(ctx: Context, carData: com.headqlink.unit.companion.cloud.CompanionCloud.CarData?) {
             val d = carData ?: return
             val client = activeClientSession ?: return
             if (client.channel.isClosed) return
+            val app = ctx.applicationContext
             thread(name = "qonecta-push-cloud-enrich", isDaemon = true) {
                 runCatching {
                     val ce = org.json.JSONObject()
+                    val carType = com.headqlink.unit.companion.cloud.CompanionCloud.carType(app)
+                    if (carType.isNotBlank()) ce.put("carModel", carType)
                     val doorsArr = org.json.JSONArray()
                     for (i in 0..3) doorsArr.put(d.doorsOpen.getOrNull(i) == true)
                     ce.put("doors", doorsArr)
@@ -331,7 +334,43 @@ class BridgeService : Service() {
                         .put("cloudEnrich", ce)
                     client.sendTelemetry(payload.toString())
                 }
+                runCatching { pushCarPhoto(app, d, client) }
             }
+        }
+
+        @Volatile private var lastPhotoHash = ""
+        @Volatile private var lastPhotoClient: Any? = null
+
+        /** The official picture of the car, once per connection and again only when it changes (doors, windows…). */
+        private fun pushCarPhoto(
+            app: Context,
+            d: com.headqlink.unit.companion.cloud.CompanionCloud.CarData,
+            client: BridgeClientSession,
+        ) {
+            val src = com.headqlink.unit.companion.cloud.CompanionCloud.carImageBlocking(app, d) ?: return
+            val maxW = 900
+            val bmp = if (src.width > maxW) {
+                android.graphics.Bitmap.createScaledBitmap(src, maxW, (src.height.toLong() * maxW / src.width).toInt().coerceAtLeast(1), true)
+            } else {
+                src
+            }
+            val out = java.io.ByteArrayOutputStream()
+            @Suppress("DEPRECATION")
+            val fmt = if (android.os.Build.VERSION.SDK_INT >= 30) android.graphics.Bitmap.CompressFormat.WEBP_LOSSY
+            else android.graphics.Bitmap.CompressFormat.WEBP
+            if (!bmp.compress(fmt, 88, out)) return
+            val bytes = out.toByteArray()
+            val hash = java.security.MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+            if (hash == lastPhotoHash && client === lastPhotoClient) return
+            val payload = org.json.JSONObject()
+                .put("ts", System.currentTimeMillis())
+                .put("carPhoto", org.json.JSONObject()
+                    .put("model", com.headqlink.unit.companion.cloud.CompanionCloud.carType(app))
+                    .put("hash", hash)
+                    .put("b64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)))
+            client.sendTelemetry(payload.toString())
+            lastPhotoHash = hash
+            lastPhotoClient = client
         }
 
         /** Runs a car-lab command over the live bridge (blocking: call from a background thread). */
@@ -1224,7 +1263,7 @@ class BridgeService : Service() {
                             vsp.edit().remove("pending_config_sync_json").apply()
                         }
                     }
-                    pushCloudEnrichToCar(com.headqlink.unit.companion.cloud.CompanionCloud.current.data)
+                    pushCloudEnrichToCar(this, com.headqlink.unit.companion.cloud.CompanionCloud.current.data)
                     pushPhoneBatteryToCar(this, force = true)
                     val nowMs = System.currentTimeMillis()
                     if (nowMs - lastAutoLogFetchAtMs > 180_000L) {

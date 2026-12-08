@@ -179,10 +179,11 @@ object CompanionCarOrders {
         order: CompanionCloud.Order,
         tempC: Int = 22,
         mode: CompanionCloud.ClimateMode = CompanionCloud.ClimateMode.AUTO,
+        openPct: Int = CompanionCloud.WINDOW_VENT_PCT,
     ): Boolean {
         val app = ctx.applicationContext
         if (order != CompanionCloud.Order.LOCK && order != CompanionCloud.Order.UNLOCK) {
-            val ok = CompanionCloud.sendSync(app, order, tempC, mode)
+            val ok = CompanionCloud.sendSync(app, order, tempC, mode, openPct)
             if (order == CompanionCloud.Order.CLIMATE_ON || order == CompanionCloud.Order.CLIMATE_OFF || order == CompanionCloud.Order.DEFROST) {
                 noteClimateOrder(app, order, mode)
             }

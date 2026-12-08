@@ -21,14 +21,29 @@ object MapsCardReader {
     data class Pt(val x: Float, val y: Float)
 
     data class DestinationCard(val name: String, val address: String, val summary: String) {
-        /** What the geocoder gets: the address when there is one («Casa» alone finds nothing). */
-        val query: String get() = address.ifBlank { name }
+        /**
+         * What the geocoder gets: the address when there is one («Casa» alone finds nothing); when the first line is
+         * already the street (no name: «C. del Talco, 12» / «Villaverde» / «28021 Madrid»), street and town together.
+         */
+        val query: String get() = when {
+            address.isBlank() -> name
+            name.any { it.isDigit() } -> "$name, $address"
+            else -> address
+        }
     }
 
-    // «2,3 km · 13:48» in the bottom card while guiding.
-    private val ETA_LINE = Regex("""\d+(?:[.,]\d+)?\s*(?:km|m|mi)\s*[·•.]\s*\d{1,2}[:.]\d{2}""", RegexOption.IGNORE_CASE)
-    // «4 min · 2,3 km» / «1 h 20 min · 120 km» in the destination card.
-    private val SUMMARY_LINE = Regex("""\d+\s*(?:h|min).*[·•].*\d+(?:[.,]\d+)?\s*(?:km|m|mi)\b""", RegexOption.IGNORE_CASE)
+    // «2,3 km · 13:48» in the bottom card while guiding. Text recognition reads the «·» as «·», «•», «.», «-» or
+    // nothing (08/12 in the car: «No he podido leer la ruta» with «35 km · 11:02» on screen).
+    private val ETA_LINE = Regex("""\d+(?:[.,]\d+)?\s*(?:km|m|mi)\s*[·•.\-–—|]?\s*\d{1,2}[:.]\d{2}""", RegexOption.IGNORE_CASE)
+    // «4 min · 2,3 km» / «1 h 20 min · 120 km» / «28 min · 35 km» in the destination card, with any separator.
+    private val SUMMARY_LINE = Regex("""\d+\s*(?:h|min)\b.*?\d+(?:[.,]\d+)?\s*(?:km|m|mi)\b""", RegexOption.IGNORE_CASE)
+    // Lines of the card that are not the address: parking («P Fácil ›»), arrows and the close «X».
+    // 08/12 the «P» icon was dropped and «Fácil» ended up in the address: the parking difficulty words alone are out too.
+    private val NOT_ADDRESS = Regex(
+        """^(?:p\s+\S+\s*[›>]?|[›>x×]+|(?:p\s+)?(?:fácil|facil|media|medio|moderad[oa]|difícil|dificil|limitad[oa]|easy|medium|""" +
+            """moderate|limited|difficult|hard|leicht|mittel|schwierig|begrenzt|facile|difficile|limitat[oa]|médio)\s*[›>]?)$""",
+        RegexOption.IGNORE_CASE,
+    )
     private val ADD_STOP = Regex(
         "añadir parada|add stop|stopp hinzufügen|zwischenstopp|aggiungi tappa|aggiungi fermata|adicionar paragem|adicionar parada|ajouter un arrêt",
         RegexOption.IGNORE_CASE,
@@ -50,7 +65,7 @@ object MapsCardReader {
             .filter { it !== summary && it !== addStop }
             .filter { it.bottom <= summary.top + unit / 2 && it.top >= summary.top - unit * 10 }
             .filter { it.left >= minLeft && it.right <= maxRight }
-            .filter { it.text.trim().length > 1 }
+            .filter { it.text.trim().length > 1 && !NOT_ADDRESS.matches(it.text.trim()) }
             .sortedBy { it.top }
         if (above.isEmpty()) return null
         return DestinationCard(

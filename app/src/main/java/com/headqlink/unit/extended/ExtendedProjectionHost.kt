@@ -1219,9 +1219,9 @@ class ExtendedProjectionHost(
                     ),
                 )
             },
-            onFail = { _ ->
+            onFail = { why ->
                 mapsReadBtn?.text = "📍 Ruta de Maps"
-                Toast.makeText(context, "No he podido leer la ruta de Maps", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "No he podido leer la ruta de Maps\n${why.take(160)}", Toast.LENGTH_LONG).show()
             },
         ))
     }

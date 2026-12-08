@@ -40,7 +40,7 @@ class MapsOcrSession(cb: MapsCardReader.Callbacks) : MapsCardReader.Reader {
             }
             val eta = findEtaLine(lines)
             if (eta == null) {
-                fail("no Maps guidance card on screen (${lines.size} text lines)")
+                fail("no Maps guidance card on screen (${lines.size} text lines): ${lines.joinToString(" | ") { it.text }.take(400)}")
                 return@read
             }
             val unit = eta.height.coerceAtLeast(10)
@@ -66,17 +66,22 @@ class MapsOcrSession(cb: MapsCardReader.Callbacks) : MapsCardReader.Reader {
             val p = toContainer(view, bmp, button.x, button.y)
             AppLog.i("[QU-MapsRead] tapping route overview at bitmap ${button.x.toInt()},${button.y.toInt()} → screen ${p.x.toInt()},${p.y.toInt()}")
             tap(p.x, p.y)
-            main.postDelayed({
-                read { lines2, _, _ ->
-                    val card = parseDestinationCard(lines2)
-                    if (card == null) {
-                        fail("card not read after the tap: ${lines2.joinToString(" | ") { it.text }.take(400)}")
-                    } else {
-                        finish(card, closeCard = true)
-                    }
-                }
-            }, 1_400L)
+            readCardAfterTap(attempt = 1)
         }
+    }
+
+    /** The card slides in and Maps may take a moment: three looks, 1,2 s apart, before giving up. */
+    private fun readCardAfterTap(attempt: Int) {
+        main.postDelayed({
+            read { lines2, _, _ ->
+                val card = parseDestinationCard(lines2)
+                when {
+                    card != null -> finish(card, closeCard = true)
+                    attempt < 3 -> readCardAfterTap(attempt + 1)
+                    else -> fail("card not read after the tap: ${lines2.joinToString(" | ") { it.text }.take(400)}")
+                }
+            }
+        }, 1_200L)
     }
 
     private fun finish(card: DestinationCard, closeCard: Boolean) {

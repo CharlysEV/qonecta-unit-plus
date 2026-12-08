@@ -1189,6 +1189,18 @@ object CompanionBridgeHost {
         }
 
         // 4. Enriquecimiento opcional Cloud → C10 3D (puertas, maletero, TPMS, odómetro, clima, ETA carga)
+        // Official picture of the car and its exact model (B05, B10…) for the «Car status» card.
+        o.optJSONObject("carPhoto")?.let { cp ->
+            val b64 = cp.optString("b64")
+            if (b64.isNotEmpty() && b64.length <= com.headqlink.unit.extended.CarPhotoStore.MAX_PHOTO_BYTES * 4 / 3 + 8) {
+                runCatching { android.util.Base64.decode(b64, android.util.Base64.NO_WRAP) }.getOrNull()?.let {
+                    com.headqlink.unit.extended.CarPhotoStore.savePhoto(app, cp.optString("model"), it)
+                }
+            }
+        }
+        o.optJSONObject("cloudEnrich")?.optString("carModel")?.takeIf { it.isNotBlank() }?.let {
+            com.headqlink.unit.extended.CarPhotoStore.setModel(app, it)
+        }
         o.optJSONObject("cloudEnrich")?.let { ce ->
             val doors = BooleanArray(4)
             ce.optJSONArray("doors")?.let { arr ->

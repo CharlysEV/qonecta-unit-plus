@@ -303,6 +303,7 @@ object UnitDirectCloud {
             api.restore(session)
             val verAfterRestore = api.sessionVersion()
             val raw = api.status(saved.vin, saved.carType)
+            runCatching { com.headqlink.unit.extended.CarPhotoStore.setModel(app, saved.carType) }
             if (api.sessionVersion() != verAfterRestore || verAfterRestore != preVer) {
                 saved.session = api.session()
                 saved.deviceId = api.session()?.deviceId ?: saved.deviceId

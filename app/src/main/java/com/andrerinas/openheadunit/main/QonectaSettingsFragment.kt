@@ -710,6 +710,16 @@ class QonectaSettingsFragment : Fragment() {
                 flashSaved()
             }
             addDivider(card)
+            addSwitchRow(
+                card,
+                title = getString(R.string.qy_car_photo_c10_title),
+                subtitle = getString(R.string.qy_car_photo_c10_desc),
+                checked = settings.carPhotoOnC10,
+            ) { checked ->
+                settings.carPhotoOnC10 = checked
+                flashSaved()
+            }
+            addDivider(card)
             addSegmentedRow(
                 card,
                 title = getString(R.string.qx_ext_theme),

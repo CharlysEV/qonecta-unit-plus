@@ -471,6 +471,27 @@ class PlusWebView(
                     if (isYouTube(url) && ytQuality > 0) view?.evaluateJavascript(PlusWebScripts.youtubeQualityJs(ytQuality), null)
                 }
 
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url?.toString() ?: return false
+                    if (!StreamingUserAgent.isWebScheme(url)) {
+                        // A link to an app (Prime Video's «open in the app»…): follow its web page if it offers one,
+                        // otherwise stay on the current page instead of a blank one.
+                        val fallback = StreamingUserAgent.appLinkFallback(url)
+                        AppLog.i("PlusWeb: link to an app (${url.substringBefore(':')}) ${if (fallback != null) "-> its web page" else "ignored"}")
+                        if (fallback != null) view?.loadUrl(fallback)
+                        return true
+                    }
+                    if (!request.isForMainFrame) return false
+                    val wantDesktop = StreamingUserAgent.isPrimeVideo(url)
+                    if (wantDesktop != siteDesktop) {
+                        siteDesktop = wantDesktop
+                        applyUserAgent()
+                        view?.loadUrl(url)
+                        return true
+                    }
+                    return false
+                }
+
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                     if (this@PlusWebView.settings.webAdBlockEnabled && PlusAdBlocker.isBlockedUrl(request?.url?.toString())) {
                         val n = blockedCount.incrementAndGet()
@@ -521,6 +542,8 @@ class PlusWebView(
         w.onResume()
         w.resumeTimers()
         urlInput.setText(url)
+        siteDesktop = StreamingUserAgent.isPrimeVideo(url)
+        applyUserAgent()
         w.loadUrl(url)
     }
 
@@ -652,9 +675,12 @@ class PlusWebView(
         return host == "youtu.be" || host.endsWith("youtube.com")
     }
 
+    /** The page asks for a computer browser even with the 🖥 button off (Prime Video, #144). */
+    private var siteDesktop = false
+
     private fun applyUserAgent() {
         val w = webView ?: return
-        w.settings.userAgentString = if (desktopMode) {
+        w.settings.userAgentString = if (desktopMode || siteDesktop) {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         } else {
             WebSettings.getDefaultUserAgent(context)
