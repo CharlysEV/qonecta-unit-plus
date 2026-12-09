@@ -613,6 +613,8 @@ class PlusTvView(
         }
         wv.visibility = View.VISIBLE
         wv.onResume()
+        // Si otra pestaña dejó congeladas las WebView (pauseTimers es global), la web del canal se quedaba en negro.
+        com.headqlink.unit.extended.WebViewTimers.set("tv", true, wv)
         wv.loadUrl(pageUrl)
         com.andrerinas.openheadunit.utils.AppLog.i("[QU-Tv] official web channel opened: ${android.net.Uri.parse(pageUrl).host}")
     }
@@ -622,6 +624,7 @@ class PlusTvView(
         runCatching {
             wv.loadUrl("about:blank")
             wv.onPause()
+            com.headqlink.unit.extended.WebViewTimers.set("tv", false, wv)
         }
         wv.visibility = View.GONE
     }
@@ -630,6 +633,7 @@ class PlusTvView(
         val wv = webPlayer ?: return
         webPlayer = null
         runCatching {
+            com.headqlink.unit.extended.WebViewTimers.set("tv", false, wv)
             wv.loadUrl("about:blank")
             playerCard.removeView(wv)
             wv.destroy()

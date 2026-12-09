@@ -164,7 +164,7 @@ class PlusHomeAssistantView(
         visible = true
         if (showingLovelace) {
             lovelaceWebView?.onResume()
-            lovelaceWebView?.resumeTimers()
+            com.headqlink.unit.extended.WebViewTimers.set("ha", true, lovelaceWebView)
         } else if (isConfigured()) {
             fetchStatesAsync()
             mainHandler.removeCallbacks(pollRunnable)
@@ -176,12 +176,13 @@ class PlusHomeAssistantView(
         visible = false
         mainHandler.removeCallbacks(pollRunnable)
         lovelaceWebView?.onPause()
-        lovelaceWebView?.pauseTimers()
+        com.headqlink.unit.extended.WebViewTimers.set("ha", false, lovelaceWebView)
     }
 
     fun destroy() {
         destroyed = true
         visible = false
+        com.headqlink.unit.extended.WebViewTimers.set("ha", false, null)
         mainHandler.removeCallbacksAndMessages(null)
         ioExecutor.shutdownNow()
         val w = lovelaceWebView ?: return
@@ -219,7 +220,7 @@ class PlusHomeAssistantView(
             val w = ensureLovelaceWebView()
             w.visibility = View.VISIBLE
             w.onResume()
-            w.resumeTimers()
+            com.headqlink.unit.extended.WebViewTimers.set("ha", true, w)
             w.loadUrl(settings.haUrl)
             modeToggleBtn.text = context.getString(R.string.qy_ha_cards)
         } else {

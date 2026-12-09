@@ -888,18 +888,19 @@ class CarRouteTabView(
         if (showMapMode) {
             ensureMapWebView()
             mapWebView?.onResume()
-            mapWebView?.resumeTimers()
+            WebViewTimers.set("route", true, mapWebView)
             if (mapReady && pendingMapJson != null) pushMapData(pendingMapJson!!)
         }
     }
 
     fun pauseMap() {
         mapWebView?.onPause()
-        mapWebView?.pauseTimers()
+        WebViewTimers.set("route", false, mapWebView)
     }
 
     fun destroyMap() {
         destroyed = true
+        WebViewTimers.set("route", false, null)
         ioExecutor.shutdownNow()
         val w = mapWebView ?: return
         mapWebView = null

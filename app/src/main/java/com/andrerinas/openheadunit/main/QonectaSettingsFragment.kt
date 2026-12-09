@@ -1720,6 +1720,25 @@ class QonectaSettingsFragment : Fragment() {
                 showAudioOffsetsDialog()
             }
             addDivider(card)
+            // #143: the driver picks how much music is held in reserve on wireless AA.
+            val cushionSteps = com.andrerinas.openheadunit.aap.AapAudio.WIRELESS_CUSHION_STEPS_MS
+            addSegmentedRow(
+                card,
+                title = getString(R.string.qu_set_wifi_cushion),
+                subtitle = getString(R.string.qu_set_wifi_cushion_hint),
+                options = cushionSteps.map { ms ->
+                    when {
+                        ms < 0 -> getString(R.string.qu_set_wifi_cushion_auto)
+                        ms == 0 -> "0"
+                        else -> java.text.DecimalFormat("0.#").format(ms / 1000.0) + " s"
+                    }
+                },
+                selectedIndex = cushionSteps.indexOf(settings.wirelessMediaCushionMs).coerceAtLeast(0),
+            ) { idx ->
+                settings.wirelessMediaCushionMs = cushionSteps[idx]
+                flashSaved(reconnectNeeded = true)
+            }
+            addDivider(card)
             addSwitchRow(
                 card,
                 title = getString(R.string.enable_audio_sink),

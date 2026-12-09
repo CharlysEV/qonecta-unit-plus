@@ -230,7 +230,7 @@ class PlusWebView(
                 alt?.setActive(true)
             } else {
                 webView?.onResume()
-                webView?.resumeTimers()
+                com.headqlink.unit.extended.WebViewTimers.set("web", true, webView)
             }
         }
     }
@@ -238,7 +238,7 @@ class PlusWebView(
     fun onHidden() {
         exitFullscreen()
         webView?.onPause()
-        webView?.pauseTimers()
+        com.headqlink.unit.extended.WebViewTimers.set("web", false, webView)
         alt?.setActive(false)
     }
 
@@ -257,6 +257,7 @@ class PlusWebView(
     fun destroy() {
         exitFullscreen()
         destroyed = true
+        com.headqlink.unit.extended.WebViewTimers.set("web", false, null)
         alt?.let { e ->
             alt = null
             contentHost.removeView(e.view)
@@ -540,7 +541,7 @@ class PlusWebView(
         val w = ensureWebView()
         w.visibility = View.VISIBLE
         w.onResume()
-        w.resumeTimers()
+        com.headqlink.unit.extended.WebViewTimers.set("web", true, w)
         urlInput.setText(url)
         siteDesktop = StreamingUserAgent.isPrimeVideo(url)
         applyUserAgent()

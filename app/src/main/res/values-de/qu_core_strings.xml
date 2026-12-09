@@ -413,4 +413,7 @@
     <string name="qu_set_hub_qr_title">Qonecta Hub Portal</string>
     <string name="qu_set_hub_qr_sub">Downloads, Betas &amp; Releases</string>
     <string name="core_live_phone_silent_repair">%1$s ist per Bluetooth verbunden, aber sein Android Auto antwortet nicht. Einmalig: Auf dem Handy dieses Auto in Bluetooth entfernen und bei geöffnetem Qonecta Unit neu koppeln. Prüfe außerdem, ob kabelloses Android Auto in den Android-Auto-Einstellungen des Handys aktiviert ist.</string>
+    <string name="qu_set_wifi_cushion">Musikpuffer über WLAN</string>
+    <string name="qu_set_wifi_cushion_hint">Sekunden Musik als Reserve bei kabellosem Android Auto. Mehr = weniger Aussetzer; weniger = Musik reagiert schneller (Pause, Weiter, Navigationsansage). Auto lässt 2 s.</string>
+    <string name="qu_set_wifi_cushion_auto">Auto</string>
 </resources>

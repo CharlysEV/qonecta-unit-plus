@@ -1063,6 +1063,14 @@ class Settings(private val context: Context) {
         get() = (context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager)
             .defaultDisplay.refreshRate
 
+    /**
+     * Music cushion on wireless Android Auto chosen by the driver (#143), in ms; -1 = Auto (2 s, 2.4 s while the
+     * Wi‑Fi coexistence warning is up). Less cushion = the music answers sooner, more = fewer dropouts.
+     */
+    var wirelessMediaCushionMs: Int
+        get() = prefs.getInt("wireless-media-cushion-ms", -1)
+        set(value) { prefs.edit().putInt("wireless-media-cushion-ms", value).apply() }
+
     var staticAudioFocus: Boolean
         get() = prefs.getBoolean("static-audio-focus", false)
         set(value) { prefs.edit().putBoolean("static-audio-focus", value).apply() }

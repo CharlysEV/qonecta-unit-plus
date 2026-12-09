@@ -187,6 +187,7 @@ class Car3dHostView(
         }
         webView?.let { w ->
             runCatching { w.onResume() }
+            WebViewTimers.set("car3d", true, w)
             if (ready3d) {
                 pushStateTo3d(force = false)
             }
@@ -198,6 +199,7 @@ class Car3dHostView(
         webView?.let { w ->
             runCatching { w.onPause() }
         }
+        WebViewTimers.set("car3d", false, webView)
     }
 
     fun destroy3d() {
@@ -205,6 +207,7 @@ class Car3dHostView(
         destroyed = true
         paused = true
         ready3d = false
+        WebViewTimers.set("car3d", false, null)
         val w = webView
         webView = null
         if (w != null) {

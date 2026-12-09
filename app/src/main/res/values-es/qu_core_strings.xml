@@ -415,4 +415,7 @@
     <string name="qu_set_hub_qr_title">Portal Qonecta Hub</string>
     <string name="qu_set_hub_qr_sub">Descargas, betas y novedades</string>
     <string name="core_live_phone_silent_repair">%1$s está conectado por Bluetooth, pero su Android Auto no responde. Hazlo una sola vez: en el móvil, olvida este coche en Bluetooth y vuelve a vincularlo con Qonecta Unit abierta. Comprueba también que Android Auto inalámbrico está activado en los ajustes de Android Auto del móvil.</string>
+    <string name="qu_set_wifi_cushion">Colchón de la música por Wi‑Fi</string>
+    <string name="qu_set_wifi_cushion_hint">Segundos de música guardados de reserva en Android Auto inalámbrico. Más = menos cortes; menos = la música responde antes (pausa, saltar, voz del navegador). Auto deja 2 s.</string>
+    <string name="qu_set_wifi_cushion_auto">Auto</string>
 </resources>
