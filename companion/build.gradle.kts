@@ -16,8 +16,8 @@ android {
         applicationId = "com.headqlink.unit.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 65
-        versionName = "0.2.48"
+        versionCode = 66
+        versionName = "0.2.49"
         setProperty("archivesBaseName", "QonectaUnitCompanion_${versionName}")
     }
 

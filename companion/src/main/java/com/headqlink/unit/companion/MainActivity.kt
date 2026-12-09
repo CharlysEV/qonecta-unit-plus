@@ -90,8 +90,9 @@ class MainActivity : Activity() {
         // time made it jump up and down and closed the keyboard of the PIN field. Only when something visible changes.
         val key = s.copy(dataRequestsServed = 0, lastDataHost = "", lastRoute = "")
         if (key != lastStateKey) {
+            val prev = lastStateKey
             lastStateKey = key
-            render()
+            if (!updateBridgeStatusInPlace(prev, key)) render()
         }
     }
     private val cloudListener: (CompanionCloud.Snapshot) -> Unit = { snap ->
@@ -462,6 +463,91 @@ class MainActivity : Activity() {
     // Pestaña 🔗 Conexión (limpia, amigable y sin opciones caducas ni OTA)
     // ------------------------------------------------------------------------------------------
 
+    private fun bridgeMeta(s: BridgeState.Snapshot): String = buildList {
+        if (s.transport.isNotBlank()) add(s.transport)
+        if (s.carAppVersion.isNotBlank()) add("Qonecta Unit v${s.carAppVersion}")
+    }.joinToString("  ·  ")
+
+    private fun bridgeDetailIsError(d: String): Boolean =
+        d.contains("⚠️") || d.contains("incorrecto", true) ||
+            d.contains("rechazó", true) || d.contains("no dejó", true) ||
+            d.contains("no está esperando", true) || d.contains("no reconoce", true) ||
+            d.contains("Elige el Bluetooth", true) || d.contains("blocked", true) ||
+            d.contains("rejected", true)
+
+    /** Views of the bridge state in the «Tu coche» card (Connection tab), for in-place updates while searching. */
+    private var statusTitleView: TextView? = null
+    private var statusMetaView: TextView? = null
+    private var statusDetailView: TextView? = null
+
+    /**
+     * #122: while pairing or searching, the bridge goes SEARCHING → CONNECTING → SEARCHING every few seconds. Repainting
+     * the whole screen each time made it jump up and down and threw away the PIN field (and its keyboard). Between those
+     * phases only the texts of the state card change, so they are changed in place. false: a full repaint is needed.
+     */
+    private fun updateBridgeStatusInPlace(prev: BridgeState.Snapshot?, s: BridgeState.Snapshot): Boolean {
+        if (!BridgeStatusRefresh.onlyTextsChange(prev, s)) return false
+        if (activeTab != TAB_CONNECT) return true
+        val title = statusTitleView ?: return false
+        val meta = statusMetaView ?: return false
+        val detail = statusDetailView ?: return false
+        if (!title.isAttachedToWindow) return false
+        val (t, c) = bridgeStatusTitle(s)
+        title.text = t
+        title.setTextColor(c)
+        val m = bridgeMeta(s)
+        meta.text = m
+        meta.visibility = if (m.isEmpty()) View.GONE else View.VISIBLE
+        val isErr = bridgeDetailIsError(s.detail)
+        detail.text = s.detail
+        detail.setTextColor(if (isErr) WARN else DIM)
+        detail.typeface = if (isErr) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
+        return true
+    }
+
+    /** Title and colour of the bridge state in the «Tu coche» card (also updated in place while searching, #122). */
+    private fun bridgeStatusTitle(s: BridgeState.Snapshot): Pair<String, Int> {
+        val defaultCarLabel = tr("tu Leapmotor C10", "your Leapmotor C10", "deinem Leapmotor C10", "la tua Leapmotor C10", "o teu Leapmotor C10")
+        val carDisplay = s.carName.ifBlank { prefs.carName ?: prefs.carBtName ?: defaultCarLabel }
+        return when (s.phase) {
+            BridgeState.Phase.CONNECTED -> tr(
+                "🟢 Conectado con $carDisplay",
+                "🟢 Connected to $carDisplay",
+                "🟢 Verbunden mit $carDisplay",
+                "🟢 Ligado a $carDisplay",
+            ) to OK
+            BridgeState.Phase.CONNECTING -> tr(
+                "🔵 Conectando con $carDisplay…",
+                "🔵 Connecting to $carDisplay…",
+                "🔵 Verbinde mit $carDisplay…",
+                "🔵 A ligar a $carDisplay…",
+            ) to ACCENT
+            BridgeState.Phase.PAIRING -> tr(
+                "🔵 Emparejando con tu coche…",
+                "🔵 Pairing with your car…",
+                "🔵 Kopple mit deinem Fahrzeug…",
+                "🔵 A emparelhar com o carro…",
+            ) to ACCENT
+            BridgeState.Phase.SEARCHING -> tr(
+                "🟡 Buscando el coche…",
+                "🟡 Looking for your car…",
+                "🟡 Suche nach dem Fahrzeug…",
+                "🟡 À procura do carro…",
+            ) to WARN
+            BridgeState.Phase.STOPPED -> when {
+                !prefs.isPaired -> tr("🚗 Vincula tu Leapmotor C10", "🚗 Pair your Leapmotor C10", "🚗 Leapmotor C10 koppeln", "🚗 Associa la tua Leapmotor C10", "🚗 Emparelha o teu Leapmotor C10") to ACCENT
+                prefs.enabled && prefs.bluetoothTriggeredScan && prefs.useBluetooth -> tr(
+                    "🔵 En espera del Bluetooth del coche",
+                    "🔵 Waiting for car Bluetooth",
+                    "🔵 Warte auf Fahrzeug-Bluetooth",
+                    "🔵 In attesa del Bluetooth auto",
+                    "🔵 À espera do Bluetooth do carro",
+                ) to ACCENT
+                else -> tr("⚪ En espera", "⚪ Standby", "⚪ Bereitschaft", "⚪ In attesa", "⚪ Em espera") to FAINT
+            }
+        }
+    }
+
     private fun renderConnectTab() {
         val s = BridgeState.current
         val appVer = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "0.2.10"
@@ -522,64 +608,22 @@ class MainActivity : Activity() {
         // TARJETA 1 · TU COCHE (ESTADO · TRANSPORTE · VINCULACIÓN)
         // ======================================================================================
         root.addView(card().apply {
-            val defaultCarLabel = tr("tu Leapmotor C10", "your Leapmotor C10", "deinem Leapmotor C10", "la tua Leapmotor C10", "o teu Leapmotor C10")
-            val carDisplay = s.carName.ifBlank { prefs.carName ?: prefs.carBtName ?: defaultCarLabel }
-            val (statusTitle, statusColor) = when (s.phase) {
-                BridgeState.Phase.CONNECTED -> tr(
-                    "🟢 Conectado con $carDisplay",
-                    "🟢 Connected to $carDisplay",
-                    "🟢 Verbunden mit $carDisplay",
-                    "🟢 Ligado a $carDisplay",
-                ) to OK
-                BridgeState.Phase.CONNECTING -> tr(
-                    "🔵 Conectando con $carDisplay…",
-                    "🔵 Connecting to $carDisplay…",
-                    "🔵 Verbinde mit $carDisplay…",
-                    "🔵 A ligar a $carDisplay…",
-                ) to ACCENT
-                BridgeState.Phase.PAIRING -> tr(
-                    "🔵 Emparejando con tu coche…",
-                    "🔵 Pairing with your car…",
-                    "🔵 Kopple mit deinem Fahrzeug…",
-                    "🔵 A emparelhar com o carro…",
-                ) to ACCENT
-                BridgeState.Phase.SEARCHING -> tr(
-                    "🟡 Buscando el coche…",
-                    "🟡 Looking for your car…",
-                    "🟡 Suche nach dem Fahrzeug…",
-                    "🟡 À procura do carro…",
-                ) to WARN
-                BridgeState.Phase.STOPPED -> when {
-                    !prefs.isPaired -> tr("🚗 Vincula tu Leapmotor C10", "🚗 Pair your Leapmotor C10", "🚗 Leapmotor C10 koppeln", "🚗 Associa la tua Leapmotor C10", "🚗 Emparelha o teu Leapmotor C10") to ACCENT
-                    prefs.enabled && prefs.bluetoothTriggeredScan && prefs.useBluetooth -> tr(
-                        "🔵 En espera del Bluetooth del coche",
-                        "🔵 Waiting for car Bluetooth",
-                        "🔵 Warte auf Fahrzeug-Bluetooth",
-                        "🔵 In attesa del Bluetooth auto",
-                        "🔵 À espera do Bluetooth do carro",
-                    ) to ACCENT
-                    else -> tr("⚪ En espera", "⚪ Standby", "⚪ Bereitschaft", "⚪ In attesa", "⚪ Em espera") to FAINT
-                }
-            }
-            addView(text(statusTitle, 18.5f, statusColor, bold = true))
+            val (statusTitle, statusColor) = bridgeStatusTitle(s)
+            addView(text(statusTitle, 18.5f, statusColor, bold = true).also { statusTitleView = it })
 
-            val metaParts = buildList {
-                if (s.transport.isNotBlank()) add(s.transport)
-                if (s.carAppVersion.isNotBlank()) add("Qonecta Unit v${s.carAppVersion}")
-            }
-            if (metaParts.isNotEmpty()) {
-                addView(text(metaParts.joinToString("  ·  "), 13f, ACCENT, bold = true).apply {
-                    setPadding(0, dp(3), 0, 0)
-                })
-            }
+            val meta = bridgeMeta(s)
+            // Siempre está (oculta si no hay nada): al buscar el coche se cambia sin repintar la pestaña (#122).
+            addView(text(meta, 13f, ACCENT, bold = true).apply {
+                setPadding(0, dp(3), 0, 0)
+                visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+                statusMetaView = this
+            })
+            statusDetailView = null
             if (s.detail.isNotBlank()) {
-                val isErr = s.detail.contains("⚠️") || s.detail.contains("incorrecto", true) ||
-                    s.detail.contains("rechazó", true) || s.detail.contains("no dejó", true) ||
-                    s.detail.contains("no está esperando", true) || s.detail.contains("no reconoce", true) ||
-                    s.detail.contains("Elige el Bluetooth", true) || s.detail.contains("blocked", true) ||
-                    s.detail.contains("rejected", true)
+                val isErr = bridgeDetailIsError(s.detail)
                 addView(text(s.detail, 13f, if (isErr) WARN else DIM, bold = isErr).apply {
                     setPadding(0, dp(5), 0, 0)
+                    statusDetailView = this
                 })
             } else if (!prefs.isPaired) {
                 addView(text(

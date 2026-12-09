@@ -968,8 +968,18 @@ class BridgeService : Service() {
         return if (prefs.bluetoothTriggeredScan && prefs.useBluetooth) START_NOT_STICKY else START_STICKY
     }
 
+    /** Hands the hint to [keep] (the loop keeps showing it) and returns it. */
+    private inline fun stickyHint(hint: String, keep: (String) -> Unit): String {
+        keep(hint)
+        return hint
+    }
+
     private fun loop() {
         var backoffMs = 2_500L
+        // #122: once a search attempt has failed with a hint («pick your car's Bluetooth…»), the hint stays. Before, every
+        // attempt put «Searching…» back and the failure the hint again: one line, two lines, one line… and the screen
+        // below jumped up and down every few seconds.
+        var stickyDetail: String? = null
         while (running) {
             if (wakeUpRequested) {
                 wakeUpRequested = false
@@ -1031,7 +1041,7 @@ class BridgeService : Service() {
                 it.copy(
                     phase = if (code != null) BridgeState.Phase.PAIRING else BridgeState.Phase.SEARCHING,
                     transport = "",
-                    detail = searchDetail,
+                    detail = stickyDetail ?: searchDetail,
                 )
             }
             notifyText(
@@ -1050,23 +1060,23 @@ class BridgeService : Service() {
                 if (!useWifi && useBt && prefs.carBtAddress.isNullOrBlank()) {
                     BridgeState.update {
                         it.copy(
-                            detail = tr(
+                            detail = stickyHint(tr(
                                 "Modo Solo Bluetooth: elige el Bluetooth de tu C10 en «Conexión» o abre Qonecta Unit en el coche.",
                                 "Bluetooth-Only mode: pick your C10 Bluetooth in «Connection» or open Qonecta Unit in the car.",
                                 "Nur-Bluetooth-Modus: Wähle das C10-Bluetooth unter «Verbindung» oder öffne Qonecta Unit im Fahrzeug.",
                                 "Modo Só Bluetooth: escolhe o Bluetooth do teu C10 em «Ligação» ou abre o Qonecta Unit no carro.",
-                            )
+                            )) { stickyDetail = it },
                         )
                     }
                 } else if (code != null && prefs.carBtAddress.isNullOrBlank()) {
                     BridgeState.update {
                         it.copy(
-                            detail = tr(
+                            detail = stickyHint(tr(
                                 "Elige el Bluetooth de tu coche arriba o conecta el Wi-Fi del coche.",
                                 "Select your car's Bluetooth above or connect to the car's Wi-Fi.",
                                 "Wähle oben das Fahrzeug-Bluetooth oder verbinde dich mit dem Fahrzeug-WLAN.",
                                 "Escolhe o Bluetooth do teu carro acima ou liga-te ao Wi-Fi do carro.",
-                            )
+                            )) { stickyDetail = it },
                         )
                     }
                 }
@@ -1121,6 +1131,7 @@ class BridgeService : Service() {
                 continue
             }
             backoffMs = 2_500L
+            stickyDetail = null
             BridgeState.update {
                 it.copy(
                     phase = BridgeState.Phase.CONNECTING,

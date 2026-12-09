@@ -432,8 +432,20 @@ final class CarCloudSession {
         saved = null;
         refreshFailedAtMs = 0;
         LeapApi a = newApi(st, deviceId);
-        a.login(email, password);
-        List<LeapApi.Vehicle> cars = a.vehicles();
+        // Cada paso, con lo que contestó la nube, al log: «No se pudo entrar: Error occurred» no dice en cuál falló.
+        try {
+            a.login(email, password);
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            L.w("nube Leapmotor: falla el paso «login»: " + loginStepError(e));
+            throw e;
+        }
+        List<LeapApi.Vehicle> cars;
+        try {
+            cars = a.vehicles();
+        } catch (IOException | RuntimeException e) {
+            L.w("nube Leapmotor: entra, pero falla el paso «lista de coches»: " + loginStepError(e));
+            throw e;
+        }
         CarCloudStore.Saved s = new CarCloudStore.Saved();
         s.session = a.session();
         s.email = email.trim();
@@ -449,6 +461,12 @@ final class CarCloudSession {
                 + (cars.size() == 1 ? ", modelo " + cars.get(0).carType : ""));
         CarCloud.settingsChanged();
         return cars;
+    }
+
+    /** Para el log: la clase y el mensaje (los de la nube ya traen HTTP y código; no llevan datos de la cuenta). */
+    static String loginStepError(Throwable e) {
+        String m = e.getMessage();
+        return e.getClass().getSimpleName() + (m == null || m.isEmpty() ? "" : " (" + m + ")");
     }
 
     /** Coches de la cuenta (para elegir otro). */
