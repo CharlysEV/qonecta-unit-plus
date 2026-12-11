@@ -103,6 +103,13 @@ object ClusterMapController {
 
     private var activityRef: WeakReference<ClusterMapActivity>? = null
 
+    /** #161: position or soft edges changed in Settings: move the map on the cluster now (CarPlay sees it at once). */
+    fun refreshLayout() {
+        val a = activityRef?.get() ?: return
+        if (a.isFinishing || a.isDestroyed) return
+        a.runOnUiThread { a.updateSurfacePosition() }
+    }
+
     @Volatile
     private var autoSdkBinder: IBinder? = null
 

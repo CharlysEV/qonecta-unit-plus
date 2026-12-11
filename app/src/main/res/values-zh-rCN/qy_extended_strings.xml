@@ -28,7 +28,7 @@
     <string name="qy_kar_size_xxl">🔤 歌词:XXL</string>
     <string name="qy_kar_two_lines">🚗 两行大字</string>
     <string name="qy_kar_no_lyrics">🔍 LRCLIB 上没有《%1$s》的歌词。请在上方以“歌手 - 歌名”搜索。</string>
-    <string name="qy_kar_idle">🎵 在 Android Auto / CarPlay / Qonecta 收音机中播放音乐,或在上方选择歌曲查看大字歌词。</string>
+    <string name="qy_kar_idle">🎵 在 Android Auto、CarPlay 或 Qonecta 收音机中播放音乐，大字歌词就会显示在这里。</string>
     <string name="qy_kar_instrumental">🎹 纯音乐</string>
     <string name="qy_kar_intro">🎵 前奏(还有 %1$s 秒)  ·  轻点任意一行或“⏭ 跳过前奏”立即开唱</string>
     <string name="qy_tv_big">⤢ 放大</string>
@@ -152,7 +152,6 @@
     <string name="qy_usb_switch_msg">你在 Wi-Fi 连接或模式开启时用 USB 连接了手机。\n\n为避免干扰和卡顿,要关闭 Wi-Fi 连接并改用 USB 数据线吗?</string>
     <string name="qy_usb_switch_btn">🔌 关闭 Wi-Fi 并使用 USB 数据线</string>
     <string name="qy_web_yt">视频 · 音乐</string>
-    <string name="qy_web_netflix">剧集和电影</string>
     <string name="qy_web_disney">电影 · 家庭</string>
     <string name="qy_web_twitch">直播</string>
     <string name="qy_web_spotify">音乐 · 播客</string>
@@ -167,6 +166,7 @@
     <string name="qy_web_resume">⏯ 从上次位置继续 · %1$s</string>
     <string name="qy_ha_cards">🧩 卡片</string>
     <string name="qy_ha_token_hint">长期访问令牌(Home Assistant)</string>
+    <string name="qy_ha_url_help">Home Assistant 云、家庭网络或 Tailscale（http://100.x.y.z:8123）：车机能访问到的任何地址都可以。</string>
     <string name="qy_ha_connected">● 已连接 · %1$s 个设备</string>
     <string name="qy_ha_failed">⚠️ 无法连接到 Home Assistant</string>
     <string name="qy_np_back">🌙 Night Panel · 轻点返回</string>
@@ -216,4 +216,23 @@
         <item>左后</item>
         <item>右后</item>
     </string-array>
+    <string name="qy_price_title">能源价格</string>
+    <string name="qy_price_help">用于计算充电费用和路线中充电站的费用。使用 Companion 时会与手机同步：以最后一次修改为准。</string>
+    <string name="qy_price_home">家用（€/kWh）</string>
+    <string name="qy_price_fast">快充（€/kWh）</string>
+    <string name="qy_price_mode">使用的价格</string>
+    <string name="qy_price_mode_home">家用</string>
+    <string name="qy_price_mode_fast">快充</string>
+    <string name="qy_price_mode_mixed">混合（70% 家用，30% 快充）</string>
+    <string name="qy_price_sub" formatted="true">家用 %1$s · 快充 %2$s €/kWh</string>
+    <string name="qy_price_edit">编辑</string>
+    <string name="qy_price_invalid">价格无效</string>
+    <string name="qy_web_fav_add">＋ 添加</string>
+    <string name="qy_web_fav_hint">长按快捷方式即可删除</string>
+    <string name="qy_web_fav_new">新快捷方式</string>
+    <string name="qy_web_fav_name">名称（可选）</string>
+    <string name="qy_web_fav_url">网址（例如 bilibili.com）</string>
+    <string name="qy_web_fav_remove" formatted="true">要从快捷方式中删除「%1$s」吗？</string>
+    <string name="qy_web_fav_restore">恢复默认</string>
+    <string name="qy_web_fav_bad">网址无效</string>
 </resources>

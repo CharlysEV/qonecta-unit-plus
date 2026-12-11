@@ -36,6 +36,8 @@ object PanelLook {
         AccentPreset("cyber_violet", "Violeta Neón", 0xFFB69CFF.toInt(), 0xFFF472B6.toInt(), 0xFF1F093D.toInt(), 0xFF34165E.toInt(), 0xFF7C3AED.toInt(), 0xFFDB2777.toInt()),
         AccentPreset("luxury_gold", "Oro Design C10", 0xFFF59E0B.toInt(), 0xFFFDE68A.toInt(), 0xFF271500.toInt(), 0xFF3E2406.toInt(), 0xFFB45309.toInt(), 0xFFD97706.toInt()),
         AccentPreset("arctic_ice", "Glaciar Ártico", 0xFF22D3EE.toInt(), 0xFFA5F3FC.toInt(), 0xFF042630.toInt(), 0xFF0B3B49.toInt(), 0xFF0E7490.toInt(), 0xFF0891B2.toInt()),
+        // Sin color: casi blanco sobre grises neutros (el tema «Sobrio»); el color queda para los estados.
+        AccentPreset("graphite", "Grafito", 0xFFE4E4E7.toInt(), 0xFFA1A1AA.toInt(), 0xFF111113.toInt(), 0xFF27272A.toInt(), 0xFF3F3F46.toInt(), 0xFF71717A.toInt()),
     )
 
     /** The 16 panel colours of v0.1.6 (CarTheme.PANEL_COLORS). */
@@ -67,6 +69,7 @@ object PanelLook {
         "cyber_violet" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_acc_cyber_violet)
         "luxury_gold" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_acc_luxury_gold)
         "arctic_ice" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_acc_arctic_ice)
+        "graphite" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_acc_graphite)
         else -> p.label
     }
 

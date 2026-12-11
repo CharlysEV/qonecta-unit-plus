@@ -2956,7 +2956,16 @@ class CarPlayHostActivity : ComponentActivity() {
         // DriverRailLayout.split: the panel takes 48 % of the stage, at least 520 px).
         cpSplitAreaSurfaceW = 0
         cpSplitAreaShown = 0
-        val splitAreaCanvasW: Int? = if (cpSplitAreasEnabled && !extendedSplitActive && extendedHost != null) {
+        val clusterMapOn = runCatching {
+            com.andrerinas.openheadunit.App.provide(this).settings.clusterMapEnabled &&
+                com.andrerinas.openheadunit.cluster.ClusterMapController.hasClusterDisplay(this)
+        }.getOrDefault(false)
+        if (cpSplitAreasEnabled && clusterMapOn) {
+            appendLog("[CP-Split] split view area off: the instrument cluster map is on, and the iPhone drops it with two areas")
+        }
+        val splitAreaCanvasW: Int? = if (
+            CarPlayViewAreaPolicy.splitAreas(cpSplitAreasEnabled, extendedSplitActive, extendedHost != null, clusterMapOn)
+        ) {
             val panelW = kotlin.math.max(Math.round(size.width * 0.48f), 520)
             val stageW = size.width - panelW
             if (stageW >= 520) {
@@ -3282,7 +3291,10 @@ class CarPlayHostActivity : ComponentActivity() {
             }
 
             override fun onDebugLog(message: String) {
-                if (DiagnosticRedactor.redact(message) == null) return
+                val redacted = DiagnosticRedactor.redact(message) ?: return
+                // Also into the app's report: the steps of a CarPlay connection (iPhone found, permission
+                // asked, granted or refused...) were only in this screen's own log (forum #161).
+                if (!message.startsWith(PROTOCOL_TRACE_PREFIX)) runCatching { AppLog.i("[CarPlay] $redacted") }
                 runOnUiThread {
                     if (controllerGeneration != restartGeneration) {
                         return@runOnUiThread

@@ -6,10 +6,10 @@
     <item name="ql_tag_base_height" type="id" />
     <item name="ql_tag_base_corner" type="id" />
     <item name="ql_tag_bg_corner" type="id" />
+    <item name="ql_tag_neutral_bg" type="id" />
     <item name="ql_tag_base_label" type="id" />
     <item name="ql_tag_hidden_by_home" type="id" />
     <item name="ql_tag_base_bg_alpha" type="id" />
     <item name="ql_tag_skip" type="id" />
-    <item name="ql_tag_fit_natural_px" type="id" />
-    <item name="ql_tag_fit_last_px" type="id" />
+    <item name="ql_tag_zoom" type="id" />
 </resources>

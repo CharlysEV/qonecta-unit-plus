@@ -49,7 +49,7 @@ class HomeEditOverlay(
     private fun dpi(v: Int) = (v * density).roundToInt()
 
     private val accent = LookApplier.accent(context)
-    private val textColor = ContextCompat.getColor(context, R.color.hql_text)
+    private val textColor = LookApplier.tone(ContextCompat.getColor(context, R.color.hql_text))
 
     private val scrim = Paint().apply { color = 0x40000000 }
     private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -61,9 +61,10 @@ class HomeEditOverlay(
         color = 0x99FFFFFF.toInt()
         pathEffect = DashPathEffect(floatArrayOf(dp(8f), dp(6f)), 0f)
     }
-    private val chipFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF0101820.toInt() }
+    private val chipFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LookApplier.tone(0xF0101820.toInt()) }
     private val chipEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(1.6f); color = accent }
     private val slotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeCap = Paint.Cap.ROUND; strokeWidth = dp(5f) }
+    private val selectedFrame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = accent; strokeWidth = dp(4f) }
     private val ghostPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 230 }
     private val ghostShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
     /** Darkens the strip behind the bottom bar so the home text does not show through around it. */
@@ -87,13 +88,18 @@ class HomeEditOverlay(
     private var downY = 0f
     private var lastY = 0f
     private var chipTarget: Placed? = null
-    private var dragCandidate: Placed? = null
+    private var dragCandidates: List<Placed> = emptyList()
     private var dragging: Placed? = null
     private var ghost: Bitmap? = null
     private var ghostX = 0f
     private var ghostY = 0f
     private var targetSlot: Int = -1
     private var scrolling = false
+
+    /** The item touched last: the one the size buttons of the toolbar act on. */
+    private var selectedKey: String? = null
+    private var sizeBox: LinearLayout? = null
+    private var sizeLabel: TextView? = null
 
     private val toolbar: LinearLayout
 
@@ -139,7 +145,7 @@ class HomeEditOverlay(
             elevation = dp(12f)
             background = GradientDrawable().apply {
                 cornerRadius = dp(32f)
-                setColor(0xF20B1219.toInt())
+                setColor(LookApplier.tone(0xF20B1219.toInt()))
                 setStroke(dpi(1), (accent and 0x00FFFFFF) or 0x99000000.toInt())
             }
             isClickable = true
@@ -153,17 +159,68 @@ class HomeEditOverlay(
         })
         title.addView(TextView(context).apply {
             setText(R.string.ql_edit_hint)
-            setTextColor(ContextCompat.getColor(context, R.color.hql_text_dim))
+            setTextColor(LookApplier.tone(ContextCompat.getColor(context, R.color.hql_text_dim)))
             textSize = 13f
         })
         bar.addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             marginEnd = dpi(18)
         })
+        bar.addView(buildSizeBox())
         bar.addView(toolButton(R.string.ql_edit_theme, R.drawable.ql_palette, filled = false) { customizer.openThemePicker() })
         bar.addView(toolButton(R.string.ql_edit_background, R.drawable.ql_image, filled = false) { customizer.openBackgroundPicker() })
         bar.addView(toolButton(R.string.ql_edit_reset, R.drawable.ql_reset, filled = false) { customizer.confirmReset() })
         bar.addView(toolButton(R.string.ql_edit_done, R.drawable.ql_done, filled = true) { customizer.exitEdit() })
         return bar
+    }
+
+    /** "− 100 % +" for the item touched last; hidden until one is. */
+    private fun buildSizeBox(): View {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28f)
+                setColor(LookApplier.tone(0xFF182230.toInt()))
+                setStroke(dpi(2), accent)
+            }
+        }
+        fun step(sign: String, up: Boolean) = TextView(context).apply {
+            text = sign
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+            textSize = 26f
+            typeface = Typeface.DEFAULT_BOLD
+            isClickable = true
+            contentDescription = context.getString(if (up) R.string.ql_edit_bigger else R.string.ql_edit_smaller)
+            setOnClickListener {
+                val key = selectedKey ?: return@setOnClickListener
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                customizer.resize(key, up)
+                showSize()
+            }
+        }
+        val label = TextView(context).apply {
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        }
+        box.addView(step("\u2212", up = false), LinearLayout.LayoutParams(dpi(60), dpi(56)))
+        box.addView(label, LinearLayout.LayoutParams(dpi(76), dpi(56)))
+        box.addView(step("+", up = true), LinearLayout.LayoutParams(dpi(60), dpi(56)))
+        sizeBox = box
+        sizeLabel = label
+        return box.also {
+            it.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
+    private fun showSize() {
+        val key = selectedKey
+        sizeBox?.visibility = if (key == null) View.GONE else View.VISIBLE
+        if (key != null) sizeLabel?.text = "${customizer.sizePct(key)} %"
+        invalidate()
     }
 
     private fun toolButton(textRes: Int, iconRes: Int, filled: Boolean, action: () -> Unit): View {
@@ -187,10 +244,10 @@ class HomeEditOverlay(
                 setTextColor(onAccent)
                 iconTint = ColorStateList.valueOf(onAccent)
             } else {
-                backgroundTintList = ColorStateList.valueOf(0xFF182230.toInt())
+                backgroundTintList = ColorStateList.valueOf(LookApplier.tone(0xFF182230.toInt()))
                 setTextColor(textColor)
                 iconTint = ColorStateList.valueOf(textColor)
-                strokeColor = ColorStateList.valueOf(0xFF2E4256.toInt())
+                strokeColor = ColorStateList.valueOf(LookApplier.tone(0xFF2E4256.toInt()))
                 strokeWidth = dpi(1)
             }
             setOnClickListener { action() }
@@ -206,6 +263,8 @@ class HomeEditOverlay(
 
     private fun measureItems() {
         getLocationInWindow(myLoc)
+        // The cover may be drawn smaller to fit: a view's own size is the canvas's, not the screen's.
+        val k = fitScale()
         val out = ArrayList<Placed>()
         for (item in customizer.items()) {
             var rect: RectF? = null
@@ -214,7 +273,7 @@ class HomeEditOverlay(
                 v.getLocationInWindow(loc)
                 val r = RectF(
                     (loc[0] - myLoc[0]).toFloat(), (loc[1] - myLoc[1]).toFloat(),
-                    (loc[0] - myLoc[0] + v.width).toFloat(), (loc[1] - myLoc[1] + v.height).toFloat(),
+                    loc[0] - myLoc[0] + v.width * k, loc[1] - myLoc[1] + v.height * k,
                 )
                 if (rect == null) rect = r else rect.union(r)
             }
@@ -222,6 +281,8 @@ class HomeEditOverlay(
         }
         placed = out
     }
+
+    private fun fitScale(): Float = (scroll as? FitScrollView)?.fitScale ?: 1f
 
     private fun isMovable(p: Placed): Boolean {
         val g = p.item.group ?: return false
@@ -238,7 +299,7 @@ class HomeEditOverlay(
         super.onSizeChanged(w, h, oldw, oldh)
         bottomFade.shader = LinearGradient(
             0f, h - dp(150f), 0f, h.toFloat(),
-            0x00000000, 0xE6060A0F.toInt(), Shader.TileMode.CLAMP,
+            0x00000000, LookApplier.tone(0xE6060A0F.toInt()), Shader.TileMode.CLAMP,
         )
     }
 
@@ -254,6 +315,12 @@ class HomeEditOverlay(
         return cx to cy
     }
 
+    /** The blocks inside the card carry their handle half way down, clear of the card's own at the corner. */
+    private fun moveCenter(p: Placed): Pair<Float, Float> {
+        if (p.item.group != HomeLayout.GROUP_COLUMN) return moveCenter(p.rect)
+        return max(chipR + dp(4f), p.rect.left - dp(6f)) to p.rect.centerY()
+    }
+
     // ------------------------------------------------------------------ drawing
 
     override fun onDraw(canvas: Canvas) {
@@ -264,19 +331,20 @@ class HomeEditOverlay(
         val pad = dp(4f)
         val radius = dp(16f)
         for (p in placed) {
-            if (p === dragging) continue
+            if (p.item.key == dragging?.item?.key) continue
             val hidden = customizer.isHidden(p.item.key)
             val r = RectF(p.rect.left - pad, p.rect.top - pad, p.rect.right + pad, p.rect.bottom + pad)
             canvas.drawRoundRect(r, radius, radius, if (hidden) frameHidden else frame)
+            if (p.item.key == selectedKey) canvas.drawRoundRect(r, radius, radius, selectedFrame)
         }
         for (p in placed) {
-            if (p === dragging) continue
+            if (p.item.key == dragging?.item?.key) continue
             if (p.item.hideable) {
                 val (cx, cy) = eyeCenter(p.rect)
                 drawChip(canvas, cx, cy, if (customizer.isHidden(p.item.key)) eyeOff else eye)
             }
             if (showsMoveChip(p)) {
-                val (cx, cy) = moveCenter(p.rect)
+                val (cx, cy) = moveCenter(p)
                 drawChip(canvas, cx, cy, moveIcon)
             }
         }
@@ -299,14 +367,22 @@ class HomeEditOverlay(
         icon.draw(canvas)
     }
 
+    private fun horizontal(p: Placed): Boolean = p.item.group?.let { customizer.groupIsHorizontal(it) } ?: false
+
+    /** The rest of the item's group, in the order they are on screen. The items are measured again on every draw, so by key. */
     private fun others(d: Placed): List<Placed> {
         val g = d.item.group
-        return placed.filter { it.item.group == g && it !== d }
+        val h = horizontal(d)
+        return placed.filter { it.item.group == g && it.item.key != d.item.key }.sortedBy { if (h) it.rect.left else it.rect.top }
     }
 
+    private fun box(p: Placed, h: Boolean) = HomeDrag.Box(p.item.key, if (h) p.rect.left else p.rect.top, if (h) p.rect.right else p.rect.bottom)
+
     private fun computeSlot(d: Placed, x: Float, y: Float): Int {
-        val horizontal = customizer.groupIsHorizontal(d.item.group ?: return -1)
-        return others(d).count { if (horizontal) it.rect.centerX() < x else it.rect.centerY() < y }
+        if (d.item.group == null) return -1
+        val h = horizontal(d)
+        val now = placed.firstOrNull { it.item.key == d.item.key } ?: d
+        return HomeDrag.slot(box(now, h), others(d).map { box(it, h) }, if (h) x else y, dp(56f))
     }
 
     private fun drawSlotMarker(canvas: Canvas, d: Placed) {
@@ -340,7 +416,14 @@ class HomeEditOverlay(
         p.item.hideable && eyeCenter(p.rect).let { (cx, cy) -> hypot(x - cx, y - cy) <= chipR * 1.35f }
     }
 
-    private fun hitItem(x: Float, y: Float): Placed? = placed.lastOrNull { it.rect.contains(x, y) }
+    /** The handle of a block takes that block, whatever else lies under the finger. */
+    private fun hitMoveChip(x: Float, y: Float): Placed? = placed
+        .filter { showsMoveChip(it) }
+        .minByOrNull { p -> moveCenter(p).let { (cx, cy) -> hypot(x - cx, y - cy) } }
+        ?.takeIf { p -> moveCenter(p).let { (cx, cy) -> hypot(x - cx, y - cy) <= chipR * 1.35f } }
+
+    private fun hitMovable(x: Float, y: Float): List<Placed> =
+        hitMoveChip(x, y)?.let { listOf(it) } ?: placed.filter { isMovable(it) && it.rect.contains(x, y) }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -352,7 +435,7 @@ class HomeEditOverlay(
                 lastY = e.y
                 scrolling = false
                 chipTarget = hitChip(e.x, e.y)
-                dragCandidate = if (chipTarget == null) hitItem(e.x, e.y)?.takeIf { isMovable(it) } else null
+                dragCandidates = if (chipTarget == null) hitMovable(e.x, e.y) else emptyList()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -370,7 +453,10 @@ class HomeEditOverlay(
                         autoScroll(e.y)
                         invalidate()
                     }
-                    moved && dragCandidate != null -> startDrag(dragCandidate!!, e.x, e.y)
+                    moved && dragCandidates.isNotEmpty() -> {
+                        val pick = HomeDrag.pick(dragCandidates, { it.rect.width() * it.rect.height() }, ::horizontal, e.x - downX, e.y - downY)
+                        if (pick != null) startDrag(pick, e.x, e.y)
+                    }
                     moved && chipTarget == null -> {
                         scrolling = true
                         scroll?.scrollBy(0, (lastY - e.y).roundToInt())
@@ -389,6 +475,11 @@ class HomeEditOverlay(
                     if (chip != null) {
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         customizer.toggleHidden(chip.item.key)
+                    } else {
+                        // A touch on an item picks it for the size buttons; on nothing, lets go of it.
+                        selectedKey = placed.filter { it.item.resizable && it.rect.contains(e.x, e.y) }
+                            .minByOrNull { it.rect.width() * it.rect.height() }?.item?.key
+                        showSize()
                     }
                 }
                 reset()
@@ -429,7 +520,8 @@ class HomeEditOverlay(
             v.draw(c)
             v.alpha = a
             // Slightly bigger while held, like a lifted card.
-            Bitmap.createScaledBitmap(bmp, (bmp.width * 1.04f).roundToInt(), (bmp.height * 1.04f).roundToInt(), true).also {
+            val lift = 1.04f * fitScale()
+            Bitmap.createScaledBitmap(bmp, max(1, (bmp.width * lift).roundToInt()), max(1, (bmp.height * lift).roundToInt()), true).also {
                 if (it !== bmp) bmp.recycle()
             }
         }.getOrNull()
@@ -458,7 +550,7 @@ class HomeEditOverlay(
 
     private fun reset() {
         dragging = null
-        dragCandidate = null
+        dragCandidates = emptyList()
         chipTarget = null
         targetSlot = -1
         scrolling = false

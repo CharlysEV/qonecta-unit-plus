@@ -197,6 +197,7 @@
     <string name="qu_plus_nav_home">Casa</string>
     <string name="qu_plus_nav_split">Dividir</string>
     <string name="qu_plus_nav_swap">Cambiar</string>
+    <string name="qu_plus_nav_share" formatted="true">Reparto %1$s</string>
     <string name="qu_plus_tab_route">Ruta</string>
     <string name="qu_plus_tab_instruments">Instrumentos</string>
     <string name="qu_plus_route_hint">Buscar ciudad o destino…</string>
@@ -352,4 +353,10 @@
     <string name="qu_mode_switch_toast_both">✓ Modo activo: AA / CarPlay + Extendido</string>
     <string name="qu_mode_switch_toast_ext_only">✓ Modo Solo Extendido activo (sin AA ni CarPlay)</string>
     <string name="qu_mode_switch_toast_aa_only">Modo Solo AA / CarPlay (Extendido desactivado)</string>
+    <string name="qu_cluster_pos_title">Posición del mapa en el cuadro</string>
+    <string name="qu_cluster_pos_hint">Muévelo hasta que quede centrado. Con CarPlay se mueve al momento; con Android Auto, al volver a conectar.</string>
+    <string name="qu_cluster_pos_centre">Centro</string>
+    <string name="qu_cluster_soft_title">Bordes del mapa difuminados</string>
+    <string name="qu_cluster_soft_hint">El mapa se funde con el negro del cuadro, sin que se vea el recuadro.</string>
+    <string name="qu_companion_listen_notif">Esperando a Qonecta Companion por el Bluetooth del coche</string>
 </resources>

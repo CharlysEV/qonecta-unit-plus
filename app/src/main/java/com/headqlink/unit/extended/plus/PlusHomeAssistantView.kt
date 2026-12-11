@@ -1,7 +1,6 @@
 package com.headqlink.unit.extended.plus
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -247,41 +246,12 @@ class PlusHomeAssistantView(
     }
 
     private fun showConfigDialog() {
-        val box = LinearLayout(context).apply {
-            orientation = VERTICAL
-            setPadding(u(18), u(12), u(18), u(4))
-        }
-        val urlEd = EditText(context).apply {
-            hint = "https://tu-casa.ui.nabu.casa"
-            setText(settings.haUrl)
-            setSingleLine(true)
-            inputType = InputType.TYPE_TEXT_VARIATION_URI
-        }
-        val tokenEd = EditText(context).apply {
-            hint = context.getString(R.string.qy_ha_token_hint)
-            setText(settings.haToken)
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        box.addView(urlEd)
-        box.addView(tokenEd)
-
-        AlertDialog.Builder(context)
-            .setTitle("Home Assistant")
-            .setView(box)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                settings.haUrl = urlEd.text.toString().trim().trimEnd('/')
-                settings.haToken = tokenEd.text.toString().trim()
-                loadInitial()
-            }
-            .setNeutralButton("Demo") { _, _ ->
-                settings.haUrl = ""
-                settings.haToken = ""
-                if (showingLovelace) toggleLovelaceMode()
-                loadInitial()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        HaConfigDialog.show(context, settings, onSaved = { loadInitial() }, onDemo = {
+            settings.haUrl = ""
+            settings.haToken = ""
+            if (showingLovelace) toggleLovelaceMode()
+            loadInitial()
+        })
     }
 
     private fun fetchStatesAsync() {
@@ -309,7 +279,7 @@ class PlusHomeAssistantView(
     private fun onTapEntity(e: HaEntity) {
         if (e.domain == "sensor") return
         if (e.needsConfirm) {
-            AlertDialog.Builder(context)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
                 .setTitle("${e.icon()} ${e.name}")
                 .setMessage(context.getString(R.string.qu_plus_ha_confirm_msg, e.name))
                 .setPositiveButton(android.R.string.ok) { _, _ -> executeToggle(e) }
@@ -456,13 +426,20 @@ class PlusHomeAssistantView(
         }
 
         private fun haRequest(method: String, urlStr: String, token: String, body: String?): String? {
+            // #162: when the request goes through the phone (Home Assistant over Tailscale), the phone trims the
+            // state list to what the tiles read before sending it over Bluetooth. HA itself ignores the header.
+            val headers = if (method == "GET" && urlStr.endsWith("/api/states")) {
+                mapOf("Authorization" to "Bearer $token", "X-Qonecta-Compact" to "ha-states")
+            } else {
+                mapOf("Authorization" to "Bearer $token")
+            }
             return com.headqlink.unit.bridgehost.UnitHttpBridge.request(
                 urlStr = urlStr,
                 method = method,
                 body = body,
                 contentType = "application/json",
-                headers = mapOf("Authorization" to "Bearer $token"),
-                timeoutMs = 7_000,
+                headers = headers,
+                timeoutMs = if (com.headqlink.unit.bridgehost.UnitHttpBridge.isTailnetUrl(urlStr)) 15_000 else 7_000,
             )?.body
         }
 

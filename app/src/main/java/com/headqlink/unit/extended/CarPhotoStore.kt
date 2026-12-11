@@ -23,6 +23,8 @@ object CarPhotoStore {
     private const val DIR = "car_photo"
     private const val PHOTO = "photo.bin"
     private const val MODEL = "model.txt"
+    /** Marca: la foto guardada es la del propio conductor («Mía» en Companion), no la oficial. */
+    private const val OWN = "own.flag"
 
     private val MODELS = listOf("b03x", "b05", "b10", "c10", "c16", "t03")
     private val CREDITS = mapOf(
@@ -34,7 +36,7 @@ object CarPhotoStore {
         "c16" to "Quzhouliulian · CC0",
     )
 
-    data class State(val modelKey: String = "", val cloudPhoto: Bitmap? = null, val version: Long = 0L)
+    data class State(val modelKey: String = "", val cloudPhoto: Bitmap? = null, val version: Long = 0L, val own: Boolean = false)
 
     private val _state = MutableStateFlow(State())
     val stateFlow: StateFlow<State> = _state.asStateFlow()
@@ -51,8 +53,8 @@ object CarPhotoStore {
     fun familyFor(modelKey: String, profileFamily: String): String =
         modelKey.ifBlank { normalize(profileFamily).ifBlank { "c10" } }
 
-    /** Photo instead of the C10 3D: every model but the C10, and the C10 too if the driver prefers it. */
-    fun usePhoto(family: String, photoOnC10: Boolean): Boolean = family != "c10" || photoOnC10
+    /** Photo instead of the C10 3D: every model but the C10, and the C10 too if the driver prefers it or put their own. */
+    fun usePhoto(family: String, photoOnC10: Boolean, own: Boolean = false): Boolean = family != "c10" || photoOnC10 || own
 
     fun credit(family: String): String = CREDITS[family]?.let { "$it · Wikimedia Commons" } ?: ""
 
@@ -72,8 +74,20 @@ object CarPhotoStore {
         AppLog.i("[CarPhoto] model=$key")
     }
 
-    /** The official picture from the Companion (PNG/WebP bytes). */
-    fun savePhoto(ctx: Context, carType: String?, bytes: ByteArray) {
+    /** The Companion removed the driver's own photo and has no official one: back to the bundled photo / 3D. */
+    fun clearOwn(ctx: Context) {
+        ensureLoaded(ctx)
+        val cur = _state.value
+        if (!cur.own) return
+        val d = dir(ctx)
+        runCatching { File(d, PHOTO).delete() }
+        runCatching { File(d, OWN).delete() }
+        _state.value = cur.copy(cloudPhoto = null, own = false, version = cur.version + 1)
+        AppLog.i("[CarPhoto] own picture removed")
+    }
+
+    /** The picture from the Companion (PNG/WebP bytes): the official one, or the driver's own ([own]). */
+    fun savePhoto(ctx: Context, carType: String?, bytes: ByteArray, own: Boolean = false) {
         if (bytes.isEmpty() || bytes.size > MAX_PHOTO_BYTES) return
         val bmp = decode(bytes) ?: return
         ensureLoaded(ctx)
@@ -86,11 +100,12 @@ object CarPhotoStore {
                 tmp.delete()
             }
         }
+        runCatching { if (own) File(d, OWN).writeText("1") else File(d, OWN).delete() }
         val key = normalize(carType)
         if (key.isNotEmpty()) runCatching { File(d, MODEL).writeText(key) }
         val cur = _state.value
-        _state.value = State(modelKey = key.ifEmpty { cur.modelKey }, cloudPhoto = bmp, version = cur.version + 1)
-        AppLog.i("[CarPhoto] official picture ${bmp.width}x${bmp.height} (${bytes.size / 1024} KB) model=${_state.value.modelKey}")
+        _state.value = State(modelKey = key.ifEmpty { cur.modelKey }, cloudPhoto = bmp, version = cur.version + 1, own = own)
+        AppLog.i("[CarPhoto] ${if (own) "own" else "official"} picture ${bmp.width}x${bmp.height} (${bytes.size / 1024} KB) model=${_state.value.modelKey}")
     }
 
     fun bundledPhoto(ctx: Context, family: String): Bitmap? = synchronized(bundled) {
@@ -110,7 +125,8 @@ object CarPhotoStore {
             val photo = runCatching {
                 File(d, PHOTO).takeIf { it.isFile && it.length() in 1..MAX_PHOTO_BYTES.toLong() }?.readBytes()?.let { decode(it) }
             }.getOrNull()
-            _state.value = State(model, photo, 1L)
+            val own = photo != null && File(d, OWN).isFile
+            _state.value = State(model, photo, 1L, own)
             loaded = true
         }
     }

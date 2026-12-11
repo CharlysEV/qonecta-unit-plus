@@ -187,6 +187,7 @@
     <string name="qu_plus_nav_home">Haus</string>
     <string name="qu_plus_nav_split">Teilen</string>
     <string name="qu_plus_nav_swap">Tausch</string>
+    <string name="qu_plus_nav_share" formatted="true">Aufteilung %1$s</string>
     <string name="qu_plus_tab_route">Route</string>
     <string name="qu_plus_tab_instruments">Instrumente</string>
     <string name="qu_plus_route_hint">Stadt oder Ziel suchen…</string>
@@ -342,4 +343,10 @@
     <string name="qu_mode_switch_toast_both">✓ Modus: AA / CarPlay + Extended</string>
     <string name="qu_mode_switch_toast_ext_only">✓ Modus „Nur Extended“ aktiv (ohne AA / CarPlay)</string>
     <string name="qu_mode_switch_toast_aa_only">Modus: Nur AA / CarPlay (Extended aus)</string>
+    <string name="qu_cluster_pos_title">Kartenposition im Kombiinstrument</string>
+    <string name="qu_cluster_pos_hint">Verschiebe sie, bis sie mittig sitzt. Mit CarPlay sofort, mit Android Auto bei der nächsten Verbindung.</string>
+    <string name="qu_cluster_pos_centre">Mitte</string>
+    <string name="qu_cluster_soft_title">Weiche Kartenränder</string>
+    <string name="qu_cluster_soft_hint">Die Karte geht ins Schwarz des Kombiinstruments über, ohne sichtbaren Kasten.</string>
+    <string name="qu_companion_listen_notif">Wartet auf Qonecta Companion über das Bluetooth des Autos</string>
 </resources>

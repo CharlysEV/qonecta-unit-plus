@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Public build: no cleartext HTTP. The "lab" build type overrides this file to reach the
-     developer's live-log receiver over Tailscale (companion/src/lab). -->
+<!-- Plain http is allowed at the platform level only because Home Assistant on the home network or over Tailscale
+     usually has no https (#162), and an IP range can't be written here. HaUrlPolicy keeps http to home-network and
+     Tailscale addresses; everything else the app talks to is https. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

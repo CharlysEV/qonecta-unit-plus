@@ -888,4 +888,8 @@
     <string name="native_wifi_version_exchange_description">Abre o handshake Bluetooth dizendo ao telemóvel que versão do protocolo este auto-rádio fala, como fazem os auto-rádios de origem, em vez de passar logo aos dados de ligação. Desativado por omissão. Vale a pena experimentar se a ligação sem fios funcionava antes de uma atualização do Android Auto e deixou de funcionar; se não mudar nada, volte a desativá-lo.</string>
     <string name="su_needed_keymaps_warning">Atenção: o auto-rádio tem de ter root ou o Shizuku instalado. Nesse caso, conceda as permissões SU quando forem pedidas. Até isso ficar resolvido, os botões do volante provavelmente não funcionam.</string>
     <string name="wifi_coex_projection_banner">Wi-Fi do carro noutro canal (%1$s) — pode causar saltos/cortes no AA. Desliga o Wi-Fi secundário ou usa Hotspot.</string>
+    <string name="keymap_test_hint">Prime qualquer tecla para testar…</string>
+    <string name="keymap_test_event">Tecla: %1$s (%2$d) · %3$s</string>
+    <string name="cluster_map_title">Mapa no painel de instrumentos: Android Auto e CarPlay (experimental)</string>
+    <string name="cluster_map_description">Mostra o mapa da app de navegação no painel de instrumentos do carro: Waze ou Google Maps com Android Auto, Apple Maps com CarPlay. Aplica-se na próxima ligação.</string>
 </resources>

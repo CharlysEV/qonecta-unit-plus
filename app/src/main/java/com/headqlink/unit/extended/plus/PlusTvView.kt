@@ -595,7 +595,32 @@ class PlusTvView(
             settings.mediaPlaybackRequiresUserGesture = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            webViewClient = android.webkit.WebViewClient()
+            webViewClient = object : android.webkit.WebViewClient() {
+                private var startedMs = 0L
+                override fun onPageStarted(view: android.webkit.WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    startedMs = android.os.SystemClock.elapsedRealtime()
+                }
+
+                // #143: Antena 3, Cuatro, Telecinco and laSexta open on the broadcaster's web; when the phone's
+                // gateway refused the web engine they stayed black. Retry once through the car's own connection.
+                override fun onReceivedError(
+                    view: android.webkit.WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?,
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame != true) return
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - startedMs
+                    com.andrerinas.openheadunit.utils.AppLog.w(
+                        "[QU-Tv] web channel ${request.url?.host} failed: ${error?.errorCode} ${error?.description} after $elapsed ms",
+                    )
+                    if (com.headqlink.unit.bridgehost.PhoneInternetRoute.onWebPageFailed(error?.errorCode ?: 0, elapsed)) {
+                        val url = request.url?.toString()
+                        view?.postDelayed({ if (url != null) view.loadUrl(url) }, 700L)
+                    }
+                }
+            }
             webChromeClient = object : android.webkit.WebChromeClient() {
                 // The broadcasters' players use protected media (Widevine) for the live stream.
                 override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {

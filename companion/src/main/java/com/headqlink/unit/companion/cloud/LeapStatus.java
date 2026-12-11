@@ -651,6 +651,15 @@ final class LeapStatus {
 
     static final double COLD_BATTERY_C = 10;
 
+    /** Un coche encendido informa cada poco: si su último dato es más viejo que esto, es que ha dejado de informar. */
+    static final long STALE_ON_MS = 15 * 60_000L;
+
+    /** Puro: el último dato dice «encendido» o «en movimiento», pero es viejo: el coche no informa desde entonces. */
+    public static boolean silentWhileOn(Boolean powerOn, double speedKmh, long carTimeMs, long nowMs) {
+        boolean on = Boolean.TRUE.equals(powerOn) || (!Double.isNaN(speedKmh) && speedKmh > 0.5);
+        return on && carTimeMs > 0 && nowMs - carTimeMs > STALE_ON_MS;
+    }
+
     /** Resumen para el log: sin VIN, sin posición y sin nada personal. */
     String logLine() {
         StringBuilder b = new StringBuilder();
@@ -669,6 +678,13 @@ final class LeapStatus {
             if (!Double.isNaN(fuelRangeKm)) b.append(String.format(Locale.US, ", %.0f km con gasolina", fuelRangeKm));
             if (!Double.isNaN(combinedRangeKm)) b.append(String.format(Locale.US, ", %.0f km en total", combinedRangeKm));
         }
+        // De cuándo es el dato y cómo dice estar el coche: un coche «en marcha» con un dato viejo es que dejó de informar.
+        if (carTimeMs > 0) {
+            b.append(String.format(Locale.US, "; dato del coche de hace %d min", Math.max(0, (System.currentTimeMillis() - carTimeMs) / 60_000)));
+        }
+        b.append(", encendido ").append(powerOn == null ? "?" : powerOn ? "sí" : "no");
+        if (gear != null) b.append(", marcha ").append(gearLabel());
+        if (!Double.isNaN(speedKmh)) b.append(String.format(Locale.US, ", %.0f km/h", speedKmh));
         return b.toString();
     }
 

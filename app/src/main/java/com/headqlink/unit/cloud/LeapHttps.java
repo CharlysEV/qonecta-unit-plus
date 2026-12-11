@@ -81,6 +81,47 @@ final class LeapHttps implements LeapApi.Transport {
         }
     }
 
+    /**
+     * Petición del protocolo nuevo al servidor global de Leapmotor: GET o POST con TLS mutuo y la misma clave fijada que
+     * el resto. Solo el login nuevo, la renovación, la lista de coches y la ruta del coche.
+     */
+    @Override
+    public LeapApi.Response send(LeapTls.Identity id, String method, String origin, String pathAndQuery,
+                                 Map<String, String> headers, String body) throws IOException {
+        String path = pathAndQuery.split("\\?", 2)[0];
+        if (!LeapApi.V2_GLOBAL_ORIGIN.equals(origin) || !LeapApi.V2_GLOBAL_PATHS.contains(path)) {
+            throw new IOException("ruta no permitida (protocolo nuevo)");
+        }
+        boolean post = "POST".equals(method);
+        HttpsURLConnection c = (HttpsURLConnection) new URL(origin + pathAndQuery).openConnection();
+        try {
+            c.setSSLSocketFactory(factory(id));
+            c.setConnectTimeout(CONNECT_MS);
+            c.setReadTimeout(READ_MS);
+            c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setRequestMethod(post ? "POST" : "GET");
+            for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
+            if (post) {
+                c.setDoOutput(true);
+                byte[] b = body.getBytes(StandardCharsets.UTF_8);
+                c.setFixedLengthStreamingMode(b.length);
+                try (OutputStream o = c.getOutputStream()) {
+                    o.write(b);
+                }
+            }
+            int code = c.getResponseCode();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            return new LeapApi.Response(code, in == null ? "" : read(in));
+        } catch (IOException e) {
+            LeapTls.UnknownServerKeyException k = unknownKey(e);
+            if (k != null) throw new ServerKeyChangedException(k);
+            throw e;
+        } finally {
+            c.disconnect();
+        }
+    }
+
     static LeapTls.UnknownServerKeyException unknownKey(Throwable t) {
         for (int i = 0; t != null && i < 8; i++, t = t.getCause()) {
             if (t instanceof LeapTls.UnknownServerKeyException) return (LeapTls.UnknownServerKeyException) t;

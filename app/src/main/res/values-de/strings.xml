@@ -888,4 +888,8 @@
         <item>Volvo</item>
     </string-array>
     <string name="wifi_coex_projection_banner">Fahrzeug-WLAN auf anderem Kanal (%1$s) — kann AA-Ruckler/Tonaussetzer verursachen. Zweit-WLAN trennen oder Hotspot nutzen.</string>
+    <string name="keymap_test_hint">Drücke eine beliebige Taste zum Testen…</string>
+    <string name="keymap_test_event">Taste: %1$s (%2$d) · %3$s</string>
+    <string name="cluster_map_title">Karte im Kombiinstrument: Android Auto und CarPlay (experimentell)</string>
+    <string name="cluster_map_description">Zeigt die Karte der Navigations-App im Kombiinstrument des Autos: Waze oder Google Maps mit Android Auto, Apple Karten mit CarPlay. Gilt ab der nächsten Verbindung.</string>
 </resources>

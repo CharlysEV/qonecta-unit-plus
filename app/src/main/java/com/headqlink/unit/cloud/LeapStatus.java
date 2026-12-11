@@ -435,9 +435,22 @@ final class LeapStatus {
         return !Double.isNaN(speedKmh) && speedKmh > 0.0;
     }
 
+    /**
+     * C10 REEV y eléctrico (#104 en Companion, #165 en Qonecta+): la nube deja {@code acInputSlowCharge} a true con el cable quitado,
+     * mientras el propio coche dice «no conectado» (chargeState 0), sin tiempo restante y sin corriente. Entonces la
+     * señal CA no vale.
+     */
+    private boolean stuckAcInput() {
+        if (!Boolean.TRUE.equals(acCharge) || Boolean.TRUE.equals(dcCharge)) return false;
+        if (chargeState == null || chargeState != 0) return false;
+        if (!Double.isNaN(chargeRemainMin) && chargeRemainMin > 0.0) return false;
+        return Double.isNaN(batteryCurrent) || Math.abs(batteryCurrent) < 1.0;
+    }
+
     /** Enchufado: entrada de CA/CC activa o estado de conexión chargeState 1..4 con el coche parado. */
     boolean pluggedIn() {
         if (driving()) return false;
+        if (stuckAcInput()) return false;
         if (Boolean.TRUE.equals(acCharge) || Boolean.TRUE.equals(dcCharge)) return true;
         return chargeState != null && chargeState >= 1 && chargeState <= 4;
     }

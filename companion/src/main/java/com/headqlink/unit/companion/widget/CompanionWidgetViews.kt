@@ -61,6 +61,8 @@ internal object CompanionWidgetViews {
         val look: Look,
         val title: String,
         val detail: String,
+        /** [detail] without the battery, for the sizes whose header chip already shows it. */
+        val detailBrief: String,
         val extra: String,
         val actionLabel: String,
         val actionIsConnect: Boolean,
@@ -148,7 +150,7 @@ internal object CompanionWidgetViews {
         }
 
         val liveSummary = if (chg.isCharging || chg.phase == ChargingUiFormatter.Phase.COMPLETED) batteryChip else socRangeShort
-        val detail = when {
+        fun detailWith(liveSummary: String) = when {
             !prefs.isPaired -> liveSummary.ifEmpty {
                 tr("Toca para vincular", "Tap to pair", "Zum Koppeln tippen", "Tocca per associare", "Toca para ligar")
             }
@@ -166,6 +168,9 @@ internal object CompanionWidgetViews {
                 else tr("Toca para conectar", "Tap to connect", "Tippen zum Verbinden", "Tocca per connettere", "Toca para ligar")
             }
         }
+        val detail = detailWith(liveSummary)
+        // Los tamaños con cabecera ya enseñan la batería arriba: repetirla aquí partía la línea y cortaba la tercera.
+        val detailBrief = detailWith("")
 
         // Tercera línea destacada (4x2 / 4x3): carga en curso, temperatura batería HV o cierre
         val extra = buildExtraLine(chg, cd, unit)
@@ -175,6 +180,7 @@ internal object CompanionWidgetViews {
             look = look,
             title = title,
             detail = detail,
+            detailBrief = detailBrief,
             extra = extra,
             actionLabel = actionLabel,
             actionIsConnect = actionIsConnect,
@@ -255,6 +261,13 @@ internal object CompanionWidgetViews {
         return ""
     }
 
+    /** The header (brand, car button, battery chip) shows in the wide sizes that are tall enough for it. */
+    fun showsBatteryChip(size: Size): Boolean = size == Size.WIDE || size == Size.WIDE_CAR
+
+    // With the car orders row there is room for three lines in the middle and no more: one each.
+    fun titleLines(size: Size): Int = if (size == Size.WIDE || size == Size.COMPACT) 2 else 1
+    fun detailLines(size: Size): Int = if (size == Size.WIDE || size == Size.COMPACT) 2 else 1
+
     fun build(c: Context, s: Snapshot, size: Size): RemoteViews {
         val compact = size.compact
         val tall = size == Size.WIDE || size == Size.WIDE_CAR || size == Size.COMPACT
@@ -265,9 +278,9 @@ internal object CompanionWidgetViews {
         rv.setContentDescription(R.id.qc_w_power, "${s.actionLabel}. ${s.title}")
         rv.setTextViewText(R.id.qc_w_title, s.title)
         rv.setTextColor(R.id.qc_w_title, ContextCompat.getColor(c, lookColor(s.look)))
-        rv.setTextViewText(R.id.qc_w_detail, s.detail)
-        rv.setInt(R.id.qc_w_title, "setMaxLines", if (tall) 2 else 1)
-        rv.setInt(R.id.qc_w_detail, "setMaxLines", if (tall) 2 else 1)
+        rv.setTextViewText(R.id.qc_w_detail, if (showsBatteryChip(size)) s.detailBrief else s.detail)
+        rv.setInt(R.id.qc_w_title, "setMaxLines", titleLines(size))
+        rv.setInt(R.id.qc_w_detail, "setMaxLines", detailLines(size))
         rv.setViewVisibility(
             R.id.qc_w_detail,
             if (s.detail.isEmpty() || size == Size.COMPACT_SHORT) View.GONE else View.VISIBLE,
@@ -342,7 +355,7 @@ internal object CompanionWidgetViews {
         val carWord = tr("Coche", "Car", "Fahrzeug", "Auto", "Carro")
         val statusSuffix = when {
             s.sessionClosed -> tr("Sesión Leapmotor caducada", "Leapmotor session expired", "Sitzung abgelaufen", "Sessione Leapmotor scaduta", "Sessão expirada")
-            !s.carOrdersReady -> tr("Toca para activar cuenta y PIN", "Tap to set up account & PIN", "Konto & PIN einrichten", "Tocca per configurare account e PIN", "Configurar conta e PIN")
+            !s.carOrdersReady -> tr("Activa cuenta y PIN", "Set up account & PIN", "Konto & PIN einrichten", "Configura account e PIN", "Configurar conta e PIN")
             s.lastOrder.isNotEmpty() -> s.lastOrder
             else -> tr("Listo", "Ready", "Bereit", "Pronto", "Pronto")
         }

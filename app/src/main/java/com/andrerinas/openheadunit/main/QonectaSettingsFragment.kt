@@ -89,6 +89,9 @@ import kotlin.math.roundToInt
  * Unifica Android Auto y Apple CarPlay con guardado automático instantáneo, cero pantallas
  * heredadas azules/planas y cero opciones muertas.
  */
+/** #161: how far the cluster map moves each way (steps of 40 px across, 25 px up/down). */
+private const val CLUSTER_POS_MAX = 12
+
 class QonectaSettingsFragment : Fragment() {
 
     private data class CategorySpec(val id: Int, val labelRes: Int, val iconRes: Int, val customLabel: String? = null)
@@ -1686,8 +1689,87 @@ class QonectaSettingsFragment : Fragment() {
                     settings.clusterTurnCardOverlay = checked
                     flashSaved()
                 }
+                // #161: move the map on the cluster until it looks centred, and fade its edges.
+                addDivider(card)
+                addActionRow(
+                    card,
+                    title = getString(R.string.qu_cluster_pos_title),
+                    subtitle = getString(R.string.qu_cluster_pos_hint),
+                    valueText = clusterPosText(),
+                ) { showClusterPositionDialog() }
+                addDivider(card)
+                addSwitchRow(
+                    card,
+                    title = getString(R.string.qu_cluster_soft_title),
+                    subtitle = getString(R.string.qu_cluster_soft_hint),
+                    checked = settings.clusterSoftEdges,
+                ) { checked ->
+                    settings.clusterSoftEdges = checked
+                    ClusterMapController.refreshLayout()
+                    flashSaved()
+                }
             }
         }
+    }
+
+    private fun clusterPosText(): String {
+        val x = settings.clusterMarkerX
+        val y = settings.clusterMarkerY
+        return if (x == 0 && y == 0) getString(R.string.qu_cluster_pos_centre) else "↔ ${if (x > 0) "+" else ""}$x · ↕ ${if (y > 0) "+" else ""}$y"
+    }
+
+    /** Arrows that move the cluster map live (CarPlay) or for the next connection (Android Auto). */
+    private fun showClusterPositionDialog() {
+        val ctx = requireContext()
+        val value = TextView(ctx).apply {
+            gravity = Gravity.CENTER
+            textSize = 18f
+            setTextColor(0xFFEAF2F7.toInt())
+            setPadding(0, 0, 0, 16)
+        }
+        fun refresh() {
+            value.text = clusterPosText()
+            ClusterMapController.refreshLayout()
+        }
+        fun move(dx: Int, dy: Int) {
+            settings.clusterMarkerX = (settings.clusterMarkerX + dx).coerceIn(-CLUSTER_POS_MAX, CLUSTER_POS_MAX)
+            settings.clusterMarkerY = (settings.clusterMarkerY + dy).coerceIn(-CLUSTER_POS_MAX, CLUSTER_POS_MAX)
+            refresh()
+        }
+        fun btn(label: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(ctx).apply {
+            text = label
+            textSize = 20f
+            setOnClickListener { onClick() }
+        }
+        val grid = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(32, 16, 32, 0)
+        }
+        grid.addView(value)
+        grid.addView(btn("▲") { move(0, -1) }, LinearLayout.LayoutParams(-2, -2))
+        grid.addView(LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER
+            addView(btn("◀") { move(-1, 0) })
+            addView(btn(getString(R.string.qu_cluster_pos_centre)) {
+                settings.clusterMarkerX = 0
+                settings.clusterMarkerY = 0
+                refresh()
+            }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = 16; rightMargin = 16 })
+            addView(btn("▶") { move(1, 0) })
+        })
+        grid.addView(btn("▼") { move(0, 1) }, LinearLayout.LayoutParams(-2, -2))
+        refresh()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx, R.style.DarkAlertDialog)
+            .setTitle(getString(R.string.qu_cluster_pos_title))
+            .setMessage(getString(R.string.qu_cluster_pos_hint))
+            .setView(grid)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                flashSaved()
+                renderActiveTab(preserveScroll = true)
+            }
+            .setOnDismissListener { renderActiveTab(preserveScroll = true) }
+            .show()
     }
 
     // -------------------------------------------------------------------------

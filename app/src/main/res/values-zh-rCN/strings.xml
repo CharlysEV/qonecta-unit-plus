@@ -941,8 +941,8 @@
     <string name="no_files_found">未找到文件</string>
     <string name="byd_navigation_title">比亚迪抬头显示和仪表盘</string>
     <string name="byd_navigation_description">在支持的比亚迪显示屏上显示 Android Auto 导航。实验功能；兼容性因车型而异。</string>
-    <string name="cluster_map_title">仪表盘上的 Android Auto 地图（实验）</string>
-    <string name="cluster_map_description">在比亚迪仪表盘上显示导航应用的仪表地图（Waze、Google 地图）。下次连接时生效。</string>
+    <string name="cluster_map_title">仪表盘地图：Android Auto 和 CarPlay（实验）</string>
+    <string name="cluster_map_description">在车辆仪表盘上显示导航应用的仪表地图：Android Auto 下为 Waze 或 Google 地图，CarPlay 下为 Apple 地图。下次连接时生效。</string>
     <string name="cluster_map_size">地图大小</string>
     <string name="cluster_map_size_normal">标准（1920×720，清晰）</string>
     <string name="cluster_map_size_large">大（放大 1.5 倍）</string>

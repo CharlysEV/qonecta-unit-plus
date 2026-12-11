@@ -115,7 +115,7 @@ class Car3dHostView(
         if (destroyed) return
         val st = CarPhotoStore.state(context)
         val family = CarPhotoStore.familyFor(st.modelKey, profileFamily)
-        if (!CarPhotoStore.usePhoto(family, settings.carPhotoOnC10)) {
+        if (!CarPhotoStore.usePhoto(family, settings.carPhotoOnC10, st.own)) {
             if (photoMode) {
                 photoMode = false
                 shownPhotoKey = ""

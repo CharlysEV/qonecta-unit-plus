@@ -1548,6 +1548,7 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (OwnCarPhoto.onResult(this, requestCode, resultCode, data) { render() }) return
         if (requestCode == MyCarTab.REQ_CERT && resultCode == RESULT_OK) {
             MyCarTab.onCertPicked(this, data) { render() }
             return
@@ -2035,6 +2036,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (OwnCarPhoto.onPermission(this, requestCode, grantResults)) return
         render()
     }
 

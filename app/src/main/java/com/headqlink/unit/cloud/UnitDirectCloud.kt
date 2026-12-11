@@ -70,6 +70,10 @@ object UnitDirectCloud {
     private const val ERROR_BACKOFF_MIN_MS = 45_000L
     private const val ERROR_BACKOFF_MAX_MS = 180_000L
     private const val FRESH_SKIP_MS = 22_000L
+    /** Protocolo nuevo: el token se renueva cuando le queda menos de esto; tras un fallo, no antes de V2_REFRESH_RETRY_MS. */
+    private const val V2_REFRESH_AHEAD_MS = 20 * 60_000L
+    private const val V2_REFRESH_RETRY_MS = 5 * 60_000L
+    @Volatile private var v2RefreshFailedAtMs = 0L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("UnitDirectCloud"))
     private val refCount = AtomicInteger(0)
@@ -179,7 +183,16 @@ object UnitDirectCloud {
             val trust = LeapTls.PinTrust(store.extraPins())
             val https = LeapHttps(trust)
             val api = LeapApi(https, clientId, { System.currentTimeMillis() }, SecureRandom(), prevState.deviceId)
-            val session = api.login(cleanEmail, password)
+            // Como la app oficial: sin espacios en los bordes y 16 caracteres como mucho (LeapPassword).
+            val pw = LeapPassword.asTheAppSends(password)
+            val session = try {
+                api.login(cleanEmail, pw)
+            } catch (e: LeapApi.ApiException) {
+                L.w("nube Leapmotor: falla el paso «login»: ${e.message}; ${LeapPassword.shape(password)}")
+                // La nube contesta sin mirar la contraseña (su «Error occurred»): el inicio de la app oficial de ahora.
+                if (!LeapApi.triesNewLogin(e)) throw e
+                api.loginV2(cleanEmail, pw).also { L.w("nube Leapmotor: entra con el protocolo nuevo (${api.lastLoginShape})") }
+            }
             val vehicles = api.vehicles()
 
             val next = UnitCloudStore.SavedState().apply {
@@ -302,7 +315,23 @@ object UnitDirectCloud {
             val preVer = api.sessionVersion()
             api.restore(session)
             val verAfterRestore = api.sessionVersion()
+            // Protocolo nuevo: el token dura 2 h; se renueva antes de que caduque, no cuando la nube ya lo rechaza.
+            if (session.v2()) {
+                val left = LeapCrypto.tokenExpiryMs(session.token).let { if (it > 0) it - System.currentTimeMillis() else Long.MAX_VALUE }
+                val nowMs = System.currentTimeMillis()
+                if (left < V2_REFRESH_AHEAD_MS && (left <= 0 || nowMs - v2RefreshFailedAtMs > V2_REFRESH_RETRY_MS)) {
+                    try {
+                        api.refresh()
+                        v2RefreshFailedAtMs = 0L
+                    } catch (e: java.io.IOException) {
+                        v2RefreshFailedAtMs = nowMs
+                        // Aún vale: se sigue con él y se reintenta dentro de un rato.
+                        if (left <= 0) throw e
+                    }
+                }
+            }
             val raw = api.status(saved.vin, saved.carType)
+            store.clearRejectRun()
             runCatching { com.headqlink.unit.extended.CarPhotoStore.setModel(app, saved.carType) }
             if (api.sessionVersion() != verAfterRestore || verAfterRestore != preVer) {
                 saved.session = api.session()
@@ -355,8 +384,21 @@ object UnitDirectCloud {
                 polling = refCount.get() > 0,
             )
             true
-        } catch (_: LeapApi.SessionExpiredException) {
-            L.w("Sesión Leapmotor Cloud caducada; limpiando tokens locales.")
+        } catch (e: LeapApi.SessionExpiredException) {
+            if (e.apiCode >= 0) {
+                // El 17 a veces es un fallo pasajero de la nube (LMB10 beta.40, Z212): la sesión no se borra hasta que
+                // los rechazos duren (SessionRejectPolicy); mientras, error pasajero y se sigue consultando.
+                val run = SessionRejectPolicy.next(store.rejectRun(), System.currentTimeMillis())
+                store.saveRejectRun(run)
+                if (!SessionRejectPolicy.closes(run)) {
+                    L.w("Leapmotor Cloud rechazó la renovación (${e.message}); rechazo ${run.count} en ${run.spanMs() / 60_000} min, se conserva la sesión")
+                    _state.value = _state.value.copy(
+                        lastError = com.headqlink.unit.look.QStr.get(com.andrerinas.openheadunit.R.string.qz_cloud_shaky),
+                    )
+                    return false
+                }
+            }
+            L.w("Sesión Leapmotor Cloud caducada (${e.message}); limpiando tokens locales.")
             store.clearSessionOnly()
             CompanionBridgeHost.clearDirectCloudEnrich()
             refreshStateFromStore(app)

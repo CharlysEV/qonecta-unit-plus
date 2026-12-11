@@ -28,7 +28,7 @@
     <string name="qy_kar_size_xxl">🔤 Letra: XXL</string>
     <string name="qy_kar_two_lines">🚗 2 versos gigantes</string>
     <string name="qy_kar_no_lyrics">🔍 O LRCLIB não tem letra para «%1$s». Procura acima como «Artista - Música».</string>
-    <string name="qy_kar_idle">🎵 Reproduz música no Android Auto / CarPlay / Rádio Qonecta ou escolhe uma música acima para ver a letra gigante.</string>
+    <string name="qy_kar_idle">🎵 Põe música no Android Auto, CarPlay ou Rádio Qonecta e a letra gigante aparece aqui.</string>
     <string name="qy_kar_instrumental">🎹 Tema instrumental</string>
     <string name="qy_kar_intro">🎵 INTRO INSTRUMENTAL (%1$ss para começar)  ·  Toca num verso ou em «⏭ Saltar intro» para cantar já</string>
     <string name="qy_tv_big">⤢ Grande</string>
@@ -152,7 +152,6 @@
     <string name="qy_usb_switch_msg">Ligaste o telemóvel por cabo USB enquanto há uma ligação ou modo Wi-Fi ativo.\n\nPara usar o cabo sem interferências nem falhas, queres fechar o Wi-Fi e mudar para o cabo USB?</string>
     <string name="qy_usb_switch_btn">🔌 Fechar Wi-Fi e usar cabo USB</string>
     <string name="qy_web_yt">Vídeos · Música</string>
-    <string name="qy_web_netflix">Séries e cinema</string>
     <string name="qy_web_disney">Filmes · Família</string>
     <string name="qy_web_twitch">Diretos</string>
     <string name="qy_web_spotify">Música · Podcasts</string>
@@ -167,6 +166,7 @@
     <string name="qy_web_resume">⏯ Continuar onde ficaste · %1$s</string>
     <string name="qy_ha_cards">🧩 Cartões</string>
     <string name="qy_ha_token_hint">Token de acesso de longa duração (Home Assistant)</string>
+    <string name="qy_ha_url_help">Home Assistant Cloud, a rede de casa ou Tailscale (http://100.x.y.z:8123): qualquer endereço a que o carro chegue.</string>
     <string name="qy_ha_connected">● Ligado · %1$s dispositivos</string>
     <string name="qy_ha_failed">⚠️ Não foi possível ligar ao Home Assistant</string>
     <string name="qy_np_back">🌙 Night Panel · toca para voltar</string>
@@ -216,4 +216,23 @@
         <item>TE</item>
         <item>TD</item>
     </string-array>
+    <string name="qy_price_title">Preço da energia</string>
+    <string name="qy_price_help">Para o custo dos teus carregamentos e das paragens da rota. Com o Companion sincroniza com o telemóvel: vale a última alteração.</string>
+    <string name="qy_price_home">Casa (€/kWh)</string>
+    <string name="qy_price_fast">Carregamento rápido (€/kWh)</string>
+    <string name="qy_price_mode">Preço usado</string>
+    <string name="qy_price_mode_home">Casa</string>
+    <string name="qy_price_mode_fast">Carregamento rápido</string>
+    <string name="qy_price_mode_mixed">Misto (70 % casa, 30 % rápido)</string>
+    <string name="qy_price_sub" formatted="true">Casa %1$s · Rápido %2$s €/kWh</string>
+    <string name="qy_price_edit">Editar</string>
+    <string name="qy_price_invalid">Preço inválido</string>
+    <string name="qy_web_fav_add">＋ Adicionar</string>
+    <string name="qy_web_fav_hint">Mantém premido um atalho para o remover</string>
+    <string name="qy_web_fav_new">Novo atalho</string>
+    <string name="qy_web_fav_name">Nome (opcional)</string>
+    <string name="qy_web_fav_url">Endereço (ex. rtp.pt)</string>
+    <string name="qy_web_fav_remove" formatted="true">Remover «%1$s» dos atalhos?</string>
+    <string name="qy_web_fav_restore">Repor os predefinidos</string>
+    <string name="qy_web_fav_bad">Endereço inválido</string>
 </resources>

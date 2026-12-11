@@ -39,7 +39,7 @@ import com.headqlink.unit.extended.PanelLook
 
 /**
  * Navegador Web Inteligente + Portal de accesos rápidos de **Qonecta Unit+**:
- * - Portada con tarjetas 2.5K (YouTube, Netflix, Prime Video, Disney+, Twitch, Spotify Web,
+ * - Portada con tarjetas 2.5K (YouTube, Prime Video, Disney+, Twitch, Spotify Web,
  *   ABRP, Electromaps, Chargemap, Wikipedia, Google y Foro LPMFF).
  * - Bloqueador ligero de anuncios/rastreadores con contador en vivo, botón Modo Escritorio y Pantalla Completa.
  * - Seguridad LeapOS: el WebView solo vive en primer plano, pausa al ocultarse y se destruye limpiamente.
@@ -88,7 +88,6 @@ class PlusWebView(
 
     private val quickTiles = listOf(
         QuickTile("YouTube", context.getString(R.string.qy_web_yt), "https://m.youtube.com", 0xFFFF2D55.toInt(), 0xFFB91C1C.toInt()),
-        QuickTile("Netflix", context.getString(R.string.qy_web_netflix), "https://www.netflix.com", 0xFFE50914.toInt(), 0xFF7F1D1D.toInt()),
         QuickTile("Prime Video", "Amazon Prime", "https://www.primevideo.com", 0xFF00A8E1.toInt(), 0xFF1E3A8A.toInt()),
         QuickTile("Disney+", context.getString(R.string.qy_web_disney), "https://www.disneyplus.com", 0xFF2563EB.toInt(), 0xFF1E1B4B.toInt()),
         QuickTile("Twitch", context.getString(R.string.qy_web_twitch), "https://m.twitch.tv", 0xFF9146FF.toInt(), 0xFF4C1D95.toInt()),
@@ -341,46 +340,135 @@ class PlusWebView(
     private fun rebuildQuickGrid(cols: Int) {
         homeGrid.removeAllViews()
         homeGrid.columnCount = cols
+        // #149: the built-in shortcuts can be hidden and the driver adds their own; «＋» at the end.
+        val hidden = WebFavorites.parseHidden(prefs.getString(KEY_FAV_HIDDEN, null))
+        val custom = WebFavorites.parseCustom(prefs.getString(KEY_FAV_CUSTOM, null))
         for (tile in quickTiles) {
-            val card = LinearLayout(context).apply {
-                orientation = VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(u(14), u(14), u(14), u(14))
-                isClickable = true
-                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(tile.c1, tile.c2)).apply {
-                    cornerRadius = PanelLook.corner(u(18).toFloat())
-                    setStroke(u(1).coerceAtLeast(1), 0x44FFFFFF)
-                }
-                setOnClickListener { openUrl(tile.url) }
-            }
-            card.addView(
-                TextView(context).apply {
-                    text = tile.title
-                    setTextColor(0xFFFFFFFF.toInt())
-                    setScaledTextSize(sf, 17.5f)
-                    typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                },
-            )
-            card.addView(
-                TextView(context).apply {
-                    text = tile.subtitle
-                    setTextColor(0xDDFFFFFF.toInt())
-                    setScaledTextSize(sf, 13.5f)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                },
-                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) },
-            )
-            val glp = GridLayout.LayoutParams().apply {
-                width = 0
-                height = u(96)
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(u(5), u(5), u(5), u(5))
-            }
-            homeGrid.addView(card, glp)
+            if (tile.url in hidden) continue
+            addTile(tile, onLongClick = { askRemove(tile.title) { hideBuiltIn(tile.url) } })
         }
+        for (c in custom) {
+            val tile = QuickTile(c.title, c.url.removePrefix("https://").removePrefix("http://"), c.url, 0xFF14B8A6.toInt(), 0xFF134E4A.toInt())
+            addTile(tile, onLongClick = { askRemove(c.title) { removeCustom(c.url) } })
+        }
+        addTile(
+            QuickTile(context.getString(R.string.qy_web_fav_add), context.getString(R.string.qy_web_fav_hint), "", 0xFF334155.toInt(), 0xFF0F172A.toInt()),
+            onClick = { showAddFavorite(hidden.isNotEmpty()) },
+            onLongClick = null,
+        )
+    }
+
+    private fun addTile(tile: QuickTile, onClick: (() -> Unit)? = null, onLongClick: (() -> Unit)?) {
+        val card = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(14), u(14), u(14), u(14))
+            isClickable = true
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(tile.c1, tile.c2)).apply {
+                cornerRadius = PanelLook.corner(u(18).toFloat())
+                setStroke(u(1).coerceAtLeast(1), 0x44FFFFFF)
+            }
+            setOnClickListener { if (onClick != null) onClick() else openUrl(tile.url) }
+            if (onLongClick != null) setOnLongClickListener { onLongClick(); true }
+        }
+        card.addView(
+            TextView(context).apply {
+                text = tile.title
+                setTextColor(0xFFFFFFFF.toInt())
+                setScaledTextSize(sf, 17.5f)
+                typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+        )
+        card.addView(
+            TextView(context).apply {
+                text = tile.subtitle
+                setTextColor(0xDDFFFFFF.toInt())
+                setScaledTextSize(sf, 13.5f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) },
+        )
+        val glp = GridLayout.LayoutParams().apply {
+            width = 0
+            height = u(96)
+            columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            setMargins(u(5), u(5), u(5), u(5))
+        }
+        homeGrid.addView(card, glp)
+    }
+
+    private fun askRemove(title: String, remove: () -> Unit) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
+            .setTitle(context.getString(R.string.qy_web_fav_remove, title))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                remove()
+                rebuildQuickGrid(homeGrid.columnCount)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun hideBuiltIn(url: String) {
+        val h = WebFavorites.parseHidden(prefs.getString(KEY_FAV_HIDDEN, null)) + url
+        prefs.edit().putString(KEY_FAV_HIDDEN, WebFavorites.hiddenToJson(h)).apply()
+    }
+
+    private fun removeCustom(url: String) {
+        val list = WebFavorites.parseCustom(prefs.getString(KEY_FAV_CUSTOM, null)).filterNot { it.url == url }
+        prefs.edit().putString(KEY_FAV_CUSTOM, WebFavorites.customToJson(list)).apply()
+    }
+
+    /** «＋»: name and address (the page last opened, ready to save); «Volver a los de serie» if some were hidden. */
+    private fun showAddFavorite(canRestore: Boolean) {
+        val text = 0xFFEAF2F7.toInt()
+        val hint = 0x80EAF2F7.toInt()
+        val box = LinearLayout(context).apply {
+            orientation = VERTICAL
+            setPadding(u(22), u(10), u(22), u(4))
+        }
+        val nameEd = android.widget.EditText(context).apply {
+            this.hint = context.getString(R.string.qy_web_fav_name)
+            setSingleLine(true)
+            setTextColor(text)
+            setHintTextColor(hint)
+        }
+        val urlEd = android.widget.EditText(context).apply {
+            this.hint = context.getString(R.string.qy_web_fav_url)
+            setText(prefs.getString(KEY_LAST_URL, "") ?: "")
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setTextColor(text)
+            setHintTextColor(hint)
+        }
+        box.addView(nameEd)
+        box.addView(urlEd)
+        val b = com.google.android.material.dialog.MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
+            .setTitle(context.getString(R.string.qy_web_fav_new))
+            .setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val url = WebFavorites.normalizeUrl(urlEd.text.toString())
+                if (url == null) {
+                    android.widget.Toast.makeText(context, context.getString(R.string.qy_web_fav_bad), android.widget.Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val list = WebFavorites.add(
+                    WebFavorites.parseCustom(prefs.getString(KEY_FAV_CUSTOM, null)),
+                    WebFavorites.Custom(WebFavorites.titleFor(nameEd.text.toString(), url), url),
+                )
+                prefs.edit().putString(KEY_FAV_CUSTOM, WebFavorites.customToJson(list)).apply()
+                rebuildQuickGrid(homeGrid.columnCount)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+        if (canRestore) {
+            b.setNeutralButton(context.getString(R.string.qy_web_fav_restore)) { _, _ ->
+                prefs.edit().remove(KEY_FAV_HIDDEN).apply()
+                rebuildQuickGrid(homeGrid.columnCount)
+            }
+        }
+        b.show()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -454,6 +542,11 @@ class PlusWebView(
                         "PlusWeb: page ${hostOf(request.url?.toString())} failed: " +
                             "${error?.errorCode} ${error?.description} after ${pageElapsedMs()} ms (${routeTag()})",
                     )
+                    // #143: refused by the phone's gateway → retry once through the car's own connection.
+                    if (PhoneInternetRoute.onWebPageFailed(error?.errorCode ?: 0, pageElapsedMs().coerceAtLeast(0L))) {
+                        val url = request.url?.toString()
+                        view?.postDelayed({ if (url != null) view.loadUrl(url) else view.reload() }, 700L)
+                    }
                 }
 
                 override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
@@ -745,6 +838,8 @@ class PlusWebView(
     private companion object {
         const val PREFS = "qu_plus_web"
         const val KEY_LAST_URL = "last_url"
+        const val KEY_FAV_HIDDEN = "fav_hidden"
+        const val KEY_FAV_CUSTOM = "fav_custom"
         const val KEY_DESKTOP = "desktop_mode"
         const val KEY_YT_QUALITY = "yt_quality"
         const val KEY_ALT_ENGINE = "alt_engine"

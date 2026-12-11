@@ -17,6 +17,7 @@
     <string name="qz_cloud_query_failed">无法查询车辆。</string>
     <string name="qz_cloud_no_answer">Leapmotor Cloud 无响应。</string>
     <string name="qz_cloud_expired">会话已过期 — 请用副账号重新登录。</string>
+    <string name="qz_cloud_shaky">Leapmotor 暂时无法续期会话，正在重试。如果持续出现，请用副账号重新登录。</string>
     <string name="qz_stats_frame">(%1$s 毫秒/帧)</string>
     <string name="qz_stats_wifi">Wi-Fi:缓冲 %1$s ms · 抖动 %2$s ms · %3$s · 跳过 %4$s/5秒</string>
     <string name="qz_stats_phone_clock">手机时钟</string>

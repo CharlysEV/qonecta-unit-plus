@@ -98,7 +98,10 @@ object UnitHttpBridge {
         timeoutMs: Int,
         onVia: (String) -> Unit,
     ): Response? {
-        val proxyReady = CompanionBridgeHost.canProxyHttp
+        val tailnet = isTailnetUrl(urlStr)
+        // #162: a Tailscale address (Home Assistant at 100.x.y.z) is only reachable through the phone, where Tailscale
+        // runs: the car can't install it. That relay is needed, not a data saving, so it ignores the data settings.
+        val proxyReady = CompanionBridgeHost.canProxyHttp || (tailnet && CompanionBridgeHost.isConnected)
         val directLikely = hasValidatedDirectInternet()
 
         // Phone first when the driver wants to spare the car's data plan, or when the car has no
@@ -107,7 +110,7 @@ object UnitHttpBridge {
         // With the phone's gateway up, "direct" already leaves through the phone and is far faster
         // than relaying the request over the bridge.
         val gatewayUp = PhoneInternetRoute.isActive
-        if (!gatewayUp && (preferPhone || !directLikely) && proxyReady) {
+        if (!gatewayUp && (preferPhone || !directLikely || tailnet) && proxyReady) {
             onVia("companion")
             proxyViaCompanion(urlStr, method, body, contentType, headers, timeoutMs)?.let { return it }
         }
@@ -122,6 +125,17 @@ object UnitHttpBridge {
             proxyViaCompanion(urlStr, method, body, contentType, headers, timeoutMs)?.let { return it }
         }
         return null
+    }
+
+    /** Tailscale address: 100.64.0.0/10 or a MagicDNS name (*.ts.net). */
+    fun isTailnetUrl(urlStr: String): Boolean {
+        val host = runCatching { URL(urlStr).host }.getOrNull()?.lowercase()?.trimEnd('.') ?: return false
+        if (host.endsWith(".ts.net")) return true
+        val p = host.split('.')
+        if (p.size != 4) return false
+        val a = p[0].toIntOrNull() ?: return false
+        val b = p[1].toIntOrNull() ?: return false
+        return a == 100 && b in 64..127 && p.drop(2).all { (it.toIntOrNull() ?: -1) in 0..255 }
     }
 
     private fun proxyViaCompanion(

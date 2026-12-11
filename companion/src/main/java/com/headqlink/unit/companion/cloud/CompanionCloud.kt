@@ -20,6 +20,10 @@ import java.util.concurrent.Executors
  *   no conectado a Unit, para poder cerrar el coche nada más bajarte.
  */
 object CompanionCloud {
+    /** El último dato dice «encendido» o «en movimiento», pero es viejo: el coche no informa desde entonces. */
+    fun silentWhileOn(powerOn: Boolean?, speedKmh: Double, carTimeMs: Long, nowMs: Long): Boolean =
+        LeapStatus.silentWhileOn(powerOn, speedKmh, carTimeMs, nowMs)
+
 
     enum class State { NO_CERT, NO_ACCOUNT, NEEDS_VEHICLE, WAITING, OK, ERROR, EXPIRED, SERVER_KEY, PAUSED_BY_UNIT }
 
@@ -81,6 +85,8 @@ object CompanionCloud {
         /** Huella y pin de una clave de servidor desconocida, para preguntar al usuario. */
         val serverKeyFingerprint: String = "",
         val serverKeyPin: String = "",
+        /** La nube rechaza la renovación pero aún no se da la sesión por cerrada (SessionRejectPolicy): ofrecer entrar. */
+        val sessionShaky: Boolean = false,
     )
 
     @Volatile
@@ -301,7 +307,7 @@ object CompanionCloud {
                 com.headqlink.unit.companion.LastCharge.observe(ctx, data, if (data.carTimeMs > 0L) data.carTimeMs else fetchedAt)
             }
             saveCachedData(ctx, data, fetchedAt)
-            publish(current.copy(state = if (connectedToUnit) State.PAUSED_BY_UNIT else State.OK, data = data, fetchedAtMs = fetchedAt, message = ""))
+            publish(current.copy(state = if (connectedToUnit) State.PAUSED_BY_UNIT else State.OK, data = data, fetchedAtMs = fetchedAt, message = "", sessionShaky = false))
             true
         } catch (e: Exception) {
             handleError(e)
@@ -435,7 +441,7 @@ object CompanionCloud {
                 )
             )
             is CarCloudSession.NotConfiguredException -> refreshMeta()
-            else -> publish(current.copy(state = State.ERROR, message = describe(e)))
+            else -> publish(current.copy(state = State.ERROR, message = describe(e), sessionShaky = e is LeapApi.SessionShakyException))
         }
     }
 
@@ -457,6 +463,14 @@ object CompanionCloud {
             "Sitzung abgelaufen: bitte neu anmelden.",
             "Sessão expirada: volta a iniciar sessão.",
         )
+        is LeapApi.SessionShakyException -> tr(
+            "Leapmotor no renueva la sesión ahora mismo; se reintenta solo. Si entraste con esta cuenta en otra app, vuelve a entrar aquí.",
+            "Leapmotor isn't renewing the session right now; retrying automatically. If you signed in with this account in another app, sign in here again.",
+            "Leapmotor erneuert die Sitzung gerade nicht; es wird automatisch erneut versucht. Wenn du dich mit diesem Konto in einer anderen App angemeldet hast, melde dich hier neu an.",
+            "Leapmotor non rinnova la sessione in questo momento; riprova da sola. Se hai effettuato l'accesso con questo account in un'altra app, accedi di nuovo qui.",
+            "A Leapmotor não está a renovar a sessão agora; tenta de novo sozinha. Se entraste com esta conta noutra app, volta a iniciar sessão aqui.",
+            "Leapmotor 暂时无法续期会话，正在自动重试。如果你在其他应用中登录了此账号，请在这里重新登录。",
+        )
         is CarCloudSession.NotConfiguredException -> {
             val raw = e.message.orEmpty()
             val detail = when {
@@ -468,7 +482,21 @@ object CompanionCloud {
             }
             tr("Falta configurar: $detail", "Setup required: $detail", "Einrichtung fehlt: $detail", "Configurazione necessaria: $detail", "Falta configurar: $detail")
         }
-        is LeapApi.ApiException -> e.serverMessage.ifBlank {
+        is LeapApi.ApiException -> if (e.apiCode == LeapApi.BAD_CREDENTIALS_CODE) tr(
+            "Leapmotor rechaza el correo o la contraseña. Compruébalos en la app oficial y no repitas muchas veces: Leapmotor limita los intentos.",
+            "Leapmotor rejects the email or password. Check them in the official app and don't retry many times: Leapmotor limits attempts.",
+            "Leapmotor lehnt E-Mail oder Passwort ab. Prüfe sie in der offiziellen App und versuche es nicht oft hintereinander: Leapmotor begrenzt die Versuche.",
+            "Leapmotor rifiuta l'e-mail o la password. Controllale nell'app ufficiale e non riprovare molte volte: Leapmotor limita i tentativi.",
+            "A Leapmotor rejeita o e-mail ou a palavra-passe. Confirma-os na app oficial e não repitas muitas vezes: a Leapmotor limita as tentativas.",
+            "Leapmotor 拒绝了邮箱或密码。请在官方应用中核对，不要反复重试：Leapmotor 会限制尝试次数。",
+        ) else if (e.serverMessage.trim().equals("Error occurred", ignoreCase = true)) tr(
+            "Leapmotor no admite ahora el inicio de sesión (suele pasar tras varios intentos seguidos). Espera un rato y prueba una sola vez.",
+            "Leapmotor isn't accepting the sign-in right now (this usually follows several attempts in a row). Wait a while and try just once.",
+            "Leapmotor nimmt die Anmeldung gerade nicht an (meist nach mehreren Versuchen hintereinander). Warte eine Weile und versuche es nur einmal.",
+            "Leapmotor ora non accetta l'accesso (di solito succede dopo più tentativi di fila). Aspetta un po' e riprova una sola volta.",
+            "A Leapmotor não aceita agora o início de sessão (costuma acontecer após várias tentativas seguidas). Espera um pouco e tenta uma só vez.",
+            "Leapmotor 目前不接受登录（通常是连续多次尝试之后）。请稍等一会儿，只再试一次。",
+        ) else e.serverMessage.ifBlank {
             tr("Error de la nube de Leapmotor", "Leapmotor Cloud error", "Leapmotor-Cloud-Fehler", "Errore di Leapmotor Cloud", "Erro da nuvem Leapmotor")
         }
         is java.security.GeneralSecurityException -> tr(

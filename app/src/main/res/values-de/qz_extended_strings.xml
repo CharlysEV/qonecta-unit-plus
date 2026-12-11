@@ -17,6 +17,7 @@
     <string name="qz_cloud_query_failed">Fahrzeug konnte nicht abgefragt werden.</string>
     <string name="qz_cloud_no_answer">Keine Antwort von Leapmotor Cloud.</string>
     <string name="qz_cloud_expired">Sitzung abgelaufen — melde dich erneut mit dem Zweitkonto an.</string>
+    <string name="qz_cloud_shaky">Leapmotor erneuert die Sitzung gerade nicht; neuer Versuch läuft. Falls es anhält, melde dich erneut mit dem Zweitkonto an.</string>
     <string name="qz_stats_frame"> (%1$s ms/Bild)</string>
     <string name="qz_stats_wifi">WLAN: Puffer %1$s ms · Jitter %2$s ms · %3$s · übersprungen %4$s/5s</string>
     <string name="qz_stats_phone_clock">Handy-Uhr</string>

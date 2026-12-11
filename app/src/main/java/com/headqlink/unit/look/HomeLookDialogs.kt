@@ -26,13 +26,13 @@ object HomeLookDialogs {
     private fun chipBackground(c: Context, selected: Boolean, radiusDp: Int = 16): GradientDrawable =
         GradientDrawable().apply {
             cornerRadius = dp(c, radiusDp).toFloat()
-            setColor(if (selected) LookApplier.accentBg(c) else 0xFF182230.toInt())
-            setStroke(dp(c, if (selected) 2 else 1), if (selected) LookApplier.accent(c) else 0xFF2E4256.toInt())
+            setColor(if (selected) LookApplier.accentBg(c) else LookApplier.tone(0xFF182230.toInt()))
+            setStroke(dp(c, if (selected) 2 else 1), if (selected) LookApplier.accent(c) else LookApplier.tone(0xFF2E4256.toInt()))
         }
 
     private fun sectionTitle(c: Context, res: Int): TextView = TextView(c).apply {
         setText(res)
-        setTextColor(ContextCompat.getColor(c, R.color.hql_text_dim))
+        setTextColor(LookApplier.tone(ContextCompat.getColor(c, R.color.hql_text_dim)))
         textSize = 15f
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         setPadding(0, dp(c, 18), 0, dp(c, 8))
@@ -51,7 +51,7 @@ object HomeLookDialogs {
             minHeight = dp(c, 52)
             minWidth = dp(c, 52)
             setPadding(dp(c, 18), 0, dp(c, 18), 0)
-            setTextColor(if (selected) LookApplier.accent(c) else ContextCompat.getColor(c, R.color.hql_text))
+            setTextColor(if (selected) LookApplier.accent(c) else LookApplier.tone(ContextCompat.getColor(c, R.color.hql_text)))
             typeface = face ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
             background = chipBackground(c, selected)
             isClickable = true
@@ -170,6 +170,9 @@ object HomeLookDialogs {
         for (which in intArrayOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE, android.content.DialogInterface.BUTTON_NEUTRAL)) {
             d.getButton(which)?.setTextColor(accent)
         }
+        LookApplier.toneWindow(d.window)
+        d.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let { it.setTextColor(LookApplier.tone(it.currentTextColor)) }
+        d.findViewById<TextView>(android.R.id.message)?.let { it.setTextColor(LookApplier.tone(it.currentTextColor)) }
     }
 
     private fun wrapScroll(c: Context, inner: View): View =
@@ -182,17 +185,19 @@ object HomeLookDialogs {
         val preset = PanelLook.PRESETS.firstOrNull { it.id == t.accentPresetId } ?: PanelLook.PRESETS[0]
         val radius = when (t.cornerStyle) { PanelLook.CORNER_SPORT -> 6; PanelLook.CORNER_CAPSULE -> 30; else -> 18 }
         val font = QFonts.byId(t.fontId)
+        // Each card shows its own theme, whichever one is on: the sober one is grey even from a blue home.
+        fun own(color: Int) = if (t.neutralHome) LookApplier.grey(color) else color
         val card = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 16))
             minimumHeight = dp(c, 132)
             background = GradientDrawable().apply {
                 cornerRadius = dp(c, radius).toFloat()
-                setColor(if (t.oledBlack) 0xFF000000.toInt() else 0xFF121821.toInt())
+                setColor(if (t.oledBlack) 0xFF000000.toInt() else own(0xFF121821.toInt()))
                 val edge = when (t.borderStyle) {
                     PanelLook.BORDER_NEON -> preset.accentNight
                     PanelLook.BORDER_NONE -> 0x22FFFFFF
-                    else -> 0xFF2E4256.toInt()
+                    else -> own(0xFF2E4256.toInt())
                 }
                 setStroke(dp(c, if (selected) 3 else 1), if (selected) preset.accentNight else edge)
             }
@@ -206,13 +211,13 @@ object HomeLookDialogs {
         }, LinearLayout.LayoutParams(dp(c, 36), dp(c, 5)).apply { bottomMargin = dp(c, 12) })
         card.addView(TextView(c).apply {
             setText(t.labelRes)
-            setTextColor(if (selected) preset.accentNight else ContextCompat.getColor(c, R.color.hql_text))
+            setTextColor(if (selected) preset.accentNight else own(ContextCompat.getColor(c, R.color.hql_text)))
             textSize = 22f * t.uiScalePct / 100f
             typeface = QFonts.preview(c, font)
         })
         card.addView(TextView(c).apply {
             setText(t.descRes)
-            setTextColor(ContextCompat.getColor(c, R.color.hql_text_dim))
+            setTextColor(own(ContextCompat.getColor(c, R.color.hql_text_dim)))
             textSize = 13.5f
             setPadding(0, dp(c, 6), 0, 0)
         })
@@ -258,7 +263,7 @@ object HomeLookDialogs {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 8) })
             content.addView(TextView(context).apply {
                 setText(R.string.ql_bg_pick_hint)
-                setTextColor(ContextCompat.getColor(context, R.color.hql_text_faint))
+                setTextColor(LookApplier.tone(ContextCompat.getColor(context, R.color.hql_text_faint)))
                 textSize = 13f
                 setPadding(0, dp(context, 6), 0, 0)
             })
@@ -320,17 +325,17 @@ object HomeLookDialogs {
             val img = if (mode == HomeLayout.BG_IMAGE) runCatching {
                 android.graphics.BitmapFactory.decodeFile(HomeLayout.imageFile(c).absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })
             }.getOrNull() else null
-            background = if (mode == HomeLayout.BG_NONE) GradientDrawable().apply { setColor(ContextCompat.getColor(c, R.color.hql_bg)) }
-            else HomeBackgroundDrawable(mode, img, HomeLayout.dimPct(c) / 2, LookApplier.accent(c), ContextCompat.getColor(c, R.color.hql_bg), c.resources.displayMetrics.density / 3f)
+            background = if (mode == HomeLayout.BG_NONE) GradientDrawable().apply { setColor(LookApplier.tone(ContextCompat.getColor(c, R.color.hql_bg))) }
+            else HomeBackgroundDrawable(mode, img, HomeLayout.dimPct(c) / 2, LookApplier.accent(c), LookApplier.tone(ContextCompat.getColor(c, R.color.hql_bg)), c.resources.displayMetrics.density / 3f)
             foreground = GradientDrawable().apply {
                 cornerRadius = dp(c, 12).toFloat()
-                setStroke(dp(c, if (selected) 3 else 1), if (selected) LookApplier.accent(c) else 0xFF2E4256.toInt())
+                setStroke(dp(c, if (selected) 3 else 1), if (selected) LookApplier.accent(c) else LookApplier.tone(0xFF2E4256.toInt()))
             }
         }
         col.addView(preview, LinearLayout.LayoutParams(dp(c, 168), dp(c, 96)))
         col.addView(TextView(c).apply {
             setText(labelRes)
-            setTextColor(if (selected) LookApplier.accent(c) else ContextCompat.getColor(c, R.color.hql_text))
+            setTextColor(if (selected) LookApplier.accent(c) else LookApplier.tone(ContextCompat.getColor(c, R.color.hql_text)))
             textSize = 14f
             typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
             setPadding(0, dp(c, 8), 0, 0)
@@ -345,5 +350,6 @@ object HomeLookDialogs {
             .setPositiveButton(R.string.ql_edit_reset) { _, _ -> onConfirm() }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .also { tintButtons(it) }
     }
 }

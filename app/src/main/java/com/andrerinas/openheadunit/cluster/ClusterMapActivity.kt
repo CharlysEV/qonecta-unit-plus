@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
 class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
 
     private var surfaceView: SurfaceView? = null
+    private var edgeFade: ClusterEdgeFadeView? = null
     private var overlaySlot: FrameLayout? = null
 
     // Top discrete Turn-by-Turn maneuver pill
@@ -78,6 +79,9 @@ class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
         val sv = SurfaceView(this)
         sv.holder.addCallback(this)
         container.addView(sv, buildSurfaceLayoutParams(mode, sv))
+        val fade = ClusterEdgeFadeView(this)
+        container.addView(fade, buildSurfaceLayoutParams(mode, sv))
+        edgeFade = fade
 
         val squareSize = resolveClusterSquareSize()
         // Calibrated to Leapmotor C10 Display 2 (1920×720):
@@ -133,6 +137,7 @@ class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
         mode = newMode
         val sv = surfaceView ?: return
         sv.layoutParams = buildSurfaceLayoutParams(newMode, sv)
+        edgeFade?.layoutParams = buildSurfaceLayoutParams(newMode, sv)
         updateSurfacePosition()
         sv.requestLayout()
     }
@@ -147,6 +152,11 @@ class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
                 ClusterMapController.Mode.CARPLAY -> 80f + shiftX
             }
             sv.translationY = shiftY
+            edgeFade?.let { f ->
+                f.translationX = sv.translationX
+                f.translationY = sv.translationY
+                f.visibility = if (settings?.clusterSoftEdges != false) View.VISIBLE else View.GONE
+            }
         }
         overlaySlot?.translationX = shiftX
         overlaySlot?.translationY = shiftY

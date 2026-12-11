@@ -104,15 +104,15 @@ final class LeapHttps implements LeapApi.Transport {
     }
 
     /**
-     * Petición del protocolo nuevo (solo la prueba de laboratorio CloudV2Probe): GET o POST a un servidor de Leapmotor,
-     * con TLS mutuo y la misma clave fijada que el resto. Solo el login nuevo, la ruta del coche y el historial.
+     * Petición del protocolo nuevo al servidor global de Leapmotor: GET o POST con TLS mutuo y la misma clave fijada que
+     * el resto. Solo el login nuevo, la renovación, la lista de coches y la ruta del coche.
      */
-    LeapApi.Response sendV2(LeapTls.Identity id, String method, String origin, String pathAndQuery, Map<String, String> headers,
-                            String body) throws IOException {
+    @Override
+    public LeapApi.Response send(LeapTls.Identity id, String method, String origin, String pathAndQuery,
+                                 Map<String, String> headers, String body) throws IOException {
         String path = pathAndQuery.split("\\?", 2)[0];
-        if (!v2Origin(origin) || !(path.equals(LeapApi.V2_PATH_LOGIN) || path.equals(LeapApi.V2_PATH_ROUTE)
-                || path.equals(LeapApi.PATH_TRIPS))) {
-            throw new IOException("ruta no permitida (prueba del protocolo nuevo)");
+        if (!LeapApi.V2_GLOBAL_ORIGIN.equals(origin) || !v2Origin(origin) || !LeapApi.V2_GLOBAL_PATHS.contains(path)) {
+            throw new IOException("ruta no permitida (protocolo nuevo)");
         }
         boolean post = "POST".equals(method);
         HttpsURLConnection c = (HttpsURLConnection) new URL(origin + pathAndQuery).openConnection();

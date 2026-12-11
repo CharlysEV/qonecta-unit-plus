@@ -20,6 +20,8 @@
     <string name="ql_theme_sport_desc">Letra de cuadro de carreras, acento rojo y esquinas rectas.</string>
     <string name="ql_theme_minimal">Minimal</string>
     <string name="ql_theme_minimal_desc">Letra estrecha, palabras en vez de iconos y esquinas redondas.</string>
+    <string name="ql_theme_sobrio">Sobrio</string>
+    <string name="ql_theme_sobrio_desc">Sin color: grises neutros, acento casi blanco, esquinas pequeñas e iconos de línea. Solo los estados llevan color.</string>
     <string name="ql_theme_section_single">Ajustar por separado</string>
     <string name="ql_opt_font">Letra</string>
     <string name="ql_opt_icons">Iconos</string>
@@ -44,7 +46,9 @@
     <string name="ql_bg_failed">No se ha podido abrir esa imagen.</string>
     <string name="ql_bg_no_picker">El coche no tiene selector de archivos para imágenes.</string>
     <string name="ql_edit_title">Editar portada</string>
-    <string name="ql_edit_hint">Toca el ojo para mostrar u ocultar. Mantén y arrastra para mover.</string>
+    <string name="ql_edit_hint">Toca el ojo para mostrar u ocultar. Mantén y arrastra para mover. Toca una pieza para cambiar su tamaño.</string>
+    <string name="ql_edit_smaller">Más pequeño</string>
+    <string name="ql_edit_bigger">Más grande</string>
     <string name="ql_edit_theme">Tema</string>
     <string name="ql_edit_background">Fondo</string>
     <string name="ql_edit_reset">Restablecer</string>

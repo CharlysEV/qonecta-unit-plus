@@ -941,8 +941,8 @@
     <string name="no_files_found">Файлы не найдены</string>
     <string name="byd_navigation_title">HUD и приборная панель BYD</string>
     <string name="byd_navigation_description">Показывать указания Android Auto на поддерживаемых дисплеях BYD. Экспериментально; совместимость зависит от автомобиля.</string>
-    <string name="cluster_map_title">Карта Android Auto на приборной панели (экспериментально)</string>
-    <string name="cluster_map_description">Показывать карту навигационного приложения для приборной панели (Waze, Google Карты) на приборной панели BYD. Применяется при следующем подключении.</string>
+    <string name="cluster_map_title">Карта на приборной панели: Android Auto и CarPlay (экспериментально)</string>
+    <string name="cluster_map_description">Показывать карту навигационного приложения для приборной панели (Waze, Google Карты) на приборной панели. Применяется при следующем подключении.</string>
     <string name="cluster_map_size">Размер карты</string>
     <string name="cluster_map_size_normal">Обычный (1920×720, чётко)</string>
     <string name="cluster_map_size_large">Крупный (увеличен в 1,5 раза)</string>

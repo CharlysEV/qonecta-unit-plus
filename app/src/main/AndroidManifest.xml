@@ -219,6 +219,21 @@
 
         <service android:name=".location.GpsLocationService" />
 
+        <!-- #157: listens for Qonecta Companion when a phone joins the car's Bluetooth (only with the bridge on and a phone paired). -->
+        <service
+            android:name="com.headqlink.unit.bridgehost.CompanionListenService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="false" />
+
+        <receiver
+            android:name="com.headqlink.unit.bridgehost.CompanionWakeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Opens Unit+ when the car starts, only with ★ Android Auto or ★ CarPlay pinned as favourite. -->
         <receiver
             android:name=".app.BootCompleteReceiver"

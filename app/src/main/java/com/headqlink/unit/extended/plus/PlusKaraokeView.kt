@@ -25,7 +25,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -271,21 +270,8 @@ class PlusKaraokeView(
         headerCard.addView(manualRow, LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
         manualRowRef = manualRow
 
-        // Row 3: one-tap classic karaoke songs
-        val quickScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
-        val quickRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        QUICK_SONGS.forEach { (artist, title) ->
-            val chip = pillButton("🎵 $artist · $title", false, 14.5f, 14) {
-                searchEdit.setText("$artist - $title")
-                triggerManualSong(artist, title)
-            }
-            quickRow.addView(chip, LayoutParams(WRAP, dp(38)).apply { rightMargin = dp(6) })
-        }
-        quickScroll.addView(quickRow)
-        headerCard.addView(quickScroll, LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) })
+        // The one-tap sample songs are gone: they only brought the lyrics, without the music, and drivers thought
+        // the karaoke was broken. Lyrics follow what the car plays, or a search.
 
         // ------------------------------------------------------------- Floating bar (fullscreen)
         floatingStageBar = LinearLayout(context).apply {
@@ -443,7 +429,7 @@ class PlusKaraokeView(
         loadSongLyrics(a, t, "", 0, live = true, sourceLabel = stationName)
     }
 
-    /** Nothing playing: radio if it is on, otherwise the v0.1.6 sample (Radiohead – No Surprises) from its first verse. */
+    /** Nothing playing: radio if it is on, otherwise the hint to play music (no silent sample song any more). */
     private fun checkRadioOrSample() {
         val tr = PlusNowPlayingBus.track.value
         if (tr.hasTrack) {
@@ -455,15 +441,7 @@ class PlusKaraokeView(
             onRadioState(st)
             return
         }
-        if (activeLyrics == null && lastFetchedKey.isEmpty()) {
-            manualOverrideActive = true
-            source = Source.MANUAL
-            manualPaused = false
-            manualStartElapsedMs = SystemClock.elapsedRealtime()
-            loadSongLyrics("Radiohead", "No Surprises", "", 229, live = false, sourceLabel = "") {
-                seekKaraokeTo(activeLyrics?.synced?.firstOrNull()?.ms ?: 15_000L)
-            }
-        }
+        if (activeLyrics == null && lastFetchedKey.isEmpty()) renderLyricsStructure(null, shownMovingState)
     }
 
     private fun followCarOrRadio(showToast: Boolean) {
@@ -1096,18 +1074,6 @@ class PlusKaraokeView(
         private const val TICK_MS = 100L
         private const val RETRY_MS = 20_000L
         private const val SYNTH_LINE_MS = 3_800L
-
-        /** One-tap classics of v0.1.6 (No Surprises first). */
-        val QUICK_SONGS: List<Pair<String, String>> = listOf(
-            "Radiohead" to "No Surprises",
-            "Queen" to "Don't Stop Me Now",
-            "Queen" to "Bohemian Rhapsody",
-            "Coldplay" to "Viva La Vida",
-            "Estopa" to "Como Camarón",
-            "Hombres G" to "Devuélveme a mi chica",
-            "Adele" to "Rolling in the Deep",
-            "The Weeknd" to "Blinding Lights",
-        )
 
         private fun mmss(ms: Long): String {
             val s = (ms / 1000L).coerceAtLeast(0L)

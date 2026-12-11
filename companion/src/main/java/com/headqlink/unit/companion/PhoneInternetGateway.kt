@@ -32,6 +32,8 @@ object PhoneInternetGateway {
 
     @Volatile private var server: ServerSocket? = null
     @Volatile private var allowedPeers: Set<String> = emptySet()
+    /** #143: every local address the car reported over the bridge (its web engine may use any of them). */
+    @Volatile private var carReportedPeers: Set<String> = emptySet()
     private var pool: ExecutorService? = null
 
     /** Starts the proxy if needed and returns the offer to send to the car, or null when there is no local link. */
@@ -62,8 +64,26 @@ object PhoneInternetGateway {
         return s.localPort
     }
 
+    /** The car's local addresses, from its telemetry. Only private IPv4 addresses are kept. */
+    fun onCarAddresses(ips: Collection<String>) {
+        val kept = ips.map { it.trim() }.filter { isPrivateIpv4(it) }.toSet()
+        if (kept.isNotEmpty() && kept != carReportedPeers) {
+            carReportedPeers = kept
+            runCatching { Log.i(TAG, "car addresses: ${kept.joinToString()}") }
+        }
+    }
+
+    internal fun isPrivateIpv4(ip: String): Boolean {
+        val p = ip.split('.').map { it.toIntOrNull() ?: return false }
+        if (p.size != 4 || p.any { it !in 0..255 }) return false
+        return p[0] == 10 || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168)
+    }
+
+    internal fun isAllowedPeer(peer: String): Boolean = peer in allowedPeers || peer in carReportedPeers
+
     @Synchronized
     fun stop() {
+        carReportedPeers = emptySet()
         runCatching { server?.close() }
         server = null
         pool?.shutdownNow()
@@ -88,7 +108,7 @@ object PhoneInternetGateway {
         while (!srv.isClosed) {
             val client = runCatching { srv.accept() }.getOrNull() ?: break
             val peer = client.inetAddress?.hostAddress.orEmpty()
-            if (peer !in allowedPeers && !isSameSubnetAsCar(client.inetAddress)) {
+            if (peer !in allowedPeers && peer !in carReportedPeers && !isSameSubnetAsCar(client.inetAddress)) {
                 runCatching { Log.w(TAG, "refused connection from $peer") }
                 runCatching { client.close() }
                 continue

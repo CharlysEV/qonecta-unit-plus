@@ -69,13 +69,26 @@ object ActiveEvRouteBus {
             nominalKwh = if (snap != null && !snap.nominalBatteryKwh.isNaN()) snap.nominalBatteryKwh else plan.nominalKwh,
             exteriorTempC = snap?.effectiveExteriorTempC ?: Double.NaN,
         )
+        // Telegram 11-12: the card over Maps came back by itself after being minimised or closed. The plan is
+        // republished on every 1 % of battery, off-route recalculation or synced setting; only a new destination
+        // reopens it, a recalculation of the same trip keeps what the driver did with it.
+        val cur = _state.value
+        val same = cur != null && sameTrip(cur.plan, plan)
         _state.value = ActiveRouteState(
             plan = plan,
             progress = prog,
-            startedAtMs = System.currentTimeMillis(),
-            overlayDismissed = false,
-            overlayCollapsed = false,
+            startedAtMs = if (same) cur!!.startedAtMs else System.currentTimeMillis(),
+            sentToMapsAtMs = if (same) cur!!.sentToMapsAtMs else 0L,
+            overlayDismissed = same && cur!!.overlayDismissed,
+            overlayCollapsed = same && cur!!.overlayCollapsed,
         )
+    }
+
+    /** Pure: the same trip (same destination, within 300 m), recalculated, not a new route. */
+    fun sameTrip(a: EvRouteEngine.RoutePlan, b: EvRouteEngine.RoutePlan): Boolean {
+        val pa = a.points.lastOrNull() ?: return false
+        val pb = b.points.lastOrNull() ?: return false
+        return EvRouteEngine.haversineKm(pa.lat, pa.lon, pb.lat, pb.lon) <= 0.3
     }
 
     fun updateFromSnapshot(snap: SafeLeapBatteryProbe.VehicleSnapshot) {

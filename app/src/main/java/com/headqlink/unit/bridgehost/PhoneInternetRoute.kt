@@ -38,6 +38,32 @@ object PhoneInternetRoute {
 
     @Volatile private var generation = 0
 
+    /** #143: the web engine was refused by this gateway, so web pages use the car's own connection until the next one. */
+    @Volatile private var webViewBypassed = false
+
+    /**
+     * #143: a page failed at once through the phone's gateway (an older Companion refused the web engine, which leaves
+     * from another car address). Web pages go back to the car's own connection; the rest keeps using the phone.
+     * True when the caller should reload the page.
+     */
+    fun onWebPageFailed(errorCode: Int, elapsedMs: Long): Boolean {
+        if (!isActive || webViewBypassed) return false
+        if (!webViewGatewayRefusal(errorCode, elapsedMs)) return false
+        webViewBypassed = true
+        setWebViewProxy(null)
+        AppLog.w("[QU-PhoneNet] the phone's gateway refused the web engine (error $errorCode in $elapsedMs ms): web pages use the car's connection")
+        return true
+    }
+
+    /** Connection reset / empty response / proxy failure within 3 s: the gateway shut the door, not a slow site. */
+    internal fun webViewGatewayRefusal(errorCode: Int, elapsedMs: Long): Boolean =
+        elapsedMs in 0..3_000 && errorCode in setOf(
+            android.webkit.WebViewClient.ERROR_UNKNOWN,
+            android.webkit.WebViewClient.ERROR_CONNECT,
+            android.webkit.WebViewClient.ERROR_PROXY_AUTHENTICATION,
+            android.webkit.WebViewClient.ERROR_IO,
+        )
+
     /** Called for every offer from the Companion (an empty host list withdraws it). */
     fun onOffer(context: Context, offer: BridgeMessage.InternetGateway) {
         val app = context.applicationContext
@@ -100,6 +126,7 @@ object PhoneInternetRoute {
         }
         System.setProperty("http.nonProxyHosts", BYPASS)
         endpoint = ep
+        webViewBypassed = false
         setWebViewProxy(ep)
         AppLog.i("[QU-PhoneNet] using the phone's internet through $ep (car data spared)")
     }

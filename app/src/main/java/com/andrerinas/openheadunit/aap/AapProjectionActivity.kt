@@ -1228,8 +1228,19 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             setFullscreen() // Reapply fullscreen mode if window gains focus
-            touchOverlayView?.requestFocus()
+            reclaimTouchFocus()
         }
+    }
+
+    /** The AA touch layer takes the focus back, unless the driver is typing in the panel (#153, TypingFocus). */
+    private fun reclaimTouchFocus() {
+        val overlay = touchOverlayView ?: return
+        val focused = currentFocus
+        if (TypingFocus.keep(focused, overlay)) {
+            AppLog.i("AapProjectionActivity: focus stays on ${focused?.javaClass?.simpleName} (typing)")
+            return
+        }
+        overlay.requestFocus()
     }
 
     private fun showReconnectingOverlay() {
@@ -1268,7 +1279,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         detail?.visibility = View.GONE
         button?.visibility = View.GONE
         stopCustomLoadingMedia()
-        touchOverlayView?.requestFocus()
+        reclaimTouchFocus()
     }
 
     private fun setupCustomLoadingScreen() {
@@ -1484,7 +1495,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         }
 
         applyVirtualDisplayFix()
-        touchOverlayView?.requestFocus()
+        reclaimTouchFocus()
     }
 
     private fun fallbackToDefaultOverlay() {

@@ -3211,6 +3211,7 @@ class CarRouteTabView(
                 val msg = when (res) {
                     is CompanionBridgeHost.RouteSendResult.Sent -> {
                         ActiveEvRouteBus.markSentToMaps()
+                        ActiveEvRouteBus.showOverlay() // closed card: sending the route again brings it back
                         if (navApp == "waze" && via.isNotEmpty()) {
                             tr("✓ 1.ª parada («${via.first().name}») enviada a Waze", "✓ 1st stop («${via.first().name}») sent to Waze", "✓ 1. Stopp («${via.first().name}») an Waze gesendet", "✓ 1ª sosta («${via.first().name}») inviata a Waze", "✓ 1.ª paragem («${via.first().name}») enviada para o Waze")
                         } else if (res.viaSent > 0) {
@@ -3221,6 +3222,7 @@ class CarRouteTabView(
                     }
                     is CompanionBridgeHost.RouteSendResult.NeedsTap -> {
                         ActiveEvRouteBus.markSentToMaps()
+                        ActiveEvRouteBus.showOverlay() // closed card: sending the route again brings it back
                         tr("📲 Toca la notificación en el móvil para abrir $appLabel", "📲 Tap the notification on your phone to open $appLabel", "📲 Tippe auf die Benachrichtigung am Handy, um $appLabel zu öffnen", "📲 Tocca la notifica sul telefono per aprire $appLabel", "📲 Toca na notificação no telemóvel para abrir o $appLabel")
                     }
                     CompanionBridgeHost.RouteSendResult.NoWaze -> tr("⚠️ Waze no está instalado en el móvil", "⚠️ Waze is not installed on your phone", "⚠️ Waze ist auf dem Handy nicht installiert", "⚠️ Waze non è installato sul telefono", "⚠️ O Waze não está instalado no telemóvel")

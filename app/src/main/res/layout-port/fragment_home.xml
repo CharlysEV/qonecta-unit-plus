@@ -435,7 +435,7 @@
                     app:cornerRadius="17dp" />
             </LinearLayout>
 
-            <TextView
+            <com.headqlink.unit.look.FitTextView
                 android:id="@+id/connection_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

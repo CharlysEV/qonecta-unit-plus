@@ -170,8 +170,29 @@ final class UnitCloudStore {
         return st;
     }
 
+    /** Racha de renovaciones rechazadas sin dar aún la sesión por cerrada (SessionRejectPolicy): solo cuentas y horas. */
+    private static final String KEY_REJECT_COUNT = "reject_count";
+    private static final String KEY_REJECT_FIRST = "reject_first_ms";
+    private static final String KEY_REJECT_LAST = "reject_last_ms";
+
+    synchronized SessionRejectPolicy.Run rejectRun() {
+        int n = prefs.getInt(KEY_REJECT_COUNT, 0);
+        if (n <= 0) return null;
+        return new SessionRejectPolicy.Run(n, prefs.getLong(KEY_REJECT_FIRST, 0), prefs.getLong(KEY_REJECT_LAST, 0));
+    }
+
+    synchronized void saveRejectRun(SessionRejectPolicy.Run r) {
+        prefs.edit().putInt(KEY_REJECT_COUNT, r.count).putLong(KEY_REJECT_FIRST, r.firstMs)
+                .putLong(KEY_REJECT_LAST, r.lastMs).apply();
+    }
+
+    synchronized void clearRejectRun() {
+        if (!prefs.contains(KEY_REJECT_COUNT)) return;
+        prefs.edit().remove(KEY_REJECT_COUNT).remove(KEY_REJECT_FIRST).remove(KEY_REJECT_LAST).apply();
+    }
+
     synchronized void clearSessionOnly() {
-        prefs.edit().remove(KEY_SAVED).apply();
+        prefs.edit().remove(KEY_SAVED).remove(KEY_REJECT_COUNT).remove(KEY_REJECT_FIRST).remove(KEY_REJECT_LAST).apply();
     }
 
     synchronized void clearAll() {

@@ -173,11 +173,34 @@ object MyCarTab {
             addView(text(activity, titleLabel, 15.5f, TEXT, bold = true))
         }
         titleCol.addView(switcherPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        titleCol.addView(
-            text(activity, "Qonecta Companion v$appVer", 11.5f, FAINT).apply {
-                setPadding(dp(activity, 2), dp(activity, 3), 0, 0)
-            },
-        )
+        // ☕ back on the front page (it went into ⚙️ in 0.2.48 and the driver missed it), under the version so the
+        // header buttons are not squeezed.
+        // Stacked: on a phone the title column is narrow and the version already takes two lines.
+        val versionRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.START
+            setPadding(dp(activity, 2), dp(activity, 3), 0, 0)
+        }
+        versionRow.addView(text(activity, "Qonecta Companion v$appVer", 11.5f, FAINT))
+        if (onOpenSupport != null) {
+            versionRow.addView(
+                TextView(activity).apply {
+                    text = "☕ " + tr("Apoyar", "Support", "Unterstützen", "Sostieni", "Apoiar", "支持")
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(WARN)
+                    background = rounded(activity, SURFACE_TOP, dp(activity, 14), WARN)
+                    setPadding(dp(activity, 9), dp(activity, 3), dp(activity, 9), dp(activity, 3))
+                    isClickable = true
+                    setOnClickListener { onOpenSupport() }
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(activity, 5)
+                },
+            )
+        }
+        titleCol.addView(versionRow)
         headerRow.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             rightMargin = dp(activity, 8)
         })
@@ -759,7 +782,9 @@ object MyCarTab {
         val cardSpec = LeapmotorVehicleCatalog.resolveEffective(prefs.vehicleProfileId, cloudStore?.carType(), cloudStore?.profile())
         val supports3d = cardSpec.family.trim().equals("C10", ignoreCase = true)
         val modelKey = modelKeyForFamily(cardSpec.family)
-        val use3d = supports3d && !prefs.preferCloudCarPhoto
+        // «Mía» (#155): la foto del propio coche del conductor manda sobre la oficial y el 3D.
+        val ownPhoto = OwnCarPhoto.inUse(activity)
+        val use3d = supports3d && !prefs.preferCloudCarPhoto && !ownPhoto
 
         // Barra derecha: Foto | 3D (solo C10) + recarga de foto nube
         val toggleWrap = LinearLayout(activity).apply {
@@ -777,21 +802,36 @@ object MyCarTab {
             isClickable = true
             setOnClickListener { onClick() }
         }
-        toggleWrap.addView(modeBtn("📷", !use3d) {
-            if (!prefs.preferCloudCarPhoto) {
+        toggleWrap.addView(modeBtn("📷", !use3d && !ownPhoto) {
+            if (!prefs.preferCloudCarPhoto || ownPhoto) {
                 prefs.preferCloudCarPhoto = true
+                prefs.useOwnCarPhoto = false
+                BridgeService.pushCarPictureNow(activity)
                 onRefresh()
+            }
+        })
+        toggleWrap.addView(modeBtn(tr("Mía", "Mine", "Meins", "Mia", "Minha", "我的"), ownPhoto) {
+            if (!ownPhoto && OwnCarPhoto.exists(activity)) {
+                prefs.useOwnCarPhoto = true
+                BridgeService.pushCarPictureNow(activity)
+                onRefresh()
+            } else {
+                OwnCarPhoto.showMenu(activity, onRefresh)
             }
         })
         if (supports3d) {
             toggleWrap.addView(modeBtn("3D", use3d) {
-                if (prefs.preferCloudCarPhoto) {
+                if (!use3d) {
                     prefs.preferCloudCarPhoto = false
+                    if (ownPhoto) {
+                        prefs.useOwnCarPhoto = false
+                        BridgeService.pushCarPictureNow(activity)
+                    }
                     onRefresh()
                 }
             })
         }
-        if (!use3d && cloudReady && activeVin.isNotBlank()) {
+        if (!use3d && !ownPhoto && cloudReady && activeVin.isNotBlank()) {
             toggleWrap.addView(modeBtn("↻", false) {
                 val reqKey = "$activeVin|${cd?.doorsOpen?.joinToString()}|${cd?.bootOpen}|${cd?.pluggedIn}"
                 photoFetchFailedKey = null
@@ -823,10 +863,11 @@ object MyCarTab {
             stage.addView(wv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             push3d()
         } else {
-            val cachedBmp = if (cloudReady && activeVin.isNotBlank()) {
+            val ownBmp = if (ownPhoto) OwnCarPhoto.load(activity) else null
+            val cachedBmp = if (ownBmp == null && cloudReady && activeVin.isNotBlank()) {
                 CompanionCloud.cachedCarImage(activity, cd)
             } else null
-            val displayBmp = cachedBmp ?: CompanionCloud.bundledCarPhoto(activity, modelKey)
+            val displayBmp = ownBmp ?: cachedBmp ?: CompanionCloud.bundledCarPhoto(activity, modelKey)
 
             if (displayBmp != null) {
                 val iv = ImageView(activity).apply {
@@ -836,7 +877,7 @@ object MyCarTab {
                 }
                 stage.addView(iv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 // Bundled photos are real Wikimedia Commons photos: their licence asks for the credit.
-                if (cachedBmp == null) {
+                if (ownBmp == null && cachedBmp == null) {
                     val credit = com.headqlink.unit.companion.cloud.CarCloudImageStore.bundledPhotoCredit(modelKey)
                     if (credit.isNotBlank()) {
                         stage.addView(
@@ -895,7 +936,7 @@ object MyCarTab {
                 }
             }
 
-            if (cachedBmp == null && cloudReady && activeVin.isNotBlank()) {
+            if (ownBmp == null && cachedBmp == null && cloudReady && activeVin.isNotBlank()) {
                 val reqKey = "$activeVin|${cd?.doorsOpen?.joinToString()}|${cd?.bootOpen}|${cd?.pluggedIn}"
                 if (photoFetchInFlightKey != reqKey && photoFetchFailedKey != reqKey) {
                     photoFetchInFlightKey = reqKey
@@ -940,6 +981,13 @@ object MyCarTab {
         // Estado centrado sobre los 4 botones
         val vehicleCaption = when {
             unit?.charging == true || cd?.charging == true -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar")
+            // El último dato dice «en marcha» pero es viejo: el coche dejó de informar (sin cobertura o su módem parado).
+            unit == null && cd != null && CompanionCloud.silentWhileOn(
+                cd.powerOn, cd.speedKmh, cd.carTimeMs, System.currentTimeMillis()) -> ago(cd.carTimeMs).let { t ->
+                tr("Sin señal del coche · último dato $t", "No signal from the car · last data $t",
+                    "Kein Signal vom Auto · letzte Daten $t", "Nessun segnale dall’auto · ultimo dato $t",
+                    "Sem sinal do carro · último dado $t", "车辆无信号 · 最后数据 $t")
+            }
             cd?.powerOn == true || ((cd?.speedKmh ?: 0.0) > 0.5) -> tr("En marcha", "Driving", "Fährt", "In marcia", "Em andamento")
             else -> tr("Aparcado", "Parked", "Geparkt", "Parcheggiata", "Estacionado")
         }
@@ -2280,6 +2328,13 @@ object MyCarTab {
                     .show()
             })
             else -> {
+                if (c.state == CompanionCloud.State.ERROR && c.sessionShaky) {
+                    addView(pill(
+                        activity,
+                        tr("🔑 Volver a entrar", "🔑 Sign in again", "🔑 Neu anmelden", "🔑 Accedi di nuovo", "🔑 Entrar de novo"),
+                    ) { showLogin(activity, onRefresh) })
+                    addView(View(activity), LinearLayout.LayoutParams(1, dp(activity, 8)))
+                }
                 addView(row(
                     activity,
                     pill(

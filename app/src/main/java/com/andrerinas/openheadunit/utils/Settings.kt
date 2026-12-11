@@ -164,6 +164,11 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("cluster-map-width", 0)
         set(value) { prefs.edit().putInt("cluster-map-width", value).apply() }
 
+    /** #161: the map's edges fade into the cluster's black instead of showing a box. */
+    var clusterSoftEdges: Boolean
+        get() = prefs.getBoolean("cluster-soft-edges", true)
+        set(value) { prefs.edit().putBoolean("cluster-soft-edges", value).apply() }
+
     /** The cluster theme picked on the car, which decides where its map window is (DiLink 5.1). */
     var clusterTheme: Int
         get() = prefs.getInt("cluster-theme", 0)
@@ -1067,6 +1072,11 @@ class Settings(private val context: Context) {
      * Music cushion on wireless Android Auto chosen by the driver (#143), in ms; -1 = Auto (2 s, 2.4 s while the
      * Wi‑Fi coexistence warning is up). Less cushion = the music answers sooner, more = fewer dropouts.
      */
+    /** Android Auto's share of the screen in split view (#163): 50, 60 or 70 (%). */
+    var splitAaSharePct: Int
+        get() = com.headqlink.unit.extended.SplitShare.valid(prefs.getInt("split-aa-share-pct", 50))
+        set(value) { prefs.edit().putInt("split-aa-share-pct", com.headqlink.unit.extended.SplitShare.valid(value)).apply() }
+
     var wirelessMediaCushionMs: Int
         get() = prefs.getInt("wireless-media-cushion-ms", -1)
         set(value) { prefs.edit().putInt("wireless-media-cushion-ms", value).apply() }

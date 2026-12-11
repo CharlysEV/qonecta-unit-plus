@@ -1153,6 +1153,16 @@ class PlusSettingsView(
                 renderCurrentSection()
             },
         )
+
+        // Energy prices in the car (Telegram 11-12): CarPlay drivers with an iPhone have no Companion to set them.
+        detailCol.addView(
+            infoActionCard(
+                iconId = PanelIcons.ID_CAR,
+                title = context.getString(R.string.qy_price_title),
+                subtitle = EnergyPriceDialog.summary(context, settings),
+                actionLabel = context.getString(R.string.qy_price_edit),
+            ) { EnergyPriceDialog.show(context, settings) { renderCurrentSection() } },
+        )
     }
 
     // ------------------------------------------------------------------ 4. Servicios y Avanzado
@@ -1472,34 +1482,7 @@ class PlusSettingsView(
     }
 
     private fun showHaDialog() {
-        val box = LinearLayout(context).apply {
-            orientation = VERTICAL
-            setPadding(u(18), u(12), u(18), u(4))
-        }
-        val urlEd = EditText(context).apply {
-            hint = "https://tu-casa.ui.nabu.casa"
-            setText(settings.haUrl)
-            setSingleLine(true)
-            inputType = InputType.TYPE_TEXT_VARIATION_URI
-        }
-        val tokenEd = EditText(context).apply {
-            hint = context.getString(R.string.qx_ha_token)
-            setText(settings.haToken)
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        box.addView(urlEd)
-        box.addView(tokenEd)
-        AlertDialog.Builder(context)
-            .setTitle("Home Assistant")
-            .setView(box)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                settings.haUrl = urlEd.text.toString().trim().trimEnd('/')
-                settings.haToken = tokenEd.text.toString().trim()
-                renderCurrentSection()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        HaConfigDialog.show(context, settings, onSaved = { renderCurrentSection() })
     }
 
     private fun showIptvDialog() {

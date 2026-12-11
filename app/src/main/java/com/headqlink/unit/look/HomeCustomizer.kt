@@ -48,7 +48,9 @@ class HomeCustomizer(
         val group: String?,
         val views: List<View>,
         val hideable: Boolean,
-    )
+    ) {
+        val resizable: Boolean get() = key !in HomeLayout.NOT_RESIZABLE
+    }
 
     private val ctx get() = root.context
     private val originalRootBackground: Drawable? = root.background
@@ -103,7 +105,55 @@ class HomeCustomizer(
         return main.parent === card && ring.parent === card && card.childCount == 2
     }
 
+    /** The direct child of the card's left half that holds the view [id]. */
+    private fun columnChild(id: Int): View? {
+        val main = heroMain() as? ViewGroup ?: return null
+        var cur: View? = v(id) ?: return null
+        while (cur != null && cur.parent !== main) cur = cur.parent as? View
+        return cur
+    }
+
+    /** The blocks of the left half that really are its direct children here (the layout may differ in portrait). */
+    private fun columnBlocks(): Map<String, List<View>> {
+        val main = heroMain() as? ViewGroup ?: return emptyMap()
+        val out = LinkedHashMap<String, List<View>>()
+        for (k in HomeLayout.COLUMN_KEYS) {
+            val views = viewsFor(k).filter { it.parent === main }
+            if (views.isNotEmpty()) out[k] = views
+        }
+        // A view in two blocks would be moved twice: then nothing moves.
+        val all = out.values.flatten()
+        return if (all.size == all.toSet().size) out else emptyMap()
+    }
+
+    /** The logo and the name with what hangs under it: one block of the header. */
+    private fun brandViews(): List<View> {
+        val bar = headerBar ?: return emptyList()
+        var name: View? = v(R.id.home_version_badge) ?: return emptyList()
+        while (name != null && name.parent !== bar) name = name.parent as? View
+        val logo = (0 until bar.childCount).map { bar.getChildAt(it) }.firstOrNull { it is android.widget.ImageView }
+        return listOfNotNull(logo, name)
+    }
+
+    /** The title's side of the row it shares with the car card. */
+    private fun headline(): View? {
+        val row = v(R.id.hero_top_row) as? ViewGroup ?: return null
+        var cur: View? = v(R.id.connection_status) ?: return null
+        while (cur != null && cur.parent !== row) cur = cur.parent as? View
+        return cur
+    }
+
+    /** The title and the car card, when both are there side by side to change places. */
+    private fun statusPair(): Map<String, View> {
+        val row = v(R.id.hero_top_row) as? ViewGroup ?: return emptyMap()
+        val title = headline() ?: return emptyMap()
+        val card = viewsFor("carcard").firstOrNull()?.takeIf { it.parent === row } ?: return emptyMap()
+        return mapOf("headline" to title, "carcard" to card)
+    }
+
     fun viewsFor(key: String): List<View> = when (key) {
+        "brand" -> brandViews()
+        "headline" -> listOfNotNull(headline())
         in HomeLayout.HEADER_KEYS -> listOfNotNull(headerView(key))
         "version" -> listOfNotNull(v(R.id.home_version_badge))
         "hwdots" -> listOfNotNull(v(R.id.hw_dot_bt)?.parent as? View)
@@ -115,6 +165,9 @@ class HomeCustomizer(
             v(R.id.mode_btn_wifi_direct)?.parent as? View,
             v(R.id.mode_active_explanation),
         )
+        "tabs" -> listOfNotNull(columnChild(R.id.proto_tab_aa))
+        "status" -> listOfNotNull(columnChild(R.id.connection_status))
+        "connect" -> listOfNotNull(columnChild(R.id.wifi_button))
         "ring" -> listOfNotNull(ringBox())
         "heroMain" -> listOfNotNull(heroMain())
         "hero" -> listOfNotNull(heroCard)
@@ -129,9 +182,22 @@ class HomeCustomizer(
             val views = viewsFor(k)
             if (views.isNotEmpty()) out += Item(k, HomeLayout.GROUP_HEADER, views, k in HomeLayout.HIDEABLE_KEYS)
         }
-        for (k in listOf("version", "hwdots", "pin", "subtitle", "carcard", "transport")) {
+        val pair = statusPair()
+        for (k in listOf("version", "hwdots", "pin", "subtitle", "carcard")) {
+            if (k == "carcard" && pair.isNotEmpty()) continue
             val views = viewsFor(k)
             if (views.isNotEmpty()) out += Item(k, null, views, true)
+        }
+        if (pair.isNotEmpty()) {
+            out += Item("headline", HomeLayout.GROUP_STATUS, listOf(pair.getValue("headline")), false)
+            out += Item("carcard", HomeLayout.GROUP_STATUS, listOf(pair.getValue("carcard")), true)
+        }
+        // The blocks of the left half of the card, which change places among themselves.
+        val column = columnBlocks()
+        if (column.size > 1) {
+            for (k in HomeLayout.columnOrder(ctx)) column[k]?.let { out += Item(k, HomeLayout.GROUP_COLUMN, it, true) }
+        } else {
+            viewsFor("transport").takeIf { it.isNotEmpty() }?.let { out += Item("transport", null, it, true) }
         }
         if (heroSplit()) {
             out += Item("ring", HomeLayout.GROUP_HERO, viewsFor("ring"), true)
@@ -148,11 +214,13 @@ class HomeCustomizer(
         HomeLayout.GROUP_HEADER -> HomeLayout.headerOrder(ctx)
         HomeLayout.GROUP_SECTIONS -> HomeLayout.sectionOrder(ctx)
         HomeLayout.GROUP_HERO -> HomeLayout.heroOrder(ctx)
+        HomeLayout.GROUP_COLUMN -> HomeLayout.columnOrder(ctx)
+        HomeLayout.GROUP_STATUS -> HomeLayout.statusOrder(ctx)
         else -> emptyList()
     }
 
     fun groupIsHorizontal(group: String): Boolean = when (group) {
-        HomeLayout.GROUP_HEADER -> true
+        HomeLayout.GROUP_HEADER, HomeLayout.GROUP_STATUS -> true
         HomeLayout.GROUP_HERO -> (heroCard as? android.widget.LinearLayout)?.orientation != android.widget.LinearLayout.VERTICAL
         else -> false
     }
@@ -181,18 +249,81 @@ class HomeCustomizer(
         applyIcons()
         applyCardTranslucency()
         LookApplier.apply(root, scaleText = true)
+        applySizes()
+        refitIfChanged()
         overlay?.invalidate()
     }
 
     // ------------------------------------------------------------------ order
 
     fun applyOrder() {
-        reorder(headerBar, HomeLayout.headerOrder(ctx).mapNotNull { k -> headerView(k)?.let { k to it } })
+        reorderBlocks(headerBar, HomeLayout.headerOrder(ctx).map { viewsFor(it) }.filter { b -> b.isNotEmpty() && b.all { it.parent === headerBar } })
+        statusPair().takeIf { it.isNotEmpty() }?.let { pair ->
+            reorder(v(R.id.hero_top_row) as? ViewGroup, HomeLayout.statusOrder(ctx).mapNotNull { k -> pair[k]?.let { k to it } })
+        }
         val sectionParent = heroCard?.parent as? ViewGroup
         reorder(sectionParent, HomeLayout.sectionOrder(ctx).mapNotNull { k -> viewsFor(k).firstOrNull()?.let { k to it } })
         if (heroSplit()) {
             reorder(heroCard, HomeLayout.heroOrder(ctx).mapNotNull { k -> viewsFor(k).firstOrNull()?.let { k to it } })
         }
+        val column = columnBlocks()
+        if (column.size > 1) reorderBlocks(heroMain() as? ViewGroup, HomeLayout.columnOrder(ctx).mapNotNull { column[it] })
+    }
+
+    /** As [reorder], for blocks of several views that stay together. */
+    private fun reorderBlocks(parent: ViewGroup?, blocks: List<List<View>>) {
+        if (parent == null || blocks.size < 2) return
+        val views = blocks.flatten()
+        if (views.any { it.parent !== parent }) return
+        val slots = views.map { parent.indexOfChild(it) }.sorted()
+        if (slots.map { parent.getChildAt(it) } == views) return
+        for (s in slots.sortedDescending()) parent.removeViewAt(s)
+        for ((i, s) in slots.withIndex()) parent.addView(views[i], s)
+    }
+
+    // ------------------------------------------------------------------ fit
+
+    private var fitSignature = ""
+
+    /** What decides how much room the cover needs: what shows, and how long its two big texts are. */
+    private fun contentSignature(): String = buildString {
+        fun walk(view: View, depth: Int) {
+            append(if (view.visibility == View.VISIBLE) '1' else '0')
+            if (view is ViewGroup && depth < 4 && view.visibility == View.VISIBLE) for (i in 0 until view.childCount) walk(view.getChildAt(i), depth + 1)
+        }
+        (root as? ViewGroup)?.getChildAt(0)?.let { walk(it, 0) }
+        append('|').append((v(R.id.connection_status) as? android.widget.TextView)?.text?.length ?: 0)
+        append('|').append((v(R.id.hero_subtitle_text) as? android.widget.TextView)?.text?.length ?: 0)
+        append('|').append(HomeLayout.sizes(ctx)).append('|').append(editing)
+    }
+
+    /** The cover may grow back only when what it shows changed, not on every refresh (see [FitScrollView.refit]). */
+    private fun refitIfChanged() {
+        val sig = contentSignature()
+        if (sig == fitSignature) return
+        fitSignature = sig
+        (root as? FitScrollView)?.refit()
+    }
+
+    // ------------------------------------------------------------------ sizes
+
+    fun sizePct(key: String): Int = HomeLayout.sizePct(ctx, key)
+
+    /** One step bigger or smaller. The cover still fits: the rest gives way (see [FitScrollView]). */
+    fun resize(key: String, up: Boolean): Int {
+        val next = HomeLayout.stepSize(sizePct(key), up)
+        HomeLayout.setSizePct(ctx, key, next)
+        applySizes()
+        (root as? FitScrollView)?.refit()
+        AppLog.i("HomeLook: size of $key -> $next %")
+        return next
+    }
+
+    private fun applySizes() {
+        val sizes = HomeLayout.sizes(ctx)
+        val factors = HashMap<View, Float>()
+        for ((key, pct) in sizes) for (view in viewsFor(key)) factors[view] = (factors[view] ?: 1f) * pct / 100f
+        HomeZoom.apply(root, factors)
     }
 
     /** Puts [items] into the slots they already occupy in [parent], in the given order. */
@@ -210,6 +341,7 @@ class HomeCustomizer(
     fun moveItem(group: String, key: String, newOrder: List<String>) {
         HomeLayout.setOrder(ctx, group, newOrder)
         applyOrder()
+        (root as? FitScrollView)?.refit()
         AppLog.i("HomeLook: moved $key in $group -> ${newOrder.joinToString(",")}")
     }
 
@@ -230,6 +362,7 @@ class HomeCustomizer(
         } else {
             applyHidden()
         }
+        (root as? FitScrollView)?.refit()
         overlay?.invalidate()
     }
 
@@ -282,7 +415,16 @@ class HomeCustomizer(
         else -> 0
     }
 
+    /** The coffee button is amber as decoration, not to say anything: the sober theme takes it away. */
+    private fun soberCoffee() {
+        if (!HomeLook.neutral) return
+        val b = v(R.id.home_coffee_button) as? MaterialButton ?: return
+        b.setTextColor(LookApplier.grey(b.currentTextColor))
+        b.strokeColor = b.strokeColor?.let { ColorStateList.valueOf(LookApplier.grey(it.defaultColor)) }
+    }
+
     private fun applyIcons() {
+        soberCoffee()
         val style = HomeLook.iconStyle
         if (style == PanelLook.ICONS_EMOJI) return
         val density = ctx.resources.displayMetrics.density
@@ -346,14 +488,15 @@ class HomeCustomizer(
         val mode = HomeLayout.background(ctx)
         val dim = HomeLayout.dimPct(ctx)
         val file = HomeLayout.imageFile(ctx)
-        val key = "$mode|$dim|${if (mode == HomeLayout.BG_IMAGE) file.lastModified() else 0}|${LookApplier.accent(ctx)}"
+        val key = "$mode|$dim|${if (mode == HomeLayout.BG_IMAGE) file.lastModified() else 0}|${LookApplier.accent(ctx)}|${HomeLook.neutral}"
         if (key == appliedBgKey) return
         appliedBgKey = key
         if (mode == HomeLayout.BG_NONE || (mode == HomeLayout.BG_IMAGE && !file.exists())) {
             root.background = originalRootBackground
         } else {
             val bmp = if (mode == HomeLayout.BG_IMAGE) loadImage(file) else null
-            val base = (originalRootBackground as? ColorDrawable)?.color ?: ContextCompat.getColor(ctx, R.color.hql_bg)
+            val tinted = (originalRootBackground as? ColorDrawable)?.color ?: ContextCompat.getColor(ctx, R.color.hql_bg)
+            val base = if (HomeLook.neutral) LookApplier.grey(tinted) else tinted
             root.background = HomeBackgroundDrawable(mode, bmp, dim, LookApplier.accent(ctx), base, ctx.resources.displayMetrics.density)
         }
         applyCardTranslucency()
@@ -376,6 +519,7 @@ class HomeCustomizer(
                 AppLog.w("HomeLook: background picture failed: ${it.message}")
                 false
             }
+            if (!ok) AppLog.w("HomeLook: background picture not usable (it did not open or is not a picture)")
             root.post {
                 if (ok) {
                     imageCache = null
@@ -409,6 +553,7 @@ class HomeCustomizer(
         val content = (root.rootView.findViewById<View>(android.R.id.content) as? FrameLayout) ?: return
         editing = true
         applyHidden()
+        (root as? FitScrollView)?.refit()
         val o = HomeEditOverlay(ctx, this, root as? ScrollView)
         content.addView(o, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         overlay = o
@@ -425,6 +570,7 @@ class HomeCustomizer(
             callbacks.refreshHome()
             AppLog.i("HomeLook: edit mode off (hidden=${HomeLayout.hidden(ctx).joinToString(",")})")
         }
+        (root as? FitScrollView)?.refit()
     }
 
     fun openThemePicker() {
@@ -484,7 +630,9 @@ class HomeCustomizer(
         private fun copyScaled(context: android.content.Context, uri: Uri, out: File): Boolean {
             val cr = context.contentResolver
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return false
+            // Reading only the size returns no bitmap, so the stream is what tells whether it opened.
+            val opened = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds); true } ?: false
+            if (!opened) return false
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
             var sample = 1
             while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2560) sample *= 2

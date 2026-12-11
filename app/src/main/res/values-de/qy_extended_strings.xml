@@ -28,7 +28,7 @@
     <string name="qy_kar_size_xxl">🔤 Text: XXL</string>
     <string name="qy_kar_two_lines">🚗 2 riesige Zeilen</string>
     <string name="qy_kar_no_lyrics">🔍 LRCLIB hat keinen Text für „%1$s“. Suche oben als „Künstler - Song“.</string>
-    <string name="qy_kar_idle">🎵 Spiele Musik in Android Auto / CarPlay / Qonecta Radio ab oder wähle oben einen Song für den Riesentext.</string>
+    <string name="qy_kar_idle">🎵 Spiele Musik in Android Auto, CarPlay oder Qonecta Radio ab, dann erscheint hier der Riesentext.</string>
     <string name="qy_kar_instrumental">🎹 Instrumental</string>
     <string name="qy_kar_intro">🎵 INSTRUMENTALES INTRO (noch %1$ss)  ·  Tippe auf eine Zeile oder „⏭ Intro überspringen“, um sofort zu singen</string>
     <string name="qy_tv_big">⤢ Groß</string>
@@ -152,7 +152,6 @@
     <string name="qy_usb_switch_msg">Du hast das Handy per USB verbunden, während eine WLAN-Verbindung oder ein WLAN-Modus aktiv ist.\n\nWLAN-Verbindung schließen und auf USB-Kabel wechseln, damit es ohne Störungen oder Aussetzer läuft?</string>
     <string name="qy_usb_switch_btn">🔌 WLAN schließen und USB-Kabel nutzen</string>
     <string name="qy_web_yt">Videos · Musik</string>
-    <string name="qy_web_netflix">Serien und Filme</string>
     <string name="qy_web_disney">Filme · Familie</string>
     <string name="qy_web_twitch">Livestreams</string>
     <string name="qy_web_spotify">Musik · Podcasts</string>
@@ -167,6 +166,7 @@
     <string name="qy_web_resume">⏯ Dort weitermachen, wo du warst · %1$s</string>
     <string name="qy_ha_cards">🧩 Karten</string>
     <string name="qy_ha_token_hint">Langlebiges Zugriffstoken (Home Assistant)</string>
+    <string name="qy_ha_url_help">Home Assistant Cloud, dein Heimnetz oder Tailscale (http://100.x.y.z:8123): jede Adresse, die das Auto erreicht.</string>
     <string name="qy_ha_connected">● Verbunden · %1$s Geräte</string>
     <string name="qy_ha_failed">⚠️ Verbindung zu Home Assistant fehlgeschlagen</string>
     <string name="qy_np_back">🌙 Night Panel · zum Zurückkehren tippen</string>
@@ -216,4 +216,23 @@
         <item>HL</item>
         <item>HR</item>
     </string-array>
+    <string name="qy_price_title">Energiepreis</string>
+    <string name="qy_price_help">Für die Kosten deiner Ladungen und der Ladestopps der Route. Mit Companion wird er mit dem Handy abgeglichen: die letzte Änderung gilt.</string>
+    <string name="qy_price_home">Zuhause (€/kWh)</string>
+    <string name="qy_price_fast">Schnellladen (€/kWh)</string>
+    <string name="qy_price_mode">Verwendeter Preis</string>
+    <string name="qy_price_mode_home">Zuhause</string>
+    <string name="qy_price_mode_fast">Schnellladen</string>
+    <string name="qy_price_mode_mixed">Gemischt (70 % Zuhause, 30 % Schnellladen)</string>
+    <string name="qy_price_sub" formatted="true">Zuhause %1$s · Schnell %2$s €/kWh</string>
+    <string name="qy_price_edit">Bearbeiten</string>
+    <string name="qy_price_invalid">Ungültiger Preis</string>
+    <string name="qy_web_fav_add">＋ Hinzufügen</string>
+    <string name="qy_web_fav_hint">Verknüpfung gedrückt halten zum Entfernen</string>
+    <string name="qy_web_fav_new">Neue Verknüpfung</string>
+    <string name="qy_web_fav_name">Name (optional)</string>
+    <string name="qy_web_fav_url">Adresse (z. B. ardmediathek.de)</string>
+    <string name="qy_web_fav_remove" formatted="true">«%1$s» aus den Verknüpfungen entfernen?</string>
+    <string name="qy_web_fav_restore">Standard wiederherstellen</string>
+    <string name="qy_web_fav_bad">Ungültige Adresse</string>
 </resources>

@@ -21,6 +21,8 @@ object HomeLook {
     @Volatile var uiScalePct: Int = 100; private set
     @Volatile var fontId: String = "system"; private set
     @Volatile var iconStyle: Int = PanelLook.ICONS_EMOJI; private set
+    /** Neutral greys instead of the original tinted navy surfaces (the "Sober" theme). */
+    @Volatile var neutral: Boolean = false; private set
     /** Last whole theme picked ("qonecta" = original look, "custom" after changing a single option). */
     @Volatile var themeId: String = "qonecta"; private set
 
@@ -44,6 +46,7 @@ object HomeLook {
             uiScalePct = p.getInt("ui_scale_pct", 100).coerceIn(85, 130)
             fontId = p.getString("font_id", "system") ?: "system"
             iconStyle = p.getInt("icon_style", PanelLook.ICONS_EMOJI).coerceIn(0, 2)
+            neutral = p.getBoolean("neutral", false)
             themeId = p.getString("theme_id", "qonecta") ?: "qonecta"
             loaded = true
         }
@@ -83,6 +86,11 @@ object HomeLook {
         val v = style.coerceIn(0, 2)
         save(context) { putInt("icon_style", v) }
         iconStyle = v
+    }
+
+    fun setNeutral(context: Context, on: Boolean) {
+        save(context) { putBoolean("neutral", on) }
+        neutral = on
     }
 
     fun setThemeId(context: Context, id: String) {

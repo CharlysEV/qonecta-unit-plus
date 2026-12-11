@@ -20,6 +20,8 @@
     <string name="ql_theme_sport_desc">赛车仪表字体、红色强调和直角。</string>
     <string name="ql_theme_minimal">极简</string>
     <string name="ql_theme_minimal_desc">窄字体、以文字代替图标、圆角。</string>
+    <string name="ql_theme_sobrio">素雅</string>
+    <string name="ql_theme_sobrio_desc">无彩色：中性灰、近白强调色、小圆角和线条图标。只有状态带颜色。</string>
     <string name="ql_theme_section_single">单独调整</string>
     <string name="ql_opt_font">字体</string>
     <string name="ql_opt_icons">图标</string>
@@ -44,7 +46,9 @@
     <string name="ql_bg_failed">无法打开该图片。</string>
     <string name="ql_bg_no_picker">车机没有图片文件选择器。</string>
     <string name="ql_edit_title">编辑主屏幕</string>
-    <string name="ql_edit_hint">点眼睛显示或隐藏。按住拖动即可移动。</string>
+    <string name="ql_edit_hint">点按眼睛图标可显示或隐藏。按住并拖动可移动。点按某个部分可调整大小。</string>
+    <string name="ql_edit_smaller">缩小</string>
+    <string name="ql_edit_bigger">放大</string>
     <string name="ql_edit_theme">主题</string>
     <string name="ql_edit_background">背景</string>
     <string name="ql_edit_reset">重置</string>

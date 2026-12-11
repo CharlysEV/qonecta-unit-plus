@@ -142,6 +142,24 @@ class ConnectionRingView @JvmOverloads constructor(
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif", Typeface.NORMAL)
     }
 
+    /** Home "Sober" theme: a neutral grey disc instead of the tinted navy one. */
+    var neutral: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /** The lettering of the screen this ring sits on (the home screen sets its own, not the panel's). */
+    fun setTypefaces(bold: Typeface, regular: Typeface) {
+        if (mainTextPaint.typeface === bold && subTextPaint.typeface === regular) return
+        mainTextPaint.typeface = bold
+        protoTextPaint.typeface = bold
+        subTextPaint.typeface = regular
+        invalidate()
+    }
+
     private val arcRect = RectF()
     private val outerRect = RectF()
     private val stepRect = RectF()
@@ -150,7 +168,19 @@ class ConnectionRingView @JvmOverloads constructor(
     private var lastShaderState: State? = null
     private var lastShaderAccent: Int = ACCENT_COLOR
 
-    private fun dp(v: Float): Float = v * resources.displayMetrics.density
+    /**
+     * The size the ring was drawn for, in dp. When set, lines and lettering grow and shrink with
+     * the view (the home screen lets the driver resize it); 0 keeps them fixed, as in the panel.
+     */
+    var designSizeDp: Float = 0f
+        set(value) { field = value; invalidate() }
+
+    private fun dp(v: Float): Float {
+        val density = resources.displayMetrics.density
+        val side = minOf(width, height)
+        if (designSizeDp <= 0f || side <= 0) return v * density
+        return v * density * (side / (designSizeDp * density)).coerceIn(0.4f, 3f)
+    }
 
     private fun updateAnimationState() {
         if (state == State.CONNECTING && isAttachedToWindow) {
@@ -250,7 +280,7 @@ class ConnectionRingView @JvmOverloads constructor(
         canvas.drawOval(outerRect, outerRingPaint)
 
         // 4. Círculo interior oscuro translúcido
-        innerFillPaint.color = Color.argb(190, 9, 20, 28)
+        innerFillPaint.color = if (neutral) Color.argb(190, 17, 17, 19) else Color.argb(190, 9, 20, 28)
         canvas.drawCircle(cx, cy, maxR, innerFillPaint)
 
         // 5. Pista del anillo principal

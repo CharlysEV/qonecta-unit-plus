@@ -394,6 +394,25 @@ class AapService : Service(), UsbReceiver.Listener {
         return true
     }
 
+    /**
+     * #150: the car hands its steering-wheel music buttons to the playing app's media session, not to the screen in
+     * front, so «Steering wheel key map» heard nothing. Echo them to that screen (KeymapFragment listens to KeyIntent).
+     */
+    private fun echoKeyToKeymap(event: android.view.KeyEvent) {
+        runCatching {
+            sendBroadcast(Intent(com.andrerinas.openheadunit.contract.KeyIntent.action).apply {
+                putExtra(com.andrerinas.openheadunit.contract.KeyIntent.extraEvent, event)
+                setPackage(packageName)
+            })
+        }
+    }
+
+    private fun echoKeyToKeymap(code: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        echoKeyToKeymap(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 0))
+        echoKeyToKeymap(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, code, 0))
+    }
+
     fun updateMediaSessionState(isPlaying: Boolean) {
         mediaSessionIsPlaying = isPlaying
         var actions = PlaybackStateCompat.ACTION_STOP or
@@ -1185,6 +1204,8 @@ class AapService : Service(), UsbReceiver.Listener {
             )
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onMediaButtonEvent(mediaButtonEvent: Intent?): Boolean {
+                    mediaButtonEvent?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java) }
+                        ?.let { echoKeyToKeymap(it) }
                     if (!commManager.isConnected || commManager.isExternalAudioFocusLost()) {
                         AppLog.i("MediaButtonEvent: ignored (connected=${commManager.isConnected}, carAudio=${commManager.isExternalAudioFocusLost()})")
                         return false
@@ -1215,6 +1236,7 @@ class AapService : Service(), UsbReceiver.Listener {
                 }
 
                 override fun onPause() {
+                    echoKeyToKeymap(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
                     AppLog.i("MediaSession: Processing transport control action = KEYCODE_MEDIA_PAUSE")
                     commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, true, null, "transport-control")
                     commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, false, null, "transport-control")
@@ -1228,6 +1250,7 @@ class AapService : Service(), UsbReceiver.Listener {
                 }
 
                 override fun onPlay() {
+                    echoKeyToKeymap(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
                     if (!commManager.isConnected) {
                         safeMediaSessionCall { it.isActive = false }
                         updateMediaSessionState(false)
@@ -1240,6 +1263,7 @@ class AapService : Service(), UsbReceiver.Listener {
                 }
 
                 override fun onSkipToNext() {
+                    echoKeyToKeymap(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
                     if (!commManager.isConnected || commManager.isExternalAudioFocusLost()) return
                     AppLog.i("MediaSession: Processing transport control action = KEYCODE_MEDIA_NEXT")
                     commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, true, null, "transport-control")
@@ -1247,6 +1271,7 @@ class AapService : Service(), UsbReceiver.Listener {
                 }
 
                 override fun onSkipToPrevious() {
+                    echoKeyToKeymap(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                     if (!commManager.isConnected || commManager.isExternalAudioFocusLost()) return
                     AppLog.i("MediaSession: Processing transport control action = KEYCODE_MEDIA_PREVIOUS")
                     commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, true, null, "transport-control")

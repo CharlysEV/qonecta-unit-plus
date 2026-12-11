@@ -20,6 +20,8 @@
     <string name="ql_theme_sport_desc">Caratteri da cruscotto da corsa, accento rosso e angoli vivi.</string>
     <string name="ql_theme_minimal">Minimal</string>
     <string name="ql_theme_minimal_desc">Caratteri stretti, parole al posto delle icone e angoli arrotondati.</string>
+    <string name="ql_theme_sobrio">Sobrio</string>
+    <string name="ql_theme_sobrio_desc">Senza colore: grigi neutri, accento quasi bianco, angoli piccoli e icone a linea. Solo gli stati hanno colore.</string>
     <string name="ql_theme_section_single">Regola singolarmente</string>
     <string name="ql_opt_font">Carattere</string>
     <string name="ql_opt_icons">Icone</string>
@@ -44,7 +46,9 @@
     <string name="ql_bg_failed">Impossibile aprire l\'immagine.</string>
     <string name="ql_bg_no_picker">L\'auto non ha un selettore di file per le immagini.</string>
     <string name="ql_edit_title">Modifica schermata iniziale</string>
-    <string name="ql_edit_hint">Tocca l\'occhio per mostrare o nascondere. Tieni premuto e trascina per spostare.</string>
+    <string name="ql_edit_hint">Tocca l’occhio per mostrare o nascondere. Tieni premuto e trascina per spostare. Tocca un elemento per cambiarne la dimensione.</string>
+    <string name="ql_edit_smaller">Più piccolo</string>
+    <string name="ql_edit_bigger">Più grande</string>
     <string name="ql_edit_theme">Tema</string>
     <string name="ql_edit_background">Sfondo</string>
     <string name="ql_edit_reset">Ripristina</string>

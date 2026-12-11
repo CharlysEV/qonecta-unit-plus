@@ -15,6 +15,8 @@ import com.headqlink.unit.extended.PanelLook
  *
  * Each one answers a real situation in the car rather than a fashion:
  * - Qonecta: the original look, untouched.
+ * - Sober: no colour at all — neutral greys, near-white accent, small corners and line icons, so
+ *   only the states (connected, charging, a warning) carry colour.
  * - Cabin: highway-sign lettering and the C10's cyan, sharper corners, line icons.
  * - Big & clear: the most legible typeface and everything a size larger, for reading at a glance.
  * - Amber night: amber light keeps the eyes used to the dark (as in aircraft and classic
@@ -38,11 +40,15 @@ object QonectaThemes {
         val uiScalePct: Int,
         /** Home screen only. */
         val iconStyle: Int,
+        /** Home screen only: neutral grey surfaces instead of the tinted navy ones. */
+        val neutralHome: Boolean = false,
     )
 
     val ALL: List<Theme> = listOf(
         Theme("qonecta", R.string.ql_theme_qonecta, R.string.ql_theme_qonecta_desc, "system", "electrico",
             PanelLook.CORNER_ROUNDED, PanelLook.BORDER_STANDARD, false, 100, PanelLook.ICONS_EMOJI),
+        Theme("sobrio", R.string.ql_theme_sobrio, R.string.ql_theme_sobrio_desc, "system", "graphite",
+            PanelLook.CORNER_SPORT, PanelLook.BORDER_STANDARD, true, 100, PanelLook.ICONS_LINE, neutralHome = true),
         Theme("cabin", R.string.ql_theme_cabin, R.string.ql_theme_cabin_desc, "road", "c10_cyan",
             PanelLook.CORNER_SPORT, PanelLook.BORDER_STANDARD, false, 100, PanelLook.ICONS_LINE),
         Theme("legible", R.string.ql_theme_legible, R.string.ql_theme_legible_desc, "legible", "electrico",
@@ -66,6 +72,7 @@ object QonectaThemes {
         HomeLook.setCornerStyle(context, theme.cornerStyle)
         HomeLook.setUiScalePct(context, theme.uiScalePct)
         HomeLook.setIconStyle(context, theme.iconStyle)
+        HomeLook.setNeutral(context, theme.neutralHome)
         HomeLook.setThemeId(context, theme.id)
     }
 
@@ -75,7 +82,7 @@ object QonectaThemes {
         val t = byId(HomeLook.themeId) ?: return
         val stillSame = HomeLook.fontId == t.fontId && HomeLook.presetId == t.accentPresetId &&
             HomeLook.cornerStyle == t.cornerStyle && HomeLook.uiScalePct == t.uiScalePct &&
-            HomeLook.iconStyle == t.iconStyle
+            HomeLook.iconStyle == t.iconStyle && HomeLook.neutral == t.neutralHome
         if (!stillSame) HomeLook.setThemeId(context, "custom")
     }
 

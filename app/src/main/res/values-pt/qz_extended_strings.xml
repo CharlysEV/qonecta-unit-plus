@@ -17,6 +17,7 @@
     <string name="qz_cloud_query_failed">Não foi possível consultar o veículo.</string>
     <string name="qz_cloud_no_answer">Sem resposta do Leapmotor Cloud.</string>
     <string name="qz_cloud_expired">Sessão expirada — volta a iniciar sessão com a conta secundária.</string>
+    <string name="qz_cloud_shaky">A Leapmotor não está a renovar a sessão agora; a tentar de novo. Se continuar, volta a iniciar sessão com a conta secundária.</string>
     <string name="qz_stats_frame"> (%1$s ms/fotograma)</string>
     <string name="qz_stats_wifi">Wi-Fi: buffer %1$s ms · jitter %2$s ms · %3$s · saltados %4$s/5s</string>
     <string name="qz_stats_phone_clock">relógio do telemóvel</string>

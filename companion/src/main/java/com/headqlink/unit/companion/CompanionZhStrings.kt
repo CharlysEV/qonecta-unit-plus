@@ -23,6 +23,8 @@ internal object CompanionZhStrings {
     }
 
     private val exactMap: Map<String, String> = mapOf(
+        "Por http solo se puede usar una dirección de casa o de Tailscale (192.168…, 10…, 100.x.y.z, .local). Fuera de casa usa https." to "http 仅可用于家庭网络或 Tailscale 地址（192.168…、10…、100.x.y.z、.local）。在家庭网络之外请使用 https。",
+        "● Sin conexión con" to "● 无法连接",
         "Qonecta Unit no está conectado ahora mismo. Conecta primero con el coche arriba." to "Qonecta Unit 当前未连接。请先在上方连接车辆。",
         "El coche no respondió a tiempo o tiene una versión anterior de Qonecta Unit." to "车机超时未响应，或安装的 Qonecta Unit 版本过旧。",
         "⚠️ El coche no está conectado todavía. Espera a que arriba ponga «● Conectado»." to "⚠️ 车机尚未连接。请等待上方状态显示为「● 已连接」。",

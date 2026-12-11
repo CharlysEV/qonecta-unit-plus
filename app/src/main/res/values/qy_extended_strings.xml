@@ -28,7 +28,7 @@
     <string name="qy_kar_size_xxl">🔤 Lyrics: XXL</string>
     <string name="qy_kar_two_lines">🚗 Two giant lines</string>
     <string name="qy_kar_no_lyrics">🔍 LRCLIB has no lyrics for “%1$s”. Try searching above as “Artist - Song”.</string>
-    <string name="qy_kar_idle">🎵 Play music in Android Auto / CarPlay / Qonecta Radio, or pick a song above to see the giant lyrics.</string>
+    <string name="qy_kar_idle">🎵 Play music in Android Auto, CarPlay or Qonecta Radio and the giant lyrics will show up here.</string>
     <string name="qy_kar_instrumental">🎹 Instrumental</string>
     <string name="qy_kar_intro">🎵 INSTRUMENTAL INTRO (%1$ss to go)  ·  Tap any line or “⏭ Skip intro” to sing now</string>
     <string name="qy_tv_big">⤢ Big</string>
@@ -152,7 +152,6 @@
     <string name="qy_usb_switch_msg">You plugged the phone in by USB while a Wi-Fi connection or mode is active.\n\nTo use the cable without interference or drop-outs, close the Wi-Fi connection and switch to the USB cable?</string>
     <string name="qy_usb_switch_btn">🔌 Close Wi-Fi and use the USB cable</string>
     <string name="qy_web_yt">Videos · Music</string>
-    <string name="qy_web_netflix">Series and films</string>
     <string name="qy_web_disney">Films · Family</string>
     <string name="qy_web_twitch">Live streams</string>
     <string name="qy_web_spotify">Music · Podcasts</string>
@@ -167,6 +166,7 @@
     <string name="qy_web_resume">⏯ Continue where you left off · %1$s</string>
     <string name="qy_ha_cards">🧩 Cards</string>
     <string name="qy_ha_token_hint">Long-lived access token (Home Assistant)</string>
+    <string name="qy_ha_url_help">Home Assistant Cloud, your home network or Tailscale (http://100.x.y.z:8123): any address the car can reach.</string>
     <string name="qy_ha_connected">● Connected · %1$s devices</string>
     <string name="qy_ha_failed">⚠️ Could not connect to Home Assistant</string>
     <string name="qy_np_back">🌙 Night Panel · tap to go back</string>
@@ -216,4 +216,23 @@
         <item>RL</item>
         <item>RR</item>
     </string-array>
+    <string name="qy_price_title">Energy price</string>
+    <string name="qy_price_help">Used for the cost of your charges and of the route\'s stops. With the Companion it syncs with the phone: the latest change wins.</string>
+    <string name="qy_price_home">Home (€/kWh)</string>
+    <string name="qy_price_fast">Fast charging (€/kWh)</string>
+    <string name="qy_price_mode">Price used</string>
+    <string name="qy_price_mode_home">Home</string>
+    <string name="qy_price_mode_fast">Fast charging</string>
+    <string name="qy_price_mode_mixed">Mixed (70 % home, 30 % fast)</string>
+    <string name="qy_price_sub" formatted="true">Home %1$s · Fast %2$s €/kWh</string>
+    <string name="qy_price_edit">Edit</string>
+    <string name="qy_price_invalid">Invalid price</string>
+    <string name="qy_web_fav_add">＋ Add</string>
+    <string name="qy_web_fav_hint">Hold a shortcut to remove it</string>
+    <string name="qy_web_fav_new">New shortcut</string>
+    <string name="qy_web_fav_name">Name (optional)</string>
+    <string name="qy_web_fav_url">Address (e.g. raiplay.it)</string>
+    <string name="qy_web_fav_remove" formatted="true">Remove «%1$s» from the shortcuts?</string>
+    <string name="qy_web_fav_restore">Restore the built-in ones</string>
+    <string name="qy_web_fav_bad">Invalid address</string>
 </resources>

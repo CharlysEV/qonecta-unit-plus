@@ -202,6 +202,7 @@
     <string name="qu_plus_nav_home">Home</string>
     <string name="qu_plus_nav_split">Split</string>
     <string name="qu_plus_nav_swap">Swap</string>
+    <string name="qu_plus_nav_share" formatted="true">Split %1$s</string>
     <string name="qu_plus_tab_route">Route</string>
     <string name="qu_plus_tab_instruments">Instruments</string>
     <string name="qu_plus_route_hint">Search city or destination…</string>
@@ -357,4 +358,10 @@
     <string name="qu_mode_switch_toast_both">✓ Mode: AA / CarPlay + Extended</string>
     <string name="qu_mode_switch_toast_ext_only">✓ Extended Only mode active (AA / CarPlay off)</string>
     <string name="qu_mode_switch_toast_aa_only">Mode: AA / CarPlay Only (Extended off)</string>
+    <string name="qu_cluster_pos_title">Map position on the cluster</string>
+    <string name="qu_cluster_pos_hint">Move it until it looks centred. With CarPlay it moves at once; with Android Auto, on the next connection.</string>
+    <string name="qu_cluster_pos_centre">Centre</string>
+    <string name="qu_cluster_soft_title">Soft map edges</string>
+    <string name="qu_cluster_soft_hint">The map fades into the cluster\'s black, with no visible box.</string>
+    <string name="qu_companion_listen_notif">Waiting for Qonecta Companion on the car\'s Bluetooth</string>
 </resources>

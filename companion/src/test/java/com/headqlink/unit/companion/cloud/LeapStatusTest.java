@@ -158,7 +158,8 @@ public class LeapStatusTest {
         m.put("chargeRemainTime", 180);
         assertTrue(LeapStatus.fromMap(m).pluggedIn());
 
-        // A BEV keeps trusting the AC input as before.
+        // A BEV keeps trusting the AC input as before: parked with the cable in, waiting for a scheduled charge, looks
+        // exactly like the stuck signal, and the cable button and parking alerts depend on it.
         Map<String, Object> bev = baseSignals();
         bev.put("chargeState", 0);
         bev.put("acInputSlowCharge", 1);
@@ -299,5 +300,17 @@ public class LeapStatusTest {
         assertTrue(s.pluggedIn());
         assertTrue(s.charging());
         assertFalse(s.dcPlugged());
+    }
+
+    @Test
+    public void anOldFrameThatSaysOnMeansTheCarWentSilent() {
+        long now = 1_800_000_000_000L;
+        long twoHoursAgo = now - 2 * 60 * 60_000L;
+        assertTrue(LeapStatus.silentWhileOn(true, Double.NaN, twoHoursAgo, now));
+        assertTrue(LeapStatus.silentWhileOn(null, 30.0, twoHoursAgo, now));
+        // Un dato reciente es un coche en marcha de verdad; uno apagado, aparcado; sin hora, no se sabe.
+        assertFalse(LeapStatus.silentWhileOn(true, 30.0, now - 60_000L, now));
+        assertFalse(LeapStatus.silentWhileOn(false, 0.0, twoHoursAgo, now));
+        assertFalse(LeapStatus.silentWhileOn(true, 30.0, 0L, now));
     }
 }

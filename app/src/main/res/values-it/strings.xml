@@ -890,4 +890,8 @@
     <string name="native_wifi_version_exchange_description">Apre l\'handshake Bluetooth dicendo al telefono quale versione del protocollo parla questa autoradio, come fanno le autoradio di serie, invece di passare subito ai dati di connessione. Disattivato di base. Vale la pena provarlo se il wireless funzionava prima di un aggiornamento di Android Auto e da allora non va; se non cambia nulla, disattivalo di nuovo.</string>
     <string name="su_needed_keymaps_warning">Attenzione: l\'autoradio deve avere il root oppure Shizuku installato. In quel caso, concedi i permessi SU quando te li chiede. Finché non è risolto, i tasti del volante probabilmente non funzioneranno.</string>
     <string name="wifi_coex_projection_banner">Wi-Fi auto su altro canale (%1$s) — può causare scatti/tagli audio AA. Scollega il Wi-Fi secondario o usa Hotspot.</string>
+    <string name="keymap_test_hint">Premi un tasto qualsiasi per provarlo…</string>
+    <string name="keymap_test_event">Tasto: %1$s (%2$d) · %3$s</string>
+    <string name="cluster_map_title">Mappa nel quadro strumenti: Android Auto e CarPlay (sperimentale)</string>
+    <string name="cluster_map_description">Mostra la mappa dell\'app di navigazione nel quadro strumenti dell\'auto: Waze o Google Maps con Android Auto, Mappe di Apple con CarPlay. Si applica alla prossima connessione.</string>
 </resources>

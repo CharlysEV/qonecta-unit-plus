@@ -940,8 +940,8 @@
     <string name="no_files_found">لم يتم العثور على ملفات</string>
     <string name="byd_navigation_title">شاشة BYD الأمامية ولوحة العدادات</string>
     <string name="byd_navigation_description">عرض إرشادات Android Auto على شاشات BYD المدعومة. تجريبي؛ يختلف التوافق حسب السيارة.</string>
-    <string name="cluster_map_title">خريطة Android Auto على لوحة العدادات (تجريبي)</string>
-    <string name="cluster_map_description">عرض خريطة تطبيق الملاحة الخاصة بلوحة العدادات (Waze وخرائط Google) على لوحة عدادات BYD. يُطبَّق عند الاتصال التالي.</string>
+    <string name="cluster_map_title">الخريطة على لوحة العدادات: Android Auto و CarPlay (تجريبي)</string>
+    <string name="cluster_map_description">عرض خريطة تطبيق الملاحة الخاصة بلوحة العدادات (Waze وخرائط Google) على لوحة عدادات. يُطبَّق عند الاتصال التالي.</string>
     <string name="cluster_map_size">حجم الخريطة</string>
     <string name="cluster_map_size_normal">عادي (1920×720، واضح)</string>
     <string name="cluster_map_size_large">كبير (مكبّر 1.5×)</string>

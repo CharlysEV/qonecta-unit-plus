@@ -194,6 +194,11 @@ object CompanionBridgeHost {
     private val _configSyncVersion = MutableStateFlow(0L)
     val configSyncVersion: StateFlow<Long> = _configSyncVersion.asStateFlow()
 
+    /** A setting synced with the phone changed in the car (e.g. the energy prices): screens that use it refresh. */
+    fun notifyLocalConfigChanged() {
+        _configSyncVersion.value = _configSyncVersion.value + 1L
+    }
+
     private val refCount = AtomicInteger(0)
     private val running = AtomicBoolean(false)
     private val pairingActive = AtomicBoolean(false)
@@ -268,6 +273,7 @@ object CompanionBridgeHost {
         UnitHttpBridge.init(app)
         ensureRegistry(app)
         syncRunningState(app)
+        CompanionListenService.syncWithSettings(app)
     }
 
     /** Abre ventana de emparejamiento de 5 min con PIN de 6 dígitos + QR escaneable. */
@@ -326,6 +332,7 @@ object CompanionBridgeHost {
         companionCloudEnrich = null
         publishMergedCloudEnrich()
         refreshStatus()
+        CompanionListenService.syncWithSettings(app)
     }
 
     fun pairedDevices(context: Context): Map<String, String> =
@@ -841,7 +848,11 @@ object CompanionBridgeHost {
             logsProvider = { maxLines -> collectRedactedLogs(app, maxLines) },
             telemetryHandler = { msg -> handleInboundTelemetry(app, msg.payloadJson) },
             apkPushHandler = { startMsg, reply -> handleSafeOtaPush(app, startMsg, reply) },
-            gatewayHandler = { msg -> PhoneInternetRoute.onOffer(app, msg) },
+            gatewayHandler = { msg ->
+                PhoneInternetRoute.onOffer(app, msg)
+                // #143: tell the phone every local address of the car at once, so its gateway lets the web in too.
+                if (msg.hosts.isNotEmpty()) pushPreferencesNow()
+            },
             labHandler = { cmd -> com.headqlink.unit.probe.CarLabBridge.handle(app, cmd) },
             carKey = runCatching { carKey(app) }.getOrNull(),
             emuPadHandler = { msg ->
@@ -866,6 +877,8 @@ object CompanionBridgeHost {
         if (pairingActive.getAndSet(false)) {
             settings.btCompanionEnabled = true
         }
+        // #157: keep listening after the driver leaves Unit+, so a dropped link comes back on its own.
+        CompanionListenService.start(app)
 
         // Si ya había una sesión activa: Wi-Fi tiene prioridad sobre Bluetooth (o reemplaza sesión caída)
         val prev = activeSession
@@ -929,6 +942,17 @@ object CompanionBridgeHost {
         return out
     }
 
+    /** The car's own IPv4 addresses on local links (Wi‑Fi Direct, Wi‑Fi, hotspot), never public ones. */
+    internal fun localIpv4Addresses(): List<String> = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<java.net.Inet4Address>()
+            .filter { it.isSiteLocalAddress }
+            .mapNotNull { it.hostAddress }
+            .distinct()
+    }.getOrDefault(emptyList())
+
     private fun buildOutboundTelemetryJson(
         settings: Settings,
         snap: SafeLeapBatteryProbe.VehicleSnapshot,
@@ -936,6 +960,9 @@ object CompanionBridgeHost {
     ): String {
         val o = JSONObject()
         o.put("ts", System.currentTimeMillis())
+        // #143: the car's local addresses. The web engine (Chromium) leaves through the car's default network, so it
+        // reaches the phone's internet gateway from another address than Wi‑Fi Direct, which the phone refused.
+        localIpv4Addresses().takeIf { it.isNotEmpty() }?.let { o.put("carIps", org.json.JSONArray(it)) }
         fun putNum(k: String, v: Double) {
             if (!v.isNaN() && !v.isInfinite()) o.put(k, v)
         }
@@ -1191,10 +1218,11 @@ object CompanionBridgeHost {
         // 4. Enriquecimiento opcional Cloud → C10 3D (puertas, maletero, TPMS, odómetro, clima, ETA carga)
         // Official picture of the car and its exact model (B05, B10…) for the «Car status» card.
         o.optJSONObject("carPhoto")?.let { cp ->
+            if (cp.optBoolean("clear")) com.headqlink.unit.extended.CarPhotoStore.clearOwn(app)
             val b64 = cp.optString("b64")
             if (b64.isNotEmpty() && b64.length <= com.headqlink.unit.extended.CarPhotoStore.MAX_PHOTO_BYTES * 4 / 3 + 8) {
                 runCatching { android.util.Base64.decode(b64, android.util.Base64.NO_WRAP) }.getOrNull()?.let {
-                    com.headqlink.unit.extended.CarPhotoStore.savePhoto(app, cp.optString("model"), it)
+                    com.headqlink.unit.extended.CarPhotoStore.savePhoto(app, cp.optString("model"), it, cp.optBoolean("own"))
                 }
             }
         }

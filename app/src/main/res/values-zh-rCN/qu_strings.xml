@@ -185,6 +185,7 @@
     <string name="qu_plus_nav_home">家居</string>
     <string name="qu_plus_nav_split">分屏</string>
     <string name="qu_plus_nav_swap">切换</string>
+    <string name="qu_plus_nav_share" formatted="true">分屏比例 %1$s</string>
     <string name="qu_plus_tab_route">路线</string>
     <string name="qu_plus_tab_instruments">仪表</string>
     <string name="qu_plus_route_hint">搜索城市或目的地…</string>
@@ -337,4 +338,10 @@
     <string name="qu_mode_switch_toast_both">✓ 模式：AA / CarPlay + 扩展模式</string>
     <string name="qu_mode_switch_toast_ext_only">✓ 已激活「仅扩展模式」（AA / CarPlay 已关闭）</string>
     <string name="qu_mode_switch_toast_aa_only">模式：仅 AA / CarPlay（扩展模式已关闭）</string>
+    <string name="qu_cluster_pos_title">仪表盘地图位置</string>
+    <string name="qu_cluster_pos_hint">移动到居中为止。CarPlay 立即生效；Android Auto 在下次连接时生效。</string>
+    <string name="qu_cluster_pos_centre">居中</string>
+    <string name="qu_cluster_soft_title">地图边缘柔化</string>
+    <string name="qu_cluster_soft_hint">地图与仪表盘的黑色融为一体，看不到方框。</string>
+    <string name="qu_companion_listen_notif">正在通过车机蓝牙等待 Qonecta Companion</string>
 </resources>

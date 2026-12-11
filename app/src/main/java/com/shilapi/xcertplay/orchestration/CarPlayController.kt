@@ -215,6 +215,8 @@ class CarPlayController(
     private val availabilityPollGeneration = AtomicInteger(0)
     private var permissionPollGeneration = 0
     private var reenumerationAttempts = 0
+    /** The iPhone (USB device name) whose permission dialog is up, see [IphonePermissionGate]. */
+    private var pendingIphonePermission: String? = null
     private var lastReportedStatus: CarPlayStatus? = null
     private var mfiResetLogged = false
 
@@ -1287,6 +1289,10 @@ class CarPlayController(
 
     private fun doRequestIphonePermission(device: UsbDevice) {
         if (closed) return
+        if (!usbManager.hasPermission(device) && !IphonePermissionGate.shouldAsk(pendingIphonePermission, device.deviceName)) {
+            debugLog("wired iPhone USB permission already asked for ${device.deviceName}; waiting for the answer")
+            return
+        }
         try {
             when (val request = iphoneHost.requestPermission(device)) {
                 is IphoneUsbHost.PermissionRequest.AlreadyGranted -> {
@@ -1295,7 +1301,8 @@ class CarPlayController(
                     onIphonePermission(IphoneUsbHost.PermissionResult.Granted(request.device))
                 }
                 is IphoneUsbHost.PermissionRequest.Requested -> {
-                    debugLog("wired iPhone USB permission requested")
+                    debugLog("wired iPhone USB permission requested for ${device.deviceName} phase=$phase")
+                    pendingIphonePermission = device.deviceName
                     permissionGrant.set(false)
                     onStatus(CarPlayStatus.RequestingIphonePermission)
                     pollIphonePermission(device)
@@ -1311,7 +1318,8 @@ class CarPlayController(
             is IphoneUsbHost.PermissionResult.Granted -> {
                 // The system broadcast and the polling fallback can both observe the grant.
                 if (!permissionGrant.compareAndSet(false, true)) return
-                debugLog("wired iPhone USB permission granted")
+                debugLog("wired iPhone USB permission granted for ${result.device.deviceName}")
+                pendingIphonePermission = null
                 permissionPollGeneration++
                 when (phase) {
                     Phase.REENUMERATION, Phase.IPHONE -> {
@@ -1331,6 +1339,22 @@ class CarPlayController(
                 }
             }
             is IphoneUsbHost.PermissionResult.Denied -> {
+                val name = result.device.deviceName
+                val attached = iphoneHost.discover().any { it.deviceName == name }
+                val hasPermission = usbManager.hasPermission(result.device)
+                val waiting = phase == Phase.IPHONE || phase == Phase.REENUMERATION
+                val denial = IphonePermissionGate.denial(pendingIphonePermission, name, attached, hasPermission, waiting)
+                if (denial == IphonePermissionGate.Denial.STALE) {
+                    // Not the user's answer: the dialog of an iPhone that reconnected, or a second one.
+                    debugLog(
+                        "ignoring USB permission denial for $name (attached=$attached hasPermission=$hasPermission " +
+                            "waitingFor=$pendingIphonePermission phase=$phase)",
+                    )
+                    return
+                }
+                debugLog("wired iPhone USB permission denied by the user for $name")
+                pendingIphonePermission = null
+                permissionPollGeneration++
                 permissionGrant.set(true)
                 onStatus(CarPlayStatus.Failed("iPhone USB permission was denied", retryable = false))
             }

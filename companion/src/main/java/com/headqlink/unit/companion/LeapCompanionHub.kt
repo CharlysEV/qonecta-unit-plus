@@ -152,12 +152,24 @@ object LeapCompanionHub {
     @Volatile private var liveHaEntities: List<LiveHaEntity> = emptyList()
     @Volatile private var haLoading: Boolean = false
     @Volatile private var haError: String = ""
+    /** #162: the HA address and token already loaded on their own; after a failure only «Refresh HA» tries again. */
+    @Volatile private var haAutoFetchedFor: String = ""
+
+    private fun haPlainHttpBlocked(): String = tr(
+        "Por http solo se puede usar una dirección de casa o de Tailscale (192.168…, 10…, 100.x.y.z, .local). Fuera de casa usa https.",
+        "Plain http only works with a home-network or Tailscale address (192.168…, 10…, 100.x.y.z, .local). Outside your home network use https.",
+        "http geht nur mit einer Adresse im Heimnetz oder in Tailscale (192.168…, 10…, 100.x.y.z, .local). Außerhalb des Heimnetzes https verwenden.",
+        "In http si può usare solo un indirizzo di casa o di Tailscale (192.168…, 10…, 100.x.y.z, .local). Fuori casa usa https.",
+        "Por http só se pode usar um endereço de casa ou do Tailscale (192.168…, 10…, 100.x.y.z, .local). Fora de casa usa https.",
+    )
 
     private fun fetchHaEntities(activity: Activity, baseUrl: String, token: String, onDone: () -> Unit) {
         haLoading = true
         haError = ""
+        haAutoFetchedFor = baseUrl + "\n" + token
         kotlin.concurrent.thread(name = "companion-ha-fetch", isDaemon = true) {
             val res = runCatching {
+                if (!HaUrlPolicy.allowed(baseUrl)) error(haPlainHttpBlocked())
                 val u = java.net.URL("${baseUrl.trimEnd('/')}/api/states")
                 val conn = (u.openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -212,6 +224,7 @@ object LeapCompanionHub {
         }
         kotlin.concurrent.thread(name = "companion-ha-svc", isDaemon = true) {
             val ok = runCatching {
+                if (!HaUrlPolicy.allowed(baseUrl)) error(haPlainHttpBlocked())
                 val u = java.net.URL("${baseUrl.trimEnd('/')}/api/services/$domain/$service")
                 val conn = (u.openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "POST"
@@ -1344,7 +1357,11 @@ object LeapCompanionHub {
         )
         titleCol.addView(text(
             activity,
-            if (st.haUrl.isNotBlank()) {
+            if (st.haUrl.isNotBlank() && haError.isNotBlank() && liveHaEntities.isEmpty()) {
+                tr("● Sin conexión con", "● Can't reach", "● Keine Verbindung zu", "● Nessuna connessione a", "● Sem ligação a") + " ${st.haUrl}"
+            } else if (st.haUrl.isNotBlank() && liveHaEntities.isEmpty()) {
+                "● ${st.haUrl}"
+            } else if (st.haUrl.isNotBlank()) {
                 tr("● Conectado a ${st.haUrl}", "● Connected to ${st.haUrl}", "● Verbunden mit ${st.haUrl}", "● Connesso a ${st.haUrl}", "● Ligado a ${st.haUrl}")
             } else {
                 tr(
@@ -1355,7 +1372,12 @@ object LeapCompanionHub {
                 )
             },
             13f,
-            if (st.haUrl.isNotBlank()) OK else ACCENT,
+            when {
+                st.haUrl.isBlank() -> ACCENT
+                haError.isNotBlank() && liveHaEntities.isEmpty() -> WARN
+                liveHaEntities.isEmpty() -> DIM
+                else -> OK
+            },
         ))
         head.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(pill(activity, tr("⚙️ Servidor HA", "⚙️ HA Server", "⚙️ HA-Server", "⚙️ Server HA", "⚙️ Servidor HA"), primary = st.haUrl.isBlank()) {
@@ -1387,7 +1409,7 @@ object LeapCompanionHub {
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
             root.addView(haActions)
-            if (liveHaEntities.isEmpty() && !haLoading) {
+            if (liveHaEntities.isEmpty() && !haLoading && haAutoFetchedFor != st.haUrl + "\n" + st.haToken) {
                 fetchHaEntities(activity, st.haUrl, st.haToken) { onRefresh() }
             }
             root.addView(card(activity).apply {

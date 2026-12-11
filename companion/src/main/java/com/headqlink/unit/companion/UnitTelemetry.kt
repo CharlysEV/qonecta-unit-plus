@@ -57,6 +57,9 @@ object UnitTelemetry {
     fun onSync(json: String, context: android.content.Context? = null) {
         android.util.Log.i("UnitTelemetry", "SYNC desde Qonecta Unit: $json")
         val o = runCatching { JSONObject(json) }.getOrNull() ?: return
+        o.optJSONArray("carIps")?.let { arr ->
+            PhoneInternetGateway.onCarAddresses((0 until arr.length()).map { arr.optString(it) })
+        }
         fun d(k: String) = if (o.isNull(k)) Double.NaN else o.optDouble(k, Double.NaN)
         val connObj = o.optJSONObject("unitConn")
         val data = Data(

@@ -108,7 +108,7 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         com.headqlink.unit.extended.plus.PlusWeatherBus.refreshIfStale(app.settings)
 
         val rightSide = app.settings.rightHandDrive
-        val railPx = computeExpandedRailWidthPx()
+        val railPx = currentRailWidthPx()
 
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(PanelFormat.BG)
@@ -136,8 +136,8 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         railView = DriverSideRailView(this, panelRight = rightSide).apply {
             callbacks = this@CarStatusActivity
             applyVisibilityFromSettings(app.settings)
-            setState(tab = activeTab, expanded = true, rightSide = rightSide, splitSupported = false, splitActive = false)
-            setExpandVisible(false)
+            setState(tab = activeTab, expanded = !railCollapsed, rightSide = rightSide, splitSupported = false, splitActive = false)
+            setExpandVisible(true)
         }
         rootFrame.addView(
             railView,
@@ -183,7 +183,7 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
                         if (dest != null) {
                             activeTab = DriverSideRailView.Tab.CAR
                             shellView.selectCarSubTab(CarHubView.SubTab.ROUTE)
-                            railView.setState(tab = activeTab, expanded = true, rightSide = app.settings.rightHandDrive, splitSupported = false, splitActive = false)
+                            railView.setState(tab = activeTab, expanded = !railCollapsed, rightSide = app.settings.rightHandDrive, splitSupported = false, splitActive = false)
                             val snap = if (app.settings.panelDemo) demoSnap() else SafeLeapBatteryProbe.snapshot.value
                             shellView.bind(snap)
                         }
@@ -230,7 +230,7 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         }
         val compactPreview = i?.getBooleanExtra(EXTRA_COMPACT_PREVIEW, false) == true
         val lp = shellView.layoutParams as FrameLayout.LayoutParams
-        val railPx = computeExpandedRailWidthPx()
+        val railPx = currentRailWidthPx()
         val rightSide = app.settings.rightHandDrive
         if (compactPreview) {
             val halfLeft = (resources.displayMetrics.widthPixels * 0.50f).roundToInt()
@@ -259,7 +259,7 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         }
         railView.setState(
             tab = activeTab,
-            expanded = true,
+            expanded = !railCollapsed,
             rightSide = app.settings.rightHandDrive,
             splitSupported = false,
             splitActive = false,
@@ -369,7 +369,7 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         if (tvTrueFullscreen == enter) return
         tvTrueFullscreen = enter
         val rightSide = app.settings.rightHandDrive
-        val railPx = computeExpandedRailWidthPx()
+        val railPx = currentRailWidthPx()
         railView.visibility = if (enter) View.GONE else View.VISIBLE
         val slp = shellView.layoutParams as FrameLayout.LayoutParams
         slp.leftMargin = if (enter || rightSide) 0 else railPx
@@ -417,7 +417,7 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         shellView.selectTab(tab)
         railView.setState(
             tab = activeTab,
-            expanded = true,
+            expanded = !railCollapsed,
             rightSide = app.settings.rightHandDrive,
             splitSupported = false,
             splitActive = false,
@@ -426,7 +426,22 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         shellView.bind(snap)
     }
 
-    override fun onToggleExpanded() = Unit
+    /** The driver made the rail narrow, for more room on the page (#163). */
+    private var railCollapsed: Boolean = false
+
+    override fun onToggleExpanded() {
+        railCollapsed = !railCollapsed
+        val rightSide = app.settings.rightHandDrive
+        val railPx = currentRailWidthPx()
+        val rlp = railView.layoutParams as FrameLayout.LayoutParams
+        rlp.width = railPx
+        railView.layoutParams = rlp
+        val slp = shellView.layoutParams as FrameLayout.LayoutParams
+        slp.leftMargin = if (tvTrueFullscreen || rightSide) 0 else railPx
+        slp.rightMargin = if (tvTrueFullscreen || !rightSide) 0 else railPx
+        shellView.layoutParams = slp
+        railView.setState(tab = activeTab, expanded = !railCollapsed, rightSide = rightSide, splitSupported = false, splitActive = false)
+    }
 
     override fun onToggleNightPanel() {
         shellView.toggleNightPanel()
@@ -450,15 +465,16 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
             Settings.setUsbAttachedActivityEnabled(applicationContext, app.settings.listenForUsbDevices)
         }
         val rightSide = app.settings.rightHandDrive
-        val railPx = computeExpandedRailWidthPx()
+        val railPx = currentRailWidthPx()
         val rlp = railView.layoutParams as FrameLayout.LayoutParams
         rlp.gravity = if (rightSide) Gravity.END else Gravity.START
+        rlp.width = railPx
         railView.layoutParams = rlp
         val slp = shellView.layoutParams as FrameLayout.LayoutParams
         slp.leftMargin = if (tvTrueFullscreen || rightSide) 0 else railPx
         slp.rightMargin = if (tvTrueFullscreen || !rightSide) 0 else railPx
         shellView.layoutParams = slp
-        railView.setState(tab = activeTab, expanded = true, rightSide = rightSide, splitSupported = false, splitActive = false)
+        railView.setState(tab = activeTab, expanded = !railCollapsed, rightSide = rightSide, splitSupported = false, splitActive = false)
         val snap = if (app.settings.panelDemo) demoSnap() else SafeLeapBatteryProbe.snapshot.value
         railView.updateTelemetry(snap)
         shellView.bind(snap)
@@ -480,6 +496,16 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         pendingCertPickCallback = onResult
         com.headqlink.unit.files.CarReturnPillOverlay.showIfPermitted(this, CarStatusActivity::class.java)
         leapCloudCertPicker.launch(arrayOf("*/*"))
+    }
+
+    private fun currentRailWidthPx(): Int = if (railCollapsed) computeCompactRailWidthPx() else computeExpandedRailWidthPx()
+
+    private fun computeCompactRailWidthPx(): Int {
+        val h = resources.displayMetrics.heightPixels
+        val scale = (h / DriverRailLayout.BASE_HEIGHT_PX).coerceIn(0.65f, 1.35f)
+        return (DriverRailLayout.COMPACT_RAIL_BASE_PX * scale)
+            .roundToInt()
+            .coerceIn(DriverRailLayout.MIN_COMPACT_PX, DriverRailLayout.MAX_COMPACT_PX)
     }
 
     private fun computeExpandedRailWidthPx(): Int {

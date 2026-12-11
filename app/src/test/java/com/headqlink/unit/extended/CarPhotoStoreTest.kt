@@ -31,4 +31,11 @@ class CarPhotoStoreTest {
         assertFalse(CarPhotoStore.usePhoto("c10", photoOnC10 = false))
         assertTrue(CarPhotoStore.usePhoto("c10", photoOnC10 = true))
     }
+
+    @Test
+    fun theDriversOwnPhotoShowsOnTheC10Too() {
+        // «Mía» en Companion (#155): su propia foto se ve también en el C10, aunque no haya pedido la foto oficial.
+        assertTrue(CarPhotoStore.usePhoto("c10", photoOnC10 = false, own = true))
+        assertTrue(CarPhotoStore.usePhoto("t03", photoOnC10 = false, own = true))
+    }
 }

@@ -189,7 +189,6 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, state: Bundle?) {
         applyHomePanelScale(view)
         clearPlaceholderPhoneName()
-        view.findViewById<TextView>(R.id.connection_status)?.let { installSingleLineFit(it) }
         val resolvedProtocol = Settings.resolveInitialHomeProtocol(
             app.settings.homeStartupScreen,
             app.settings.lastHomeProtocol,
@@ -1531,6 +1530,18 @@ class HomeFragment : Fragment() {
         resetWifiBtn?.visibility = if (choice == TransportChoice.WIFI_P2P && !manualConnectingActive) View.VISIBLE else View.GONE
         (resetWifiBtn as? MaterialButton)?.iconTint = ColorStateList.valueOf(accent)
         ring?.accentColor = accent
+        ring?.let { r ->
+            // The ring sits on the home screen: its lettering and surfaces follow the home look.
+            val look = com.headqlink.unit.look.HomeLook
+            val fonts = com.headqlink.unit.look.QFonts
+            r.neutral = look.neutral
+            // Once, before any resizing: the size the layout gives it is the one it was drawn for.
+            if (r.designSizeDp == 0f) (r.layoutParams?.width ?: 0).takeIf { it > 0 }?.let { r.designSizeDp = it / resources.displayMetrics.density }
+            r.setTypefaces(
+                fonts.typeface(r.context, look.fontId, true) ?: android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD),
+                fonts.typeface(r.context, look.fontId, false) ?: android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL),
+            )
+        }
 
         if (activeProtocol == Protocol.CARPLAY) {
             val cpRunning = CarPlayBackgroundSession.hasSession()
@@ -1875,35 +1886,6 @@ class HomeFragment : Fragment() {
             ctx.createConfigurationContext(cfg).getString(R.string.core_your_android_phone)
         }
         if (saved in placeholders) app.settings.autoStartBluetoothDeviceName = ""
-    }
-
-    /**
-     * The big hero title is one line: in some languages ("Ligue o seu telemóvel", a long phone name) it does not fit
-     * and was cut with "…". Shrink it just enough to fit (down to 62 %). The size the theme or layout gives it stays
-     * the reference: a size someone else sets is taken as the new natural size.
-     */
-    private fun installSingleLineFit(t: TextView) {
-        fun fit() {
-            val avail = t.width - t.totalPaddingLeft - t.totalPaddingRight
-            if (avail <= 0) return
-            val last = t.getTag(R.id.ql_tag_fit_last_px) as? Float
-            val natural = if (last != null && kotlin.math.abs(t.textSize - last) < 0.5f)
-                (t.getTag(R.id.ql_tag_fit_natural_px) as? Float) ?: t.textSize else t.textSize
-            val paint = android.text.TextPaint(t.paint).apply { textSize = natural }
-            val w = paint.measureText(t.text?.toString().orEmpty())
-            val want = if (w <= avail) natural else maxOf(natural * 0.62f, natural * avail / w * 0.98f)
-            // If the theme has not measured this view yet, give it the real size, not a shrunk one.
-            if (t.getTag(R.id.ql_tag_base_text_px) == null) t.setTag(R.id.ql_tag_base_text_px, natural)
-            t.setTag(R.id.ql_tag_fit_natural_px, natural)
-            t.setTag(R.id.ql_tag_fit_last_px, want)
-            if (kotlin.math.abs(t.textSize - want) > 0.5f) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, want)
-        }
-        t.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> t.post { fit() } }
-        t.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) { t.post { fit() } }
-        })
     }
 
     private fun rebuildRecentDevicesRow(view: View) {

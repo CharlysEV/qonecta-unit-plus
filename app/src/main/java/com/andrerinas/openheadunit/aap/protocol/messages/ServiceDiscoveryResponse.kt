@@ -51,6 +51,15 @@ class ServiceDiscoveryResponse(
                         sources.addSensors(makeSensorType(Sensors.SensorType.FUEL_LEVEL))
                         AppLog.i("[ServiceDiscovery] Announcing Extended passive sensors: CAR_SPEED, GEAR, PARKING_BRAKE, FUEL_LEVEL")
                     }
+
+                    // #8: tell Google Maps it's an EV with CCS2 + Type 2 plugs (and petrol on the REEV).
+                    val reev = runCatching {
+                        val snap = com.headqlink.unit.extended.SafeLeapBatteryProbe.snapshot.value
+                        com.headqlink.unit.extended.ChargeLogEngine
+                            .resolveProfile(settings.c10Variant, snap.nominalBatteryKwh, snap.isReev).isReev
+                    }.getOrDefault(false)
+                    sources.setUnknownFields(com.headqlink.unit.aa.AaEnergyTraits.unknownFields(reev))
+                    AppLog.i("[ServiceDiscovery] Announcing fuel ${if (reev) "electric + petrol" else "electric"}, plugs CCS2 + Type 2")
                     
                 }.build()
             }.build()

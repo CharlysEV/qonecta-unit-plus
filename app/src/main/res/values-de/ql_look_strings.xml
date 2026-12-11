@@ -20,6 +20,8 @@
     <string name="ql_theme_sport_desc">Rennsport-Schrift, roter Akzent und kantige Ecken.</string>
     <string name="ql_theme_minimal">Minimal</string>
     <string name="ql_theme_minimal_desc">Schmale Schrift, Wörter statt Symbole und runde Ecken.</string>
+    <string name="ql_theme_sobrio">Nüchtern</string>
+    <string name="ql_theme_sobrio_desc">Ohne Farbe: neutrale Grautöne, fast weißer Akzent, kleine Ecken und Liniensymbole. Nur die Zustände tragen Farbe.</string>
     <string name="ql_theme_section_single">Einzeln anpassen</string>
     <string name="ql_opt_font">Schrift</string>
     <string name="ql_opt_icons">Symbole</string>
@@ -44,7 +46,9 @@
     <string name="ql_bg_failed">Das Bild konnte nicht geöffnet werden.</string>
     <string name="ql_bg_no_picker">Das Fahrzeug hat keine Dateiauswahl für Bilder.</string>
     <string name="ql_edit_title">Startseite bearbeiten</string>
-    <string name="ql_edit_hint">Auge antippen zum Ein- oder Ausblenden. Halten und ziehen zum Verschieben.</string>
+    <string name="ql_edit_hint">Auge antippen zum Ein- oder Ausblenden. Halten und ziehen zum Verschieben. Element antippen, um die Größe zu ändern.</string>
+    <string name="ql_edit_smaller">Kleiner</string>
+    <string name="ql_edit_bigger">Größer</string>
     <string name="ql_edit_theme">Design</string>
     <string name="ql_edit_background">Hintergrund</string>
     <string name="ql_edit_reset">Zurücksetzen</string>

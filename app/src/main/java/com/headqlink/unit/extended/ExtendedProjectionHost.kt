@@ -71,6 +71,10 @@ class ExtendedProjectionHost(
     private var splitSwapped: Boolean = false
     private var autoSplitAppliedThisSession: Boolean = false
     private var railExpandedOnAuto: Boolean = false
+    /** The rail made narrow by the driver on a panel tab (the browser...), for more room (#163). */
+    private var railCollapsedOnPanel: Boolean = false
+    /** Android Auto's share in split view, see [SplitShare]. */
+    private val splitShare: Int get() = settings.splitAaSharePct
     private var inPiP: Boolean = false
     private var hostStarted: Boolean = false
     private var attached: Boolean = false
@@ -136,7 +140,7 @@ class ExtendedProjectionHost(
         get() = settings.extendedMode && !settings.hudMirroring && !inPiP && (geometry?.available == true)
 
     val isSplitActive: Boolean
-        get() = splitMode && isExtendedActive && (geometry?.split(splitSwapped)?.available == true)
+        get() = splitMode && isExtendedActive && (geometry?.split(splitSwapped, splitShare)?.available == true)
 
     private val settingsCallbacks = object : PlusSettingsView.Callbacks {
         override fun onRailConfigChanged() {
@@ -508,7 +512,7 @@ class ExtendedProjectionHost(
             if (settings.extendedMode && settings.autoStartSplitEnabled && !splitMode && !autoSplitAppliedThisSession) {
                 autoSplitAppliedThisSession = true
                 val g = geometry
-                if (g != null && g.split(splitSwapped).available) {
+                if (g != null && g.split(splitSwapped, splitShare).available) {
                     val prefTab = runCatching {
                         DriverSideRailView.Tab.valueOf(settings.autoStartSplitTab.uppercase())
                     }.getOrDefault(DriverSideRailView.Tab.CAR)
@@ -583,7 +587,7 @@ class ExtendedProjectionHost(
         val g = geometry ?: return 0f
         if (!isExtendedActive) return 0f
         if (splitMode) {
-            val sp = g.split(splitSwapped)
+            val sp = g.split(splitSwapped, splitShare)
             if (sp.available) return sp.aaShiftX.toFloat()
         }
         return g.aaShiftX.toFloat()
@@ -621,7 +625,7 @@ class ExtendedProjectionHost(
 
     override fun onToggleSplit() {
         val g = geometry ?: return
-        if (!g.split(splitSwapped).available) return
+        if (!g.split(splitSwapped, splitShare).available) return
         splitMode = !splitMode
         railExpandedOnAuto = false
         mainHandler.removeCallbacks(autoCollapseRunnable)
@@ -644,8 +648,22 @@ class ExtendedProjectionHost(
         recompute("split-swap")
     }
 
+    override fun onCycleSplitShare() {
+        if (!splitMode) return
+        val next = SplitShare.next(splitShare)
+        settings.splitAaSharePct = next
+        AppLog.i("[QU-Unit+] Split share -> ${SplitShare.label(next)}")
+        recompute("split-share")
+    }
+
     override fun onToggleExpanded() {
-        if (activeTab != DriverSideRailView.Tab.AUTO || splitMode) return
+        if (splitMode) return
+        if (activeTab != DriverSideRailView.Tab.AUTO) {
+            // On a panel tab the rail is wide by default; the driver can make it narrow (#163).
+            railCollapsedOnPanel = !railCollapsedOnPanel
+            applyLayoutViews()
+            return
+        }
         railExpandedOnAuto = !railExpandedOnAuto
         mainHandler.removeCallbacks(autoCollapseRunnable)
         if (railExpandedOnAuto) {
@@ -711,7 +729,7 @@ class ExtendedProjectionHost(
             ),
         )
         geometry = g
-        if (splitMode && !g.split(splitSwapped).available) {
+        if (splitMode && !g.split(splitSwapped, splitShare).available) {
             splitMode = false
         }
         applyLayoutViews()
@@ -721,7 +739,7 @@ class ExtendedProjectionHost(
     private fun pushMargins(g: DriverRailLayout.Result, reason: String) {
         if (inPiP || commManager == null || videoDecoder == null) return
         val on = isExtendedActive
-        val sp = if (on && splitMode) g.split(splitSwapped) else null
+        val sp = if (on && splitMode) g.split(splitSwapped, splitShare) else null
         val margins = when {
             sp != null && sp.available -> sp.aaMargins
             on -> g.margins(true)
@@ -755,12 +773,12 @@ class ExtendedProjectionHost(
             return
         }
 
-        val sp = g.split(splitSwapped)
+        val sp = g.split(splitSwapped, splitShare)
         val effectiveTvFs = tvTrueFullscreen && activeTab in FULLSCREEN_TABS && hostStarted
         val inSplit = !effectiveTvFs && splitMode && sp.available
         val showFullPanel = effectiveTvFs || (!inSplit && activeTab != DriverSideRailView.Tab.AUTO)
         val showShell = inSplit || showFullPanel
-        val expanded = showFullPanel || (!inSplit && railExpandedOnAuto)
+        val expanded = if (showFullPanel) !(railCollapsedOnPanel && !effectiveTvFs) else (!inSplit && railExpandedOnAuto)
         val railWidth = if (expanded) g.expandedRailPx else g.compactRailPx
         val grav = railGravity()
 
@@ -780,8 +798,9 @@ class ExtendedProjectionHost(
                     rightSide = g.railOnRight,
                     splitSupported = sp.available,
                     splitActive = inSplit,
+                    splitSharePct = splitShare,
                 )
-                rail.setExpandVisible(!showFullPanel && !inSplit)
+                rail.setExpandVisible(!inSplit)
                 if (rail.visibility != View.VISIBLE) rail.visibility = View.VISIBLE
             }
         }
@@ -798,8 +817,8 @@ class ExtendedProjectionHost(
                     leftM = sp.panelLeftMarginPx
                     rightM = sp.panelRightMarginPx
                 } else {
-                    leftM = if (g.railOnRight) 0 else g.expandedRailPx
-                    rightM = if (g.railOnRight) g.expandedRailPx else 0
+                    leftM = if (g.railOnRight) 0 else railWidth
+                    rightM = if (g.railOnRight) railWidth else 0
                 }
                 if (clp.leftMargin != leftM || clp.rightMargin != rightM) {
                     clp.leftMargin = leftM
@@ -820,7 +839,7 @@ class ExtendedProjectionHost(
         }
 
         if (onStageLayoutChanged != null) {
-            val (leftStageM, rightStageM) = computeStageMargins(g, inSplit, splitSwapped, effectiveTvFs)
+            val (leftStageM, rightStageM) = computeStageMargins(g, inSplit, splitSwapped, effectiveTvFs, splitShare)
             onStageLayoutChanged.invoke(leftStageM, rightStageM, inSplit)
         } else {
             val shiftX = if (inSplit) sp.aaShiftX.toFloat() else g.aaShiftX.toFloat()
@@ -868,8 +887,8 @@ class ExtendedProjectionHost(
 
         val paneMinX: Int
         val paneMaxX: Int
-        if (isExtendedActive && g != null && splitMode && g.split(splitSwapped).available) {
-            val sp = g.split(splitSwapped)
+        if (isExtendedActive && g != null && splitMode && g.split(splitSwapped, splitShare).available) {
+            val sp = g.split(splitSwapped, splitShare)
             val aaOnLeft = sp.panelLeftMarginPx > sp.panelRightMarginPx
             paneMinX = (if (aaOnLeft) (if (!g.railOnRight) railPad else 0) else sp.aaVideoW) + edgePad
             paneMaxX = (if (aaOnLeft) sp.panelLeftMarginPx else container.width - (if (g.railOnRight) railPad else 0)) - edgePad
@@ -1158,8 +1177,8 @@ class ExtendedProjectionHost(
         val railPad = if (isExtendedActive && g != null) g.compactRailPx else 0
         val paneMinX: Int
         val paneMaxX: Int
-        if (isExtendedActive && g != null && splitMode && g.split(splitSwapped).available) {
-            val sp = g.split(splitSwapped)
+        if (isExtendedActive && g != null && splitMode && g.split(splitSwapped, splitShare).available) {
+            val sp = g.split(splitSwapped, splitShare)
             val aaOnLeft = sp.panelLeftMarginPx > sp.panelRightMarginPx
             paneMinX = (if (aaOnLeft) (if (!g.railOnRight) railPad else 0) else sp.aaVideoW) + edgePad
             paneMaxX = (if (aaOnLeft) sp.panelLeftMarginPx else container.width - (if (g.railOnRight) railPad else 0)) - edgePad
@@ -1244,8 +1263,8 @@ class ExtendedProjectionHost(
         val sf = PanelScale.factor(context)
         val edgePad = overlayEdgePadPx(sf)
         val railPad = if (isExtendedActive && g != null) g.compactRailPx else 0
-        val paneMaxX = if (isExtendedActive && g != null && splitMode && g.split(splitSwapped).available) {
-            val sp = g.split(splitSwapped)
+        val paneMaxX = if (isExtendedActive && g != null && splitMode && g.split(splitSwapped, splitShare).available) {
+            val sp = g.split(splitSwapped, splitShare)
             val aaOnLeft = sp.panelLeftMarginPx > sp.panelRightMarginPx
             (if (aaOnLeft) sp.panelLeftMarginPx else container.width - (if (g.railOnRight) railPad else 0)) - edgePad
         } else {
@@ -1364,9 +1383,10 @@ class ExtendedProjectionHost(
             splitActive: Boolean,
             splitSwapped: Boolean,
             tvFullscreen: Boolean,
+            aaSharePct: Int = SplitShare.EVEN,
         ): Pair<Int, Int> {
             if (tvFullscreen) return 0 to 0
-            val sp = if (splitActive) g.split(splitSwapped) else null
+            val sp = if (splitActive) g.split(splitSwapped, aaSharePct) else null
             if (sp != null && sp.available) {
                 return if (!g.railOnRight) {
                     if (sp.panelLeftMarginPx > sp.panelRightMarginPx) {

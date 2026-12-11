@@ -61,7 +61,7 @@ object LookApplier {
     /** Whether anything differs from the original look (otherwise [apply] has nothing to do). */
     fun isOriginal(context: Context): Boolean {
         HomeLook.ensureLoaded(context)
-        return !QFonts.isCustom(HomeLook.fontId) && !HomeLook.customAccentActive &&
+        return !QFonts.isCustom(HomeLook.fontId) && !HomeLook.customAccentActive && !HomeLook.neutral &&
             HomeLook.cornerStyle == PanelLook.CORNER_ROUNDED && HomeLook.uiScalePct == 100
     }
 
@@ -78,6 +78,7 @@ object LookApplier {
             accent = accent(ctx),
             accentBg = accentBg(ctx),
             textScale = if (scaleText) HomeLook.uiScale else 1f,
+            neutral = HomeLook.neutral,
         )
         walk(root, ctx, spec)
     }
@@ -90,7 +91,101 @@ object LookApplier {
         val accentBg: Int,
         val textScale: Float,
         val fontsOnly: Boolean = false,
+        val neutral: Boolean = false,
     )
+
+    // ------------------------------------------------------------------ neutral surfaces ("Sober")
+
+    /** Takes the colour out of a surface: the same lightness, in grey. Keeps the alpha. */
+    fun grey(color: Int): Int {
+        val r = (color shr 16) and 0xFF
+        val g = (color shr 8) and 0xFF
+        val b = color and 0xFF
+        val y = ((r * 299 + g * 587 + b * 114) / 1000f).roundToInt().coerceIn(0, 255)
+        return (color and 0xFF000000.toInt()) or (y shl 16) or (y shl 8) or y
+    }
+
+    /** How coloured [color] is, 0..1 (HSV saturation). */
+    fun saturation(color: Int): Float {
+        val r = (color shr 16) and 0xFF
+        val g = (color shr 8) and 0xFF
+        val b = color and 0xFF
+        val mx = maxOf(r, g, b)
+        val mn = minOf(r, g, b)
+        return if (mx == 0) 0f else (mx - mn) / mx.toFloat()
+    }
+
+    /**
+     * Text and icons: tinted greys (slate, blue-grey) become plain grey; a colour that says
+     * something — connected, charging, a warning — is left as it is.
+     */
+    fun neutralText(color: Int): Int = if (saturation(color) < STATE_SATURATION) grey(color) else color
+
+    /** A fixed surface, edge or text colour as the home's theme wants it: itself, or its grey. */
+    fun tone(color: Int, neutral: Boolean = HomeLook.neutral): Int = if (neutral) grey(color) else color
+
+    /**
+     * A dialog of the home, dressed like it: the window loses its tint with the "Sober" theme.
+     * The Material dialog paints its sheet with its own tint filter, so a colour filter does
+     * nothing there: the fill colour itself is swapped, and the original kept to go back.
+     */
+    fun toneWindow(window: android.view.Window?) {
+        val decor = window?.decorView ?: return
+        var bg: android.graphics.drawable.Drawable? = decor.background
+        if (bg is android.graphics.drawable.InsetDrawable) bg = bg.drawable
+        val sheet = bg as? com.google.android.material.shape.MaterialShapeDrawable ?: return
+        val original = decor.getTag(R.id.ql_tag_neutral_bg) as? ColorStateList
+            ?: sheet.fillColor?.also { decor.setTag(R.id.ql_tag_neutral_bg, it) }
+            ?: return
+        sheet.fillColor = if (HomeLook.neutral) ColorStateList.valueOf(grey(original.defaultColor)) else original
+    }
+
+    /** From here up a text colour is taken as a state, not as a tint. */
+    const val STATE_SATURATION = 0.55f
+
+    /**
+     * How many leading characters of [s] are a picture emoji and the space after it (0 if none).
+     * Dots and stars used as state marks (●, ★) are not pictures and stay.
+     */
+    fun leadingEmoji(s: CharSequence?): Int {
+        if (s.isNullOrEmpty()) return 0
+        var i = 0
+        var seen = false
+        while (i < s.length) {
+            val cp = Character.codePointAt(s, i)
+            val picture = cp in 0x1F000..0x1FAFF
+            val glue = cp == 0xFE0F || cp == 0x200D
+            if (picture) seen = true
+            if (!picture && !(seen && glue)) break
+            i += Character.charCount(cp)
+        }
+        if (!seen) return 0
+        while (i < s.length && s[i] == ' ') i++
+        return i
+    }
+
+    private val GREY_FILTER by lazy {
+        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+    }
+
+    private fun neutralList(list: ColorStateList?, text: Boolean): ColorStateList? {
+        list ?: return null
+        fun map(c: Int) = if (text) neutralText(c) else grey(c)
+        if (!list.isStateful) {
+            val c = list.defaultColor
+            val n = map(c)
+            return if (n == c) null else ColorStateList.valueOf(n)
+        }
+        val states = arrayOf(
+            intArrayOf(-android.R.attr.state_enabled),
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(android.R.attr.state_selected),
+            intArrayOf(android.R.attr.state_pressed),
+            intArrayOf(),
+        )
+        val colors = IntArray(states.size) { map(list.getColorForState(states[it], list.defaultColor)) }
+        return ColorStateList(states, colors)
+    }
 
     /**
      * Only the typeface, for the Extended panels: they build their own colours, corners and size
@@ -115,6 +210,13 @@ object LookApplier {
         if (v is MaterialCardView) {
             val base = (v.getTag(R.id.ql_tag_base_corner) as? Float) ?: v.radius.also { v.setTag(R.id.ql_tag_base_corner, it) }
             v.radius = HomeLook.corner(base)
+            if (spec.neutral) {
+                neutralList(v.cardBackgroundColor, text = false)?.let { v.setCardBackgroundColor(it) }
+                neutralList(v.strokeColorStateList, text = false)?.let { v.setStrokeColor(it) }
+            }
+        }
+        if (spec.neutral && v is android.widget.ImageView) {
+            neutralList(v.imageTintList, text = true)?.let { v.imageTintList = it }
         }
         themeBackground(v, spec)
         if (v is ViewGroup) {
@@ -149,6 +251,19 @@ object LookApplier {
             val tc = t.textColors
             if (tc != null && tc.defaultColor == ORIGINAL_ACCENT) t.setTextColor(spec.accent)
         }
+        if (spec.neutral) {
+            if (t !is android.widget.EditText) {
+                val txt = t.text
+                val cut = leadingEmoji(txt)
+                if (cut > 0 && cut < txt.length) t.text = txt.subSequence(cut, txt.length)
+            }
+            neutralList(t.textColors, text = true)?.let { t.setTextColor(it) }
+            if (t !is MaterialButton) {
+                androidx.core.widget.TextViewCompat.getCompoundDrawableTintList(t)?.let { l ->
+                    neutralList(l, text = true)?.let { androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(t, it) }
+                }
+            }
+        }
     }
 
     private fun themeButton(b: MaterialButton, spec: Spec) {
@@ -159,6 +274,11 @@ object LookApplier {
             recolorList(b.backgroundTintList, spec)?.let { b.backgroundTintList = it }
             recolorList(b.strokeColor, spec)?.let { b.strokeColor = it }
             recolorList(b.iconTint, spec)?.let { b.iconTint = it }
+        }
+        if (spec.neutral) {
+            neutralList(b.backgroundTintList, text = false)?.let { b.backgroundTintList = it }
+            neutralList(b.strokeColor, text = false)?.let { b.strokeColor = it }
+            neutralList(b.iconTint, text = true)?.let { b.iconTint = it }
         }
     }
 
@@ -172,6 +292,16 @@ object LookApplier {
     }
 
     private fun themeBackground(v: View, spec: Spec) {
+        if (spec.neutral && v !is MaterialButton && v !is MaterialCardView) {
+            // Fill and border at once, whatever the drawable is. The home background draws itself
+            // (its picture must keep its colours) and ignores filters.
+            val any = v.background
+            if (any != null && any !is HomeBackgroundDrawable && v.getTag(R.id.ql_tag_neutral_bg) !== any) {
+                val own = any.mutate()
+                own.colorFilter = GREY_FILTER
+                v.setTag(R.id.ql_tag_neutral_bg, own)
+            }
+        }
         val bg = v.background as? GradientDrawable ?: return
         // Layout backgrounds share their state with every view using the same resource: own it first.
         val g = bg.mutate() as? GradientDrawable ?: return

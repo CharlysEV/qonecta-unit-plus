@@ -222,6 +222,11 @@ class CompanionPrefs(context: Context) {
         get() = p.getBoolean("prefer_cloud_car_photo", true)
         set(v) = p.edit().putBoolean("prefer_cloud_car_photo", v).apply()
 
+    /** Enseñar la foto propia del coche (OwnCarPhoto) en lugar de la oficial o del 3D; también la recibe Unit+. */
+    var useOwnCarPhoto: Boolean
+        get() = p.getBoolean("use_own_car_photo", false)
+        set(v) = p.edit().putBoolean("use_own_car_photo", v).apply()
+
     /** ID del perfil oficial seleccionado ("" = detección automática / C10 ProMax). */
     var vehicleProfileId: String
         get() = p.getString("vehicle_profile_id", "") ?: ""

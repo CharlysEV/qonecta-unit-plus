@@ -944,8 +944,8 @@
     <string name="rename_notice_button">Got it</string>
     <string name="byd_navigation_title">BYD HUD and instrument cluster</string>
     <string name="byd_navigation_description">Show Android Auto directions on supported BYD displays. Experimental; vehicle compatibility varies.</string>
-    <string name="cluster_map_title">Android Auto map on the dashboard (experimental)</string>
-    <string name="cluster_map_description">Show the navigation app\'s own cluster map (Waze, Google Maps) on the BYD instrument cluster. Applies on the next connection.</string>
+    <string name="cluster_map_title">Map on the dashboard: Android Auto and CarPlay (experimental)</string>
+    <string name="cluster_map_description">Shows the navigation app\'s cluster map on the car\'s instrument cluster: Waze or Google Maps with Android Auto, Apple Maps with CarPlay. Applies on the next connection.</string>
     <string name="cluster_map_size">Map size</string>
     <string name="cluster_map_size_normal">Normal (1920×720, sharp)</string>
     <string name="cluster_map_size_large">Large (enlarged 1.5×)</string>

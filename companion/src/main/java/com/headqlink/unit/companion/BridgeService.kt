@@ -25,6 +25,8 @@ import kotlin.concurrent.thread
 class BridgeService : Service() {
 
     companion object {
+        /** Failed tries with the car's Bluetooth on before telling the driver to open Qonecta Unit+ (#157). */
+        private const val UNIT_SILENT_HINT_AFTER = 3
         private const val ACTION_START = "start"
         private const val ACTION_BT_TRIGGER = "bt_trigger"
         private const val ACTION_RECONNECT = "reconnect"
@@ -291,7 +293,8 @@ class BridgeService : Service() {
          * al modelo 3D del coche mientras el puente está conectado.
          */
         fun pushCloudEnrichToCar(ctx: Context, carData: com.headqlink.unit.companion.cloud.CompanionCloud.CarData?) {
-            val d = carData ?: return
+            // Sin datos de la nube, al menos la foto del coche (la propia del conductor, si la puso).
+            val d = carData ?: run { pushCarPictureNow(ctx); return }
             val client = activeClientSession ?: return
             if (client.channel.isClosed) return
             val app = ctx.applicationContext
@@ -341,13 +344,38 @@ class BridgeService : Service() {
         @Volatile private var lastPhotoHash = ""
         @Volatile private var lastPhotoClient: Any? = null
 
-        /** The official picture of the car, once per connection and again only when it changes (doors, windows…). */
+        /** La foto del coche al coche ya (al ponerla o quitarla en «Mi coche»), con o sin datos de la nube. */
+        fun pushCarPictureNow(ctx: Context) {
+            val client = activeClientSession ?: return
+            if (client.channel.isClosed) return
+            val app = ctx.applicationContext
+            thread(name = "qonecta-push-car-photo", isDaemon = true) {
+                runCatching { pushCarPhoto(app, com.headqlink.unit.companion.cloud.CompanionCloud.current.data, client) }
+            }
+        }
+
+        /**
+         * The car's picture, once per connection and again only when it changes (doors, windows…): the driver's own
+         * photo (OwnCarPhoto) if they chose one, else the official one from the cloud. Without either, a «clear» so the
+         * Unit drops an own photo that was removed here (it keeps an official one).
+         */
         private fun pushCarPhoto(
             app: Context,
-            d: com.headqlink.unit.companion.cloud.CompanionCloud.CarData,
+            d: com.headqlink.unit.companion.cloud.CompanionCloud.CarData?,
             client: BridgeClientSession,
         ) {
-            val src = com.headqlink.unit.companion.cloud.CompanionCloud.carImageBlocking(app, d) ?: return
+            val own = OwnCarPhoto.inUse(app)
+            val src = (if (own) OwnCarPhoto.load(app) else d?.let { com.headqlink.unit.companion.cloud.CompanionCloud.carImageBlocking(app, it) })
+            if (src == null) {
+                if (lastPhotoHash == "clear" && client === lastPhotoClient) return
+                client.sendTelemetry(
+                    org.json.JSONObject().put("ts", System.currentTimeMillis())
+                        .put("carPhoto", org.json.JSONObject().put("clear", true)).toString(),
+                )
+                lastPhotoHash = "clear"
+                lastPhotoClient = client
+                return
+            }
             val maxW = 900
             val bmp = if (src.width > maxW) {
                 android.graphics.Bitmap.createScaledBitmap(src, maxW, (src.height.toLong() * maxW / src.width).toInt().coerceAtLeast(1), true)
@@ -367,6 +395,7 @@ class BridgeService : Service() {
                 .put("carPhoto", org.json.JSONObject()
                     .put("model", com.headqlink.unit.companion.cloud.CompanionCloud.carType(app))
                     .put("hash", hash)
+                    .put("own", own)
                     .put("b64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)))
             client.sendTelemetry(payload.toString())
             lastPhotoHash = hash
@@ -980,6 +1009,8 @@ class BridgeService : Service() {
         // attempt put «Searching…» back and the failure the hint again: one line, two lines, one line… and the screen
         // below jumped up and down every few seconds.
         var stickyDetail: String? = null
+        // #157: tries in a row that failed with the car's Bluetooth connected, i.e. Qonecta Unit+ not listening.
+        var unitSilentTries = 0
         while (running) {
             if (wakeUpRequested) {
                 wakeUpRequested = false
@@ -1068,6 +1099,26 @@ class BridgeService : Service() {
                             )) { stickyDetail = it },
                         )
                     }
+                } else if (code == null && useBt && !prefs.carBtAddress.isNullOrBlank() &&
+                    CarBluetoothMonitor.isCarBtConnectedSync(this, prefs)
+                ) {
+                    // The phone is on the car's Bluetooth but Qonecta Unit+ does not answer: it only listens while
+                    // it is running (Android Auto, its screen or the panel). Say so instead of «searching…» forever.
+                    unitSilentTries++
+                    if (unitSilentTries >= UNIT_SILENT_HINT_AFTER) {
+                        BridgeState.update {
+                            it.copy(
+                                detail = stickyHint(tr(
+                                    "El Bluetooth del coche está conectado pero Qonecta Unit+ no contesta: ábrela en la pantalla del coche.",
+                                    "The car's Bluetooth is connected but Qonecta Unit+ doesn't answer: open it on the car's screen.",
+                                    "Das Auto-Bluetooth ist verbunden, aber Qonecta Unit+ antwortet nicht: öffne sie auf dem Bildschirm des Autos.",
+                                    "Il Bluetooth dell'auto è collegato ma Qonecta Unit+ non risponde: aprila sullo schermo dell'auto.",
+                                    "O Bluetooth do carro está ligado mas o Qonecta Unit+ não responde: abre-o no ecrã do carro.",
+                                    "已连接车机蓝牙，但 Qonecta Unit+ 没有响应：请在车机屏幕上打开它。",
+                                )) { stickyDetail = it },
+                            )
+                        }
+                    }
                 } else if (code != null && prefs.carBtAddress.isNullOrBlank()) {
                     BridgeState.update {
                         it.copy(
@@ -1132,6 +1183,7 @@ class BridgeService : Service() {
             }
             backoffMs = 2_500L
             stickyDetail = null
+            unitSilentTries = 0
             BridgeState.update {
                 it.copy(
                     phase = BridgeState.Phase.CONNECTING,
@@ -1567,6 +1619,14 @@ class BridgeService : Service() {
         if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
             return BridgeMessage.HttpResult(req.id, status = 400, error = "invalid_url")
         }
+        // #162: a token never travels in clear text over the internet; plain http with one only to home/Tailscale.
+        val hasAuth = req.headers.keys.any { it.equals("Authorization", ignoreCase = true) }
+        if (hasAuth && urlStr.startsWith("http://") && !HaUrlPolicy.allowed(urlStr)) {
+            return BridgeMessage.HttpResult(req.id, status = 400, error = "cleartext_token_refused")
+        }
+        val compactHaStates = req.headers.entries.any {
+            it.key.equals(HaStatesCompactor.HEADER, ignoreCase = true) && it.value == HaStatesCompactor.HA_STATES
+        }
         return try {
             val u = java.net.URL(urlStr)
             val timeout = req.timeoutMs.coerceIn(3_000, 30_000)
@@ -1580,7 +1640,7 @@ class BridgeService : Service() {
                     setRequestProperty("Content-Type", req.contentType)
                 }
                 for ((hk, hv) in req.headers) {
-                    if (hk.isNotBlank()) setRequestProperty(hk, hv)
+                    if (hk.isNotBlank() && !hk.equals(HaStatesCompactor.HEADER, ignoreCase = true)) setRequestProperty(hk, hv)
                 }
                 if (!req.body.isNullOrEmpty() && requestMethod != "GET") {
                     doOutput = true
@@ -1593,17 +1653,20 @@ class BridgeService : Service() {
             }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            // Límite seguro de 1.5 MB para transporte rápido por Bluetooth RFCOMM / TCP
-            val text = stream?.bufferedReader(java.nio.charset.StandardCharsets.UTF_8)?.use { reader ->
+            // Límite seguro de 1.5 MB para transporte rápido por Bluetooth RFCOMM / TCP. La lista de estados de Home
+            // Assistant se lee entera (hasta 12 MB) y se reduce aquí, en el móvil, antes de cruzar el puente.
+            val cap = if (compactHaStates && code in 200..299) 12_000_000 else 1_500_000
+            val read = stream?.bufferedReader(java.nio.charset.StandardCharsets.UTF_8)?.use { reader ->
                 val sb = StringBuilder()
                 val buf = CharArray(8192)
-                var read: Int
-                while (reader.read(buf).also { read = it } != -1) {
-                    sb.append(buf, 0, read)
-                    if (sb.length >= 1_500_000) break
+                var n: Int
+                while (reader.read(buf).also { n = it } != -1) {
+                    sb.append(buf, 0, n)
+                    if (sb.length >= cap) break
                 }
                 sb.toString()
             }.orEmpty()
+            val text = if (compactHaStates && code in 200..299) HaStatesCompactor.compact(read) else read
             val host = u.host.orEmpty()
             BridgeState.update {
                 it.copy(

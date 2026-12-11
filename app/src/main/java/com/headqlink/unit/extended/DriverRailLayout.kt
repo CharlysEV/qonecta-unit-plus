@@ -89,7 +89,7 @@ object DriverRailLayout {
          * `swapped = false` sitúa AA junto a la barra del conductor y Qonecta+ en el lado del copiloto;
          * `swapped = true` invierte ambos lados.
          */
-        fun split(swapped: Boolean = false): SplitLayout {
+        fun split(swapped: Boolean = false, aaSharePct: Int = SplitShare.EVEN): SplitLayout {
             if (!available || viewW < MIN_SPLIT_VIEW_PX || uiW <= 0) {
                 return SplitLayout(
                     available = false,
@@ -102,7 +102,7 @@ object DriverRailLayout {
                 )
             }
             val usableW = viewW - compactRailPx
-            val panelW = (usableW * 0.48f).roundToInt().coerceAtLeast(MIN_SPLIT_PANEL_PX)
+            val panelW = (usableW * SplitShare.panelFraction(aaSharePct)).roundToInt().coerceAtLeast(MIN_SPLIT_PANEL_PX)
             val aaViewW = usableW - panelW
             if (aaViewW < MIN_SPLIT_PANEL_PX) {
                 return SplitLayout(

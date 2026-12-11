@@ -42,6 +42,8 @@ class DriverSideRailView(
         fun onOpenSettings()
         fun onToggleSplit() = Unit
         fun onSwapSplit() = Unit
+        /** Split view: next share between Android Auto and the panel (50:50, 60:40, 70:30). */
+        fun onCycleSplitShare() = Unit
         /** Long press on ⚙: Night Panel on/off. */
         fun onToggleNightPanel() = Unit
     }
@@ -56,6 +58,8 @@ class DriverSideRailView(
     private val navRows = LinkedHashMap<Tab, NavItemRow>()
     private val splitRow: NavItemRow
     private val swapRow: NavItemRow
+    private val shareRow: NavItemRow
+    private var splitSharePct: Int = SplitShare.EVEN
     private val settingsRow: NavItemRow
     private val expandRow: NavItemRow
     private val footerBadge: TextView
@@ -179,6 +183,13 @@ class DriverSideRailView(
             onClick = { callbacks?.onSwapSplit() },
         ).apply { root.visibility = View.GONE }
 
+        shareRow = NavItemRow(
+            context = context,
+            iconId = PanelIcons.shareId(SplitShare.EVEN),
+            label = context.getString(R.string.qu_plus_nav_share, SplitShare.label(SplitShare.EVEN)),
+            onClick = { callbacks?.onCycleSplitShare() },
+        ).apply { root.visibility = View.GONE }
+
         settingsRow = NavItemRow(
             context = context,
             iconId = PanelIcons.ID_SETTINGS,
@@ -200,6 +211,9 @@ class DriverSideRailView(
             bottomMargin = u(4)
         })
         contentCol.addView(swapRow.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = u(4)
+        })
+        contentCol.addView(shareRow.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = u(4)
         })
         contentCol.addView(settingsRow.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -328,6 +342,7 @@ class DriverSideRailView(
         rightSide: Boolean = panelRight,
         splitSupported: Boolean = this.splitSupported,
         splitActive: Boolean = this.splitActive,
+        splitSharePct: Int = this.splitSharePct,
     ) {
         val sideChanged = rightSide != panelRight
         panelRight = rightSide
@@ -335,6 +350,7 @@ class DriverSideRailView(
         isExpanded = expanded
         this.splitSupported = splitSupported
         this.splitActive = splitActive
+        this.splitSharePct = SplitShare.valid(splitSharePct)
         if (sideChanged) {
             val lp = dividerView.layoutParams as LayoutParams
             lp.gravity = if (panelRight) Gravity.START else Gravity.END
@@ -409,6 +425,10 @@ class DriverSideRailView(
         splitRow.apply(selected = splitActive, expanded = isExpanded, panelRight = panelRight)
         swapRow.root.visibility = if (showSplitBtn && splitActive) View.VISIBLE else View.GONE
         swapRow.apply(selected = false, expanded = isExpanded, panelRight = panelRight)
+        shareRow.root.visibility = swapRow.root.visibility
+        shareRow.setIconId(PanelIcons.shareId(splitSharePct))
+        shareRow.setLabel(context.getString(R.string.qu_plus_nav_share, SplitShare.label(splitSharePct)))
+        shareRow.apply(selected = false, expanded = isExpanded, panelRight = panelRight)
         settingsRow.apply(selected = currentTab == Tab.SETTINGS, expanded = isExpanded, panelRight = panelRight)
         expandRow.setIconId(if (isExpanded) PanelIcons.ID_COLLAPSE else PanelIcons.ID_EXPAND)
         expandRow.apply(selected = false, expanded = isExpanded, panelRight = panelRight)
@@ -455,6 +475,11 @@ class DriverSideRailView(
             root.addView(textView, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = u(10)
             })
+        }
+
+        fun setLabel(text: String) {
+            if (textView.text.toString() != text) textView.text = text
+            root.contentDescription = text
         }
 
         fun setIconId(newId: String) {

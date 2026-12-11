@@ -38,12 +38,16 @@ object PanelIcons {
     const val ID_SWAP = "swap"
     const val ID_SETTINGS = "settings"
     const val ID_EXPAND = "expand"
+    /** Split view share (#163): "share50", "share60", "share70", drawn with those proportions. */
+    const val ID_SHARE_PREFIX = "share"
     const val ID_COLLAPSE = "collapse"
 
     val ALL_IDS: List<String> = listOf(
         ID_AA, ID_CAR, ID_RADIO, ID_TV, ID_WEB, ID_GAMES, ID_KARAOKE, ID_GUIDE, ID_HOME,
         ID_SPLIT, ID_SWAP, ID_SETTINGS, ID_EXPAND, ID_COLLAPSE,
-    )
+    ) + SplitShare.STEPS.map(::shareId)
+
+    fun shareId(aaPct: Int): String = ID_SHARE_PREFIX + SplitShare.valid(aaPct)
 
     fun forNav(id: String): Tile = Tile(id)
 
@@ -64,6 +68,7 @@ object PanelIcons {
             ID_HOME -> intArrayOf(0xFF29B6F6.toInt(), 0xFF0369A1.toInt())
             ID_SPLIT -> intArrayOf(0xFF14B8A6.toInt(), 0xFF0369A1.toInt())
             ID_SWAP -> intArrayOf(0xFF38BDF8.toInt(), 0xFF1D4ED8.toInt())
+            shareId(50), shareId(60), shareId(70) -> intArrayOf(0xFF14B8A6.toInt(), 0xFF0369A1.toInt())
             ID_EXPAND, ID_COLLAPSE -> if (darkSurface) {
                 intArrayOf(0xFF3E4B5C.toInt(), 0xFF1E2631.toInt())
             } else {
@@ -284,6 +289,7 @@ object PanelIcons {
                 ID_HOME -> drawHome(cv, u, shadow)
                 ID_SPLIT -> drawSplit(cv, u, shadow)
                 ID_SWAP -> drawSwap(cv, u, shadow)
+                shareId(50), shareId(60), shareId(70) -> drawShare(cv, u, shadow, id.removePrefix(ID_SHARE_PREFIX).toInt())
                 ID_EXPAND -> drawChevron(cv, u, shadow, flip = false)
                 ID_COLLAPSE -> drawChevron(cv, u, shadow, flip = true)
                 else -> drawSettings(cv, u, shadow)
@@ -626,6 +632,20 @@ object PanelIcons {
             }
             stroke(0xF0FFFFFF.toInt(), 3.8f * u, shadow)
             cv.drawRoundRect(tmp, 6.5f * u, 6.5f * u, glyphPaint)
+        }
+
+        /** Android Auto's part filled, the panel's part outlined, as wide as each really is. */
+        private fun drawShare(cv: Canvas, u: Float, shadow: Boolean, aaPct: Int) {
+            val left = -29f
+            val right = 29f
+            val gap = 5f
+            val split = left + (right - left - gap) * aaPct / 100f
+            tmp.set(left * u, -16f * u, split * u, 16f * u)
+            fill(0xFFFFFFFF.toInt(), shadow)
+            cv.drawRoundRect(tmp, 5f * u, 5f * u, glyphPaint)
+            tmp.set((split + gap) * u, -16f * u, right * u, 16f * u)
+            stroke(0xF0FFFFFF.toInt(), 3.6f * u, shadow)
+            cv.drawRoundRect(tmp, 5f * u, 5f * u, glyphPaint)
         }
 
         private fun drawSwap(cv: Canvas, u: Float, shadow: Boolean) {
