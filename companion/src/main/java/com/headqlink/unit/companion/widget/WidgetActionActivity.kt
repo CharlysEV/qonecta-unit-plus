@@ -440,6 +440,7 @@ class WidgetActionActivity : Activity() {
                     "Di: «cierra el coche», «abre el maletero», «clima a 21» o «localiza el coche»",
                     "Say: 'lock the car', 'open trunk', 'climate 21', or 'find the car'",
                     "Sage: „Auto abschließen“, „Kofferraum öffnen“, „Klima 21“ oder „Auto orten“",
+                    "Di': «chiudi l'auto», «apri il bagagliaio», «clima a 21» o «trova l'auto»",
                     "Diz: «tranca o carro», «abre a bagageira», «clima a 21» ou «localiza o carro»",
                 ),
             )
@@ -452,6 +453,7 @@ class WidgetActionActivity : Activity() {
                     "No hay reconocimiento de voz disponible en este móvil.",
                     "Voice recognition is not available on this phone.",
                     "Keine Spracherkennung auf diesem Smartphone verfügbar.",
+                    "Il riconoscimento vocale non è disponibile su questo telefono.",
                     "Reconhecimento de voz indisponível neste telemóvel.",
                 ),
                 working = false,
@@ -479,8 +481,8 @@ class WidgetActionActivity : Activity() {
                     if (parsed.order == CompanionCloud.Order.CLIMATE_ON) {
                         CompanionCarOrders.saveClimatePrefs(this, parsed.tempC, parsed.mode)
                     }
-                    if (parsed.needsConfirm) confirmAndSend(parsed.order, parsed.tempC, parsed.mode)
-                    else sendOrder(parsed.order, parsed.tempC, parsed.mode)
+                    if (parsed.needsConfirm) confirmAndSend(parsed.order, parsed.tempC, parsed.mode, parsed.openPct)
+                    else sendOrder(parsed.order, parsed.tempC, parsed.mode, parsed.openPct)
                 }
                 return
             }
@@ -491,6 +493,7 @@ class WidgetActionActivity : Activity() {
                 "No entendí la orden. Prueba con «cierra el coche», «abre el maletero», «clima a 21», «desempaña» o «localiza el coche».",
                 "Command not understood. Try 'lock the car', 'open trunk', 'climate 21', 'defrost', or 'find car'.",
                 "Befehl nicht verstanden. Versuche „Auto abschließen“, „Kofferraum öffnen“, „Klima 21“ oder „Auto orten“.",
+                "Comando non capito. Prova con «chiudi l'auto», «apri il bagagliaio», «clima a 21», «sbrina» o «trova l'auto».",
                 "Comando não reconhecido. Tenta «tranca o carro», «abre a bagageira», «clima a 21» ou «localiza o carro».",
             ),
             actions = listOf(
@@ -504,13 +507,15 @@ class WidgetActionActivity : Activity() {
         order: CompanionCloud.Order,
         tempC: Int = 22,
         mode: CompanionCloud.ClimateMode = CompanionCloud.ClimateMode.AUTO,
+        openPct: Int = CompanionCloud.WINDOW_VENT_PCT,
     ) {
-        val label = CompanionCloud.orderLabel(order, tempC, mode)
+        val label = CompanionCloud.orderLabel(order, tempC, mode, openPct)
         val msg = if (order == CompanionCloud.Order.CABLE_UNLOCK) {
             tr(
                 "Se detendrá la carga si estaba activa y se liberará el conector del cargador.",
                 "Charging will stop if active and the charging connector will unlock.",
                 "Der Ladevorgang wird gestoppt und das Ladekabel entriegelt.",
+                "La ricarica si fermerà, se era attiva, e il connettore verrà sbloccato.",
                 "O carregamento será parado e o cabo será libertado.",
             )
         } else {
@@ -518,6 +523,7 @@ class WidgetActionActivity : Activity() {
                 "La orden se enviará al coche a través de la nube de Leapmotor.",
                 "This command will be sent to the car via Leapmotor Cloud.",
                 "Der Befehl wird über die Leapmotor-Cloud ans Fahrzeug gesendet.",
+                "Il comando verrà inviato all'auto tramite il cloud Leapmotor.",
                 "O comando será enviado ao carro pela nuvem da Leapmotor.",
             )
         }
@@ -525,7 +531,7 @@ class WidgetActionActivity : Activity() {
             title = "$label?",
             message = msg,
             actions = listOf(
-                DialogAction(label, ActionStyle.PRIMARY) { sendOrder(order, tempC, mode) },
+                DialogAction(label, ActionStyle.PRIMARY) { sendOrder(order, tempC, mode, openPct) },
                 DialogAction(tr("Cancelar", "Cancel", "Abbrechen", "Annulla", "Cancelar"), ActionStyle.GHOST) { finish() },
             ),
         )
@@ -535,12 +541,13 @@ class WidgetActionActivity : Activity() {
         order: CompanionCloud.Order,
         tempC: Int = 22,
         mode: CompanionCloud.ClimateMode = CompanionCloud.ClimateMode.AUTO,
+        openPct: Int = CompanionCloud.WINDOW_VENT_PCT,
     ) {
-        val label = CompanionCloud.orderLabel(order, tempC, mode)
+        val label = CompanionCloud.orderLabel(order, tempC, mode, openPct)
         com.headqlink.unit.companion.PinGate.run(
             this,
             onDenied = { if (!isFinishing) showMessage("✗ $label: ${CompanionCloud.pinLockedMessage()}", working = false) },
-        ) { sendOrderNow(order, tempC, mode, label) }
+        ) { sendOrderNow(order, tempC, mode, label, openPct) }
     }
 
     private fun sendOrderNow(
@@ -548,6 +555,7 @@ class WidgetActionActivity : Activity() {
         tempC: Int,
         mode: CompanionCloud.ClimateMode,
         label: String,
+        openPct: Int = CompanionCloud.WINDOW_VENT_PCT,
     ) {
         showMessage(
             tr("Enviando «$label»…", "Sending '$label'…", "Sende „$label“…", "Invio di '$label'…", "A enviar «$label»…"),
@@ -556,7 +564,7 @@ class WidgetActionActivity : Activity() {
         kotlin.concurrent.thread(name = "qc-widget-cmd", isDaemon = true) {
             var ok = false
             val text = try {
-                ok = CompanionCarOrders.sendBlocking(this, order, tempC, mode)
+                ok = CompanionCarOrders.sendBlocking(this, order, tempC, mode, openPct)
                 if (ok) {
                     tr("✓ $label", "✓ $label", "✓ $label", "✓ $label", "✓ $label")
                 } else {
@@ -564,6 +572,7 @@ class WidgetActionActivity : Activity() {
                         "$label enviada (sin confirmación inmediata)",
                         "$label sent (no immediate confirmation)",
                         "$label gesendet (ohne sofortige Bestätigung)",
+                        "$label inviato (senza conferma immediata)",
                         "$label enviada (sem confirmação imediata)",
                     )
                 }

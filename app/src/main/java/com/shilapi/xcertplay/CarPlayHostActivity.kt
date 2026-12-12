@@ -2953,22 +2953,16 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         appendLog("CarPlay size=${CarPlayUiScale.label(uiScalePercent)} canvas=${scaledDisplay.widthPixels}x${scaledDisplay.heightPixels}")
         // Experimental: a second view area the size of the split-screen CarPlay half (same maths as
-        // DriverRailLayout.split: the panel takes 48 % of the stage, at least 520 px).
+        // DriverRailLayout.split: the panel takes its share of the stage, see SplitShare, at least 520 px).
         cpSplitAreaSurfaceW = 0
         cpSplitAreaShown = 0
-        val clusterMapOn = runCatching {
-            com.andrerinas.openheadunit.App.provide(this).settings.clusterMapEnabled &&
-                com.andrerinas.openheadunit.cluster.ClusterMapController.hasClusterDisplay(this)
-        }.getOrDefault(false)
-        if (cpSplitAreasEnabled && clusterMapOn) {
-            appendLog("[CP-Split] split view area off: the instrument cluster map is on, and the iPhone drops it with two areas")
-        }
         val splitAreaCanvasW: Int? = if (
-            CarPlayViewAreaPolicy.splitAreas(cpSplitAreasEnabled, extendedSplitActive, extendedHost != null, clusterMapOn)
+            CarPlayViewAreaPolicy.splitAreas(cpSplitAreasEnabled, extendedSplitActive, extendedHost != null)
         ) {
-            val panelW = kotlin.math.max(Math.round(size.width * 0.48f), 520)
-            val stageW = size.width - panelW
-            if (stageW >= 520) {
+            val share = runCatching { com.andrerinas.openheadunit.App.provide(this).settings.splitAaSharePct }
+                .getOrDefault(com.headqlink.unit.extended.SplitShare.EVEN)
+            val stageW = CarPlayViewAreaPolicy.stageWidth(size.width, share)
+            if (stageW >= CarPlayViewAreaPolicy.MIN_PX) {
                 cpSplitAreaSurfaceW = stageW
                 ((scaledDisplay.widthPixels.toLong() * stageW / size.width).toInt() and 1.inv())
             } else {
@@ -3259,6 +3253,8 @@ class CarPlayHostActivity : ComponentActivity() {
                     CarPlayBackgroundSession.active = true
                     reconnectAttempts = 0
                     syncAirPlayDarkMode()
+                    // #167: day/night also reaches the iPhone when this screen is not showing.
+                    CarPlayNightFollower.follow(this@CarPlayHostActivity, session, darkMode)
                     if (menuOpen) return@runOnUiThread
                     appendLog("AirPlay session active")
                 }
@@ -3267,6 +3263,7 @@ class CarPlayHostActivity : ComponentActivity() {
             override fun onSessionEnded(session: AirPlaySession) {
                 runOnUiThread {
                     if (activeAirPlaySession === session) activeAirPlaySession = null
+                    CarPlayNightFollower.stop(session)
                     CarPlayBackgroundSession.active = false
                     if (menuOpen || controllerGeneration != restartGeneration) {
                         return@runOnUiThread
@@ -3496,6 +3493,7 @@ class CarPlayHostActivity : ComponentActivity() {
     private fun syncAirPlayDarkMode() {
         val session = activeAirPlaySession ?: return
         val night = darkMode
+        CarPlayNightFollower.noteSent(night)
         airPlayCommandExecutor.execute {
             try {
                 val sent = session.setNightMode(night)
@@ -3537,10 +3535,16 @@ class CarPlayHostActivity : ComponentActivity() {
                 "Display updated while handshake is reset: " +
                     "${previous.width}x${previous.height} -> ${size.width}x${size.height}",
             )
-        } else if (CarPlayBackgroundSession.active &&
-            (extendedSplitActive || extendedHost?.isSplitActive == true ||
-                (previous.width > previous.height) == (size.width > size.height))
+        } else if (CarPlayDisplayJitter.ignore(
+                sessionActive = CarPlayBackgroundSession.active,
+                splitActive = extendedSplitActive || extendedHost?.isSplitActive == true,
+                previousW = previous.width, previousH = previous.height,
+                newW = size.width, newH = size.height,
+            )
         ) {
+            // #136: the session keeps running at its size; remembering the split-screen box here made the next
+            // reconnection ask the iPhone for that small size (1273x612 on a 2448x1176 screen).
+            activeDisplaySize = previous
             appendLog(
                 "Display size jitter ignored while CarPlay session is active: " +
                     "${previous.width}x${previous.height} -> ${size.width}x${size.height}",

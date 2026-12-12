@@ -235,4 +235,8 @@
     <string name="qy_web_fav_remove" formatted="true">Rimuovere «%1$s» dai collegamenti?</string>
     <string name="qy_web_fav_restore">Ripristina quelli predefiniti</string>
     <string name="qy_web_fav_bad">Indirizzo non valido</string>
+    <string name="qy_web_loc_ask">📍 Consentire a %1$s di usare la posizione dell\'auto?</string>
+    <string name="qy_web_loc_allow">Consenti</string>
+    <string name="qy_web_loc_deny">Non consentire</string>
+    <string name="qy_web_loc_no_perm">Qonecta Unit non ha il permesso di posizione. Attivalo nelle impostazioni Android dell\'auto.</string>
 </resources>

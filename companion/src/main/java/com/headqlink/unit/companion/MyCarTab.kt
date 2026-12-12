@@ -316,7 +316,7 @@ object MyCarTab {
                 addView(
                     text(
                         activity,
-                        "🚗 $modeTag · $specKwhStr kWh · WLTP ${effectiveSpec.wltpRangeKm} km · DC ${effectiveSpec.dcMaxKw.roundToInt()} kW",
+                        "🚗 $modeTag · $specKwhStr kWh · WLTP ${CompanionUnits.distText(effectiveSpec.wltpRangeKm.toDouble())} · DC ${effectiveSpec.dcMaxKw.roundToInt()} kW",
                         12f, DIM, bold = true,
                     ),
                     LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
@@ -363,6 +363,7 @@ object MyCarTab {
                 onRefresh()
                 if (d.isShowing) fill()
             }
+            content.addView(unitsCard(activity, refresh))
             content.addView(LeapCompanionHub.buildEnergyPricingCard(activity, refresh))
             content.addView(accountCard(activity, refresh))
             if (onOpenSupport != null) {
@@ -506,7 +507,7 @@ object MyCarTab {
         rightCol.addView(text(activity, tr("AUTONOMÍA", "RANGE", "REICHWEITE", "AUTONOMIA", "AUTONOMIA"), 11f, FAINT, bold = true).apply {
             gravity = Gravity.END
         })
-        val rangeText = range?.let { "${it.roundToInt()} km" } ?: "— km"
+        val rangeText = range?.let { CompanionUnits.distText(it) } ?: "— ${CompanionUnits.distUnit}"
         rightCol.addView(text(activity, rangeText, 33f, TEXT, bold = true).apply { gravity = Gravity.END })
         dualRow.addView(rightCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(dualRow)
@@ -586,7 +587,7 @@ object MyCarTab {
             })
         }
         kpiRow.addView(kpiTile(tr("ESTADO", "STATE", "STATUS", "STATO", "ESTADO"), statePair.first, statePair.second), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.18f).apply { rightMargin = dp(activity, 6) })
-        val speedStr = speedVal?.let { "${it.roundToInt()} km/h" } ?: "0 km/h"
+        val speedStr = CompanionUnits.speedText(speedVal ?: 0.0)
         kpiRow.addView(kpiTile(tr("VELOCIDAD", "SPEED", "TEMPO", "VELOCITÀ", "VELOCIDADE"), speedStr, TEXT), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.12f).apply { rightMargin = dp(activity, 6) })
         kpiRow.addView(kpiTile(tr("MARCHA", "GEAR", "GANG", "MARCIA", "MUDANÇA"), gearStr, TEXT), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.95f))
         addView(kpiRow)
@@ -594,7 +595,7 @@ object MyCarTab {
         // Cuadrícula 2×2 de telemetría
         addView(hairline(activity, top = 12, bottom = 10))
 
-        val odoStr = cd?.odometerKm?.takeUnless { it.isNaN() }?.let { String.format(Locale.getDefault(), "%,.0f km", it) } ?: "—"
+        val odoStr = cd?.odometerKm?.takeUnless { it.isNaN() }?.let { CompanionUnits.distText(it, grouped = true) } ?: "—"
         val cabNum = unit?.cabinC?.takeUnless { it.isNaN() } ?: cd?.interiorTempC?.takeUnless { it.isNaN() }
         val cabStr = cabNum?.let { String.format(Locale.getDefault(), "%.0f °C", it) } ?: "—"
 
@@ -652,7 +653,7 @@ object MyCarTab {
                         },
                         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
                     )
-                    addView(text(activity, String.format(Locale.getDefault(), "%,.0f km · %s", since, day), 13f, TEXT, bold = true).apply { maxLines = 1 })
+                    addView(text(activity, "${CompanionUnits.distText(since, grouped = true)} · $day", 13f, TEXT, bold = true).apply { maxLines = 1 })
                 })
             }
         }
@@ -2073,7 +2074,7 @@ object MyCarTab {
                 estTv.text = tr("🎯 Objetivo del $pct % alcanzado", "🎯 $pct% target reached", "🎯 Ladeziel $pct % erreicht", "🎯 Obiettivo $pct% raggiunto", "🎯 Alvo dos $pct % atingido")
                 estTv.setTextColor(OK)
             } else {
-                estTv.text = String.format(
+                estTv.text = CompanionUnits.cur(String.format(
                     Locale.getDefault(),
                     tr(
                         "Hasta %d %%: +%.1f kWh · ~%.2f € casa / ~%.2f € CC",
@@ -2083,7 +2084,7 @@ object MyCarTab {
                         "Até %d %%: +%.1f kWh · ~%.2f € casa / ~%.2f € CC",
                     ),
                     pct, est.missingKwh, est.homeCostEur, est.dcCostEur,
-                )
+                ))
                 estTv.setTextColor(DIM)
             }
         }
@@ -2204,6 +2205,40 @@ object MyCarTab {
     }
 
     // ---------------------------------------------------------------- cuenta
+
+    /** #169: km or miles, € or £ (UK drivers). Only what is shown changes; prices stay as typed. */
+    private fun unitsCard(activity: Activity, onRefresh: () -> Unit) = card(activity).apply {
+        addView(text(activity, tr("📏 Unidades", "📏 Units", "📏 Einheiten", "📏 Unità", "📏 Unidades"), 17.5f, TEXT, bold = true))
+        addView(text(
+            activity,
+            tr(
+                "Distancias, velocidad, consumo y moneda en viajes, autonomía y cargas. Los precios no se convierten: escribe los de tu tarifa.",
+                "Distance, speed, consumption and currency in trips, range and charging. Prices aren't converted: type the ones of your tariff.",
+                "Strecke, Tempo, Verbrauch und Währung bei Fahrten, Reichweite und Laden. Preise werden nicht umgerechnet: gib die deines Tarifs ein.",
+                "Distanze, velocità, consumi e valuta in viaggi, autonomia e ricariche. I prezzi non vengono convertiti: scrivi quelli della tua tariffa.",
+                "Distâncias, velocidade, consumo e moeda em viagens, autonomia e carregamentos. Os preços não são convertidos: escreve os da tua tarifa.",
+            ),
+            12.5f, DIM,
+        ).apply { setPadding(0, dp(activity, 4), 0, dp(activity, 8)) })
+        fun row(options: List<Pair<String, Boolean>>, pick: (Int) -> Unit) = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            options.forEachIndexed { i, (label, sel) ->
+                addView(pill(activity, label, primary = sel) { pick(i); onRefresh() }.apply { text = label },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (i < options.size - 1) rightMargin = dp(activity, 6)
+                    })
+            }
+        }
+        val miles = CompanionUnits.miles
+        addView(row(listOf(
+            "km · kWh/100 km" to !miles,
+            tr("millas · mi/kWh", "miles · mi/kWh", "Meilen · mi/kWh", "miglia · mi/kWh", "milhas · mi/kWh") to miles,
+        )) { CompanionUnits.setMiles(activity, it == 1) })
+        val gbp = CompanionUnits.currency == CompanionUnits.Currency.GBP
+        addView(row(listOf("€ EUR" to !gbp, "£ GBP" to gbp)) {
+            CompanionUnits.setCurrency(activity, if (it == 1) CompanionUnits.Currency.GBP else CompanionUnits.Currency.EUR)
+        }, lp(activity, top = 6))
+    }
 
     private fun accountCard(activity: Activity, onRefresh: () -> Unit) = card(activity).apply {
         val c = CompanionCloud.current
@@ -3053,7 +3088,7 @@ object MyCarTab {
     private fun lp(ctx: Context, top: Int = 0) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(ctx, top) }
 
     private fun text(ctx: Context, s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
-        text = s
+        text = CompanionUnits.cur(s)
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -3073,7 +3108,7 @@ object MyCarTab {
     }
 
     private fun pill(ctx: Context, label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) = TextView(ctx).apply {
-        text = label
+        text = CompanionUnits.cur(label)
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -3292,10 +3327,10 @@ object MyCarTab {
         val acLine = "${curSpec.acMode3Label} · M2 ${curSpec.acMode2Label}"
         val sheet = buildString {
             appendLine("${curSpec.name} (${curSpec.trim})")
-            appendLine("🔋 ${curSpec.nominalKwh} kWh · WLTP ${curSpec.wltpRangeKm} km · ${curSpec.wltpKwhPer100} kWh/100 km")
+            appendLine("🔋 ${curSpec.nominalKwh} kWh · WLTP ${CompanionUnits.distText(curSpec.wltpRangeKm.toDouble())} · ${CompanionUnits.consText(curSpec.wltpKwhPer100.toDouble())}")
             appendLine("⚡ DC ${curSpec.dcMaxKw.roundToInt()} kW (${curSpec.dcFastLabel}) · OBC ${curSpec.obcMaxKw} kW")
             appendLine("🔌 AC: $acLine")
-            appendLine("🏎️ ${curSpec.horsePowerCv} CV (${curSpec.motorKw.roundToInt()} kW) · ${curSpec.torqueNm} Nm · ${curSpec.drivetrain} · 0–100 ${z100} s · ${curSpec.topSpeedKmh} km/h")
+            appendLine("🏎️ ${curSpec.horsePowerCv} CV (${curSpec.motorKw.roundToInt()} kW) · ${curSpec.torqueNm} Nm · ${curSpec.drivetrain} · 0–100 ${z100} s · ${CompanionUnits.speedText(curSpec.topSpeedKmh.toDouble())}")
             appendLine("📐 ${curSpec.dimensionsMm} · Batalla ${curSpec.wheelbaseMm} mm · Altura libre ${curSpec.groundClearanceMm} mm")
             append("🧳 Maletero ${curSpec.trunkLiters} · ${curSpec.weightKg} kg · ${curSpec.tyres}")
         }
@@ -3491,7 +3526,7 @@ object MyCarTab {
         val chipViews = LinkedHashMap<Int, TextView>()
         fun updateHeaderAndChips(pct: Int) {
             val estKm = estimateRangeAtTargetKm(currentSoc, currentRangeKm, pct, spec.wltpRangeKm)
-            targetBadgeTv.text = if (estKm != null) "🎯 $pct % · ~$estKm km" else "🎯 $pct %"
+            targetBadgeTv.text = if (estKm != null) "🎯 $pct % · ~${CompanionUnits.distText(estKm.toDouble())}" else "🎯 $pct %"
             chipViews.forEach { (presetPct, tv) ->
                 val sel = presetPct == pct
                 tv.setTextColor(if (sel) ON_ACCENT else DIM)

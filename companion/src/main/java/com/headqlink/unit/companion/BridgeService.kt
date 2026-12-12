@@ -1011,12 +1011,15 @@ class BridgeService : Service() {
         var stickyDetail: String? = null
         // #157: tries in a row that failed with the car's Bluetooth connected, i.e. Qonecta Unit+ not listening.
         var unitSilentTries = 0
+        // #122: this pairing already found an older Qonecta Unit that refuses the encrypted tunnel.
+        var plainPairing = false
         while (running) {
             if (wakeUpRequested) {
                 wakeUpRequested = false
                 backoffMs = 2_500L
             }
             val code = pendingPairCode
+            if (code == null) plainPairing = false
             if (code == null && !prefs.isPaired) break
             val useWifi = prefs.useWifi
             val useBt = prefs.useBluetooth
@@ -1211,7 +1214,10 @@ class BridgeService : Service() {
             )
             // Encrypted tunnel (#134) unless this car is known to be an older Qonecta Unit. Once a car has spoken
             // encrypted, the token never goes out in plain text to it again.
-            val useTunnel = code != null || prefs.carSecure || !prefs.carLegacy
+            // #122: pairing always tried the tunnel, so an older Qonecta Unit (which refuses it) was retried ~70 times a
+            // second for ever: the screen shook and it never paired. Now the refusal is remembered for this pairing.
+            val qrKeyed = code != null && prefs.pairQrCarKey.isNotBlank()
+            val useTunnel = TunnelChoice.useTunnel(code != null, qrKeyed, plainPairing, prefs.carSecure, prefs.carLegacy)
             var tunnelKey: String? = null
             val reply = runCatching {
                 if (!useTunnel) {
@@ -1229,11 +1235,14 @@ class BridgeService : Service() {
                 }
             }.getOrNull()
 
-            if (reply is BridgeMessage.Denied && reply.reason == TUNNEL_UNSUPPORTED && !prefs.carSecure) {
+            if (reply is BridgeMessage.Denied && reply.reason == TUNNEL_UNSUPPORTED &&
+                TunnelChoice.mayFallBackToPlain(qrKeyed, prefs.carSecure)
+            ) {
                 // An older Qonecta Unit: use the old bridge with it (it says when it can encrypt).
                 opened.channel.close()
                 watchdog.interrupt()
                 prefs.carLegacy = true
+                if (code != null) plainPairing = true
                 android.util.Log.i("BridgeService", "Car without the encrypted bridge: using the older plain bridge")
                 continue
             }

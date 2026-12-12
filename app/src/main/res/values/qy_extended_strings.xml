@@ -235,4 +235,8 @@
     <string name="qy_web_fav_remove" formatted="true">Remove «%1$s» from the shortcuts?</string>
     <string name="qy_web_fav_restore">Restore the built-in ones</string>
     <string name="qy_web_fav_bad">Invalid address</string>
+    <string name="qy_web_loc_ask">📍 Let %1$s use the car\'s location?</string>
+    <string name="qy_web_loc_allow">Allow</string>
+    <string name="qy_web_loc_deny">Don\'t allow</string>
+    <string name="qy_web_loc_no_perm">Qonecta Unit has no location permission. Turn it on in the car\'s Android settings.</string>
 </resources>

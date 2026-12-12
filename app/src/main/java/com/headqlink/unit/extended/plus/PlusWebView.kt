@@ -485,6 +485,7 @@ class PlusWebView(
             settings.setSupportZoom(true)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
+            settings.setGeolocationEnabled(true)
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     progressBar.progress = newProgress
@@ -523,6 +524,12 @@ class PlusWebView(
                     } else {
                         req.deny()
                     }
+                }
+
+                // #109: ABRP and other maps ask for the position; without this the WebView always says no.
+                override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback?) {
+                    val o = origin ?: return
+                    askLocation(o) { ok -> callback?.invoke(o, ok, false) }
                 }
             }
             webViewClient = object : WebViewClient() {
@@ -718,6 +725,41 @@ class PlusWebView(
             if (destroyed || !useAlt) return
             setPageFullscreen(full)
         }
+
+        override fun askLocation(origin: String, answer: (Boolean) -> Unit) = this@PlusWebView.askLocation(origin, answer)
+    }
+
+    /**
+     * #109: a page (ABRP, maps…) wants the car's position. Asked once per site while the app runs; the app itself
+     * must hold Android's location permission, which it asks for at the first start.
+     */
+    private fun askLocation(origin: String, answer: (Boolean) -> Unit) {
+        if (destroyed) return answer(false)
+        WebLocation.remembered(origin)?.let { return answer(it) }
+        val appMay = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val site = WebLocation.siteOf(origin)
+        if (!appMay) {
+            AppLog.i("PlusWeb: $site asked for the location, but the app has no location permission")
+            android.widget.Toast.makeText(context, context.getString(R.string.qy_web_loc_no_perm), android.widget.Toast.LENGTH_LONG).show()
+            return answer(false)
+        }
+        var answered = false
+        fun reply(ok: Boolean) {
+            if (answered) return
+            answered = true
+            WebLocation.remember(origin, ok)
+            AppLog.i("PlusWeb: location for $site -> ${if (ok) "allowed" else "refused"}")
+            answer(ok)
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
+            .setTitle(context.getString(R.string.qy_web_loc_ask, site))
+            .setPositiveButton(context.getString(R.string.qy_web_loc_allow)) { _, _ -> reply(true) }
+            .setNegativeButton(context.getString(R.string.qy_web_loc_deny)) { _, _ -> reply(false) }
+            .setOnDismissListener { reply(false) }
+            .show()
     }
 
     /** Change engine and reopen the page that was showing with the other one. */

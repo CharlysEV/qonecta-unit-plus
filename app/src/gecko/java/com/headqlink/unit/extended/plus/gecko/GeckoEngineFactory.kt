@@ -119,8 +119,25 @@ private class GeckoEngine(context: Context, private val host: AltWebEngine.Host)
             override fun onKill(s: GeckoSession) = recover("was killed by Android")
         }
         session.permissionDelegate = object : GeckoSession.PermissionDelegate {
-            // Like the WebView side: protected video (Netflix, Prime, Disney+…) and autoplay; nothing else.
+            // Gecko checks the app holds Android's location permission before a page may ask (#109).
+            override fun onAndroidPermissionsRequest(s: GeckoSession, permissions: Array<out String>?, callback: GeckoSession.PermissionDelegate.Callback) {
+                val ctx = view.context
+                val granted = permissions.orEmpty().all {
+                    ctx.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+                if (granted) callback.grant() else callback.reject()
+            }
+
+            // Like the WebView side: protected video (Netflix, Prime, Disney+…), autoplay, and the location
+            // when the driver says yes (#109: ABRP); nothing else.
             override fun onContentPermissionRequest(s: GeckoSession, perm: ContentPermission): GeckoResult<Int>? {
+                if (perm.permission == GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION) {
+                    val result = GeckoResult<Int>()
+                    host.askLocation(perm.uri) { ok ->
+                        result.complete(if (ok) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+                    }
+                    return result
+                }
                 val allow = perm.permission == GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS ||
                     perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ||
                     perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE

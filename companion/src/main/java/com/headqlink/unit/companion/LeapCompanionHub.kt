@@ -898,19 +898,19 @@ object LeapCompanionHub {
                         isLive = true,
                         hidden = false,
                         title = tr(
-                            "SESIÓN EN VIVO C10 ($stamp) · BATERÍA ${soc.toInt()}% (${rangeKm.toInt()} KM)",
-                            "LIVE C10 SESSION ($stamp) · BATTERY ${soc.toInt()}% (${rangeKm.toInt()} KM)",
-                            "LIVE-FAHRT C10 ($stamp) · BATTERIE ${soc.toInt()}% (${rangeKm.toInt()} KM)",
-                            "SESSÃO EM DIRETO C10 ($stamp) · BATERIA ${soc.toInt()}% (${rangeKm.toInt()} KM)",
+                            "SESIÓN EN VIVO C10 ($stamp) · BATERÍA ${soc.toInt()}% (${CompanionUnits.distInt(rangeKm)} ${CompanionUnits.distUnit.uppercase()})",
+                            "LIVE C10 SESSION ($stamp) · BATTERY ${soc.toInt()}% (${CompanionUnits.distInt(rangeKm)} ${CompanionUnits.distUnit.uppercase()})",
+                            "LIVE-FAHRT C10 ($stamp) · BATTERIE ${soc.toInt()}% (${CompanionUnits.distInt(rangeKm)} ${CompanionUnits.distUnit.uppercase()})",
+                            "SESSÃO EM DIRETO C10 ($stamp) · BATERIA ${soc.toInt()}% (${CompanionUnits.distInt(rangeKm)} ${CompanionUnits.distUnit.uppercase()})",
                         ),
                         subtitle = tr(
-                            String.format(Locale.getDefault(), "%.1f km en curso · %d min · %.0f°C ext.", tripKm, durMin, extC),
-                            String.format(Locale.getDefault(), "%.1f km ongoing · %d min · %.0f°C ext.", tripKm, durMin, extC),
-                            String.format(Locale.getDefault(), "%.1f km laufend · %d Min. · %.0f°C außen", tripKm, durMin, extC),
-                            String.format(Locale.getDefault(), "%.1f km em curso · %d min · %.0f°C ext.", tripKm, durMin, extC),
+                            String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} en curso · %d min · %.0f°C ext.", CompanionUnits.dist(tripKm), durMin, extC),
+                            String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} ongoing · %d min · %.0f°C ext.", CompanionUnits.dist(tripKm), durMin, extC),
+                            String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} laufend · %d Min. · %.0f°C außen", CompanionUnits.dist(tripKm), durMin, extC),
+                            String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} em curso · %d min · %.0f°C ext.", CompanionUnits.dist(tripKm), durMin, extC),
                         ),
                         metricsLine = if (avgKwh > 0.1) {
-                            String.format(Locale.getDefault(), "%.1f kWh/100  ·  %.2f kWh  ·  %.2f € (%s)", avgKwh, tripKwh, liveCost, pricing.activeTariffLabel)
+                            String.format(Locale.getDefault(), "%s  ·  %.2f kWh  ·  %.2f € (%s)", CompanionUnits.consText(avgKwh), tripKwh, liveCost, pricing.activeTariffLabel)
                         } else {
                             tr(
                                 "Trayecto en curso · Telemetría real C10",
@@ -983,12 +983,12 @@ object LeapCompanionHub {
                             hidden = isHidden,
                             title = "$hiddenBadge$stamp  ·  $routeLabel$elevPart",
                             subtitle = tr(
-                                String.format(Locale.getDefault(), "%.1f km · %d min · media %.0f km/h", dist, dur, avgSpd),
-                                String.format(Locale.getDefault(), "%.1f km · %d min · avg %.0f km/h", dist, dur, avgSpd),
-                                String.format(Locale.getDefault(), "%.1f km · %d Min. · Ø %.0f km/h", dist, dur, avgSpd),
-                                String.format(Locale.getDefault(), "%.1f km · %d min · média %.0f km/h", dist, dur, avgSpd),
+                                String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} · %d min · media %.0f ${CompanionUnits.speedUnit}", CompanionUnits.dist(dist), dur, CompanionUnits.dist(avgSpd)),
+                                String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} · %d min · avg %.0f ${CompanionUnits.speedUnit}", CompanionUnits.dist(dist), dur, CompanionUnits.dist(avgSpd)),
+                                String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} · %d Min. · Ø %.0f ${CompanionUnits.speedUnit}", CompanionUnits.dist(dist), dur, CompanionUnits.dist(avgSpd)),
+                                String.format(Locale.getDefault(), "%.1f ${CompanionUnits.distUnit} · %d min · média %.0f ${CompanionUnits.speedUnit}", CompanionUnits.dist(dist), dur, CompanionUnits.dist(avgSpd)),
                             ),
-                            metricsLine = String.format(Locale.getDefault(), "%.1f kWh/100%s%s  ·  %.2f €", avgKwh, reevSuffix, socPart, cost),
+                            metricsLine = String.format(Locale.getDefault(), "%s%s%s  ·  %.2f €", CompanionUnits.consText(avgKwh), reevSuffix, socPart, cost),
                         ),
                     )
                 }
@@ -1058,7 +1058,7 @@ object LeapCompanionHub {
                 miniStatBox(
                     activity,
                     tr("RECORRIDO", "DISTANCE", "STRECKE", "DISTANZA", "PERCURSO"),
-                    String.format(Locale.getDefault(), "%.1f km", totalKm),
+                    CompanionUnits.distText(totalKm, 1),
                     tr("${realTrips.size} visibles", "${realTrips.size} visible", "${realTrips.size} sichtbar", "${realTrips.size} visibili", "${realTrips.size} visíveis"),
                     TEXT,
                 ),
@@ -1068,8 +1068,8 @@ object LeapCompanionHub {
                 miniStatBox(
                     activity,
                     tr("MEDIA MES", "30D AVG", "Ø MONAT", "MEDIA 30G", "MÉDIA MÊS"),
-                    if (meanKwh100 > 0.1) String.format(Locale.getDefault(), "%.1f", meanKwh100) else "--",
-                    if (pricing.isReevMode) "kWh/100 + REEV" else "kWh/100 km",
+                    if (meanKwh100 > 0.1) String.format(Locale.getDefault(), "%.1f", CompanionUnits.cons(meanKwh100)) else "--",
+                    if (pricing.isReevMode) "${CompanionUnits.consUnit} + REEV" else CompanionUnits.consUnit,
                     OK,
                 ),
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 6) },
@@ -1594,7 +1594,7 @@ object LeapCompanionHub {
         val liveSoc = unit?.socPct?.takeUnless { it.isNaN() }?.roundToInt()
             ?: cd?.socPct?.takeUnless { it.isNaN() }?.roundToInt()
             ?: st.socPct.takeIf { it in 0..100 }
-        val liveRange = unit?.rangeKm?.takeUnless { it.isNaN() }?.roundToInt()
+        val liveRange = unit?.rangeKm?.takeUnless { it.isNaN() }?.let { CompanionUnits.distText(it) }
             ?: cd?.rangeKm?.takeUnless { it.isNaN() }?.roundToInt()
             ?: st.rangeKm.takeIf { it >= 0 }
         val bridgeConnected = BridgeState.current.phase == BridgeState.Phase.CONNECTED
@@ -1610,10 +1610,10 @@ object LeapCompanionHub {
         )
         val statusSummary = when {
             liveSoc != null && liveRange != null -> tr(
-                "🟢 Batería real del C10: $liveSoc% ($liveRange km) · Envía cualquier destino al planificador EV del coche o ábrelo en Google Maps.",
-                "🟢 Real C10 battery: $liveSoc% ($liveRange km) · Send any destination to the car's EV planner or open it in Google Maps.",
-                "🟢 Echte C10-Batterie: $liveSoc % ($liveRange km) · Sende jedes Ziel an den C10-EV-Planer oder öffne es in Google Maps.",
-                "🟢 Bateria real do C10: $liveSoc% ($liveRange km) · Envia qualquer destino para o planeador EV do carro ou abre no Google Maps.",
+                "🟢 Batería real del C10: $liveSoc% ($liveRange) · Envía cualquier destino al planificador EV del coche o ábrelo en Google Maps.",
+                "🟢 Real C10 battery: $liveSoc% ($liveRange) · Send any destination to the car's EV planner or open it in Google Maps.",
+                "🟢 Echte C10-Batterie: $liveSoc % ($liveRange) · Sende jedes Ziel an den C10-EV-Planer oder öffne es in Google Maps.",
+                "🟢 Bateria real do C10: $liveSoc% ($liveRange) · Envia qualquer destino para o planeador EV do carro ou abre no Google Maps.",
             ) to OK
             else -> tr(
                 "ℹ️ Sin telemetría en vivo ahora mismo · Puedes enviar destinos igualmente: quedarán en cola para el planificador EV del C10 o abrirse en Google Maps.",
@@ -2683,7 +2683,7 @@ object LeapCompanionHub {
             })
 
             fun chip(lbl: String): TextView = TextView(activity).apply {
-                text = lbl
+                text = CompanionUnits.cur(lbl)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setPadding(dp(activity, 8), dp(activity, 5), dp(activity, 8), dp(activity, 5))
@@ -2728,7 +2728,7 @@ object LeapCompanionHub {
                     setSelectAllOnFocus(true)
                 }
                 android.app.AlertDialog.Builder(activity)
-                    .setTitle("${net.label} (€/kWh)")
+                    .setTitle(CompanionUnits.cur("${net.label} (€/kWh)"))
                     .setView(et)
                     .setPositiveButton("OK") { _, _ ->
                         val v = et.text?.toString()?.replace(',', '.')?.trim()?.toDoubleOrNull()
@@ -2818,7 +2818,7 @@ object LeapCompanionHub {
     private fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
     private fun text(ctx: Context, s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
-        text = s
+        text = CompanionUnits.cur(s)
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -2846,7 +2846,7 @@ object LeapCompanionHub {
         amber: Boolean = false,
         onClick: () -> Unit,
     ) = TextView(ctx).apply {
-        text = label
+        text = CompanionUnits.cur(label)
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -3087,8 +3087,8 @@ object LeapCompanionHub {
             tr("% fin", "End %", "End-%", "% fine", "% fim"),
             "kWh",
             tr("Potencia máx. (kW)", "Peak power (kW)", "Max. Leistung (kW)", "Potenza max (kW)", "Potência máx. (kW)"),
-            "€/kWh",
-            tr("Coste (€)", "Cost (€)", "Kosten (€)", "Costo (€)", "Custo (€)"),
+            CompanionUnits.cur("€/kWh"),
+            CompanionUnits.cur(tr("Coste (€)", "Cost (€)", "Kosten (€)", "Costo (€)", "Custo (€)")),
         )
         val csv = ChargeSessionJournal.buildSpreadsheetCsv(
             sessions,

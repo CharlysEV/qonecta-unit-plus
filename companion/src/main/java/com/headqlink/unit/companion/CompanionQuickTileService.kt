@@ -30,7 +30,7 @@ class CompanionQuickTileService : TileService() {
         tile.label = "Qonecta ${spec.family}"
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = if (cd != null && !cd.socPct.isNaN()) {
-                val rng = if (!cd.rangeKm.isNaN()) " · ${cd.rangeKm.roundToInt()} km" else ""
+                val rng = if (!cd.rangeKm.isNaN()) " · ${CompanionUnits.distText(cd.rangeKm)}" else ""
                 val badge = if (cd.charging) "⚡ " else ""
                 "$badge${cd.socPct.roundToInt()} %$rng"
             } else {

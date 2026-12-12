@@ -235,4 +235,8 @@
     <string name="qy_web_fav_remove" formatted="true">要从快捷方式中删除「%1$s」吗？</string>
     <string name="qy_web_fav_restore">恢复默认</string>
     <string name="qy_web_fav_bad">网址无效</string>
+    <string name="qy_web_loc_ask">📍 允许 %1$s 使用车辆位置吗？</string>
+    <string name="qy_web_loc_allow">允许</string>
+    <string name="qy_web_loc_deny">不允许</string>
+    <string name="qy_web_loc_no_perm">Qonecta Unit 没有位置权限。请在车机的 Android 设置中开启。</string>
 </resources>

@@ -235,4 +235,8 @@
     <string name="qy_web_fav_remove" formatted="true">Remover «%1$s» dos atalhos?</string>
     <string name="qy_web_fav_restore">Repor os predefinidos</string>
     <string name="qy_web_fav_bad">Endereço inválido</string>
+    <string name="qy_web_loc_ask">📍 Deixar %1$s usar a localização do carro?</string>
+    <string name="qy_web_loc_allow">Permitir</string>
+    <string name="qy_web_loc_deny">Não permitir</string>
+    <string name="qy_web_loc_no_perm">O Qonecta Unit não tem permissão de localização. Ativa-a nas definições Android do carro.</string>
 </resources>

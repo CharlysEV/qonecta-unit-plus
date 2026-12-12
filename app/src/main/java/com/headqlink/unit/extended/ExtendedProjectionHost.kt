@@ -54,7 +54,8 @@ class ExtendedProjectionHost(
 ) : ExtendedMarginsController.Listener, DriverSideRailView.Callbacks {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val context = container.context
+    // CarPlay's screen has no AppCompat theme: without this, the panel's dialogs restart the app there.
+    private val context: android.content.Context = PanelContext.themed(container.context)
 
     private var railView: DriverSideRailView? = null
     private var shellView: ExtendedShellView? = null

@@ -235,4 +235,8 @@
     <string name="qy_web_fav_remove" formatted="true">¿Quitar «%1$s» de los accesos?</string>
     <string name="qy_web_fav_restore">Volver a los de serie</string>
     <string name="qy_web_fav_bad">Dirección no válida</string>
+    <string name="qy_web_loc_ask">📍 ¿Dejar que %1$s use la ubicación del coche?</string>
+    <string name="qy_web_loc_allow">Permitir</string>
+    <string name="qy_web_loc_deny">No permitir</string>
+    <string name="qy_web_loc_no_perm">Qonecta Unit no tiene permiso de ubicación. Actívalo en los ajustes de Android del coche.</string>
 </resources>

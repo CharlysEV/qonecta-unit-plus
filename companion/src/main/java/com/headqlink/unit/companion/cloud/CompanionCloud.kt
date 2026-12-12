@@ -769,6 +769,7 @@ object CompanionCloud {
         val mode: ClimateMode,
         val label: String,
         val needsConfirm: Boolean,
+        val openPct: Int = WINDOW_VENT_PCT,
     )
 
     private fun toJavaMode(m: ClimateMode): CarCommand.Mode = when (m) {
@@ -869,6 +870,7 @@ object CompanionCloud {
             mode = fromJavaMode(cmd.mode),
             label = cmd.label(),
             needsConfirm = cmd.needsConfirm(),
+            openPct = cmd.openPct,
         )
     }
 

@@ -240,7 +240,7 @@ object ChargingLiveMonitor {
         val title = titleParts.joinToString(" · ")
 
         val lineParts = ArrayList<String>()
-        if (!s.rangeKm.isNaN()) lineParts += "${s.rangeKm.roundToInt()} km"
+        if (!s.rangeKm.isNaN()) lineParts += CompanionUnits.distText(s.rangeKm)
         val dur = ChargingUiFormatter.formatDurationMin(s.remainMin)
         val eta = ChargingUiFormatter.formatEtaClock(s.remainMin, System.currentTimeMillis())
         if (dur.isNotEmpty()) {
@@ -321,7 +321,7 @@ object ChargingLiveMonitor {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
 
         val socText = if (!s.socPct.isNaN()) "${s.socPct.roundToInt()}%" else "100%"
-        val rangeText = if (!s.rangeKm.isNaN()) " (${s.rangeKm.roundToInt()} km)" else ""
+        val rangeText = if (!s.rangeKm.isNaN()) " (${CompanionUnits.distText(s.rangeKm)})" else ""
         val title = tr(
             "✅ Carga completada · $socText$rangeText",
             "✅ Charging complete · $socText$rangeText",

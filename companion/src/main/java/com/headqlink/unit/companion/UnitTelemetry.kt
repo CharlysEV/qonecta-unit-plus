@@ -89,7 +89,7 @@ object UnitTelemetry {
             hasUnitConnInfo = connObj != null,
         )
         current = data
-        val liveSpeed = if (!data.speedKmh.isNaN()) "${data.speedKmh.toInt()} km/h" else "0 km/h"
+        val liveSpeed = CompanionUnits.speedText(if (data.speedKmh.isNaN()) 0.0 else data.speedKmh)
         val liveGear = data.gear.ifBlank { "P" }
         CompanionVehicleState.update(context) { cur ->
             cur.copy(

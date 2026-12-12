@@ -9,6 +9,7 @@ class CompanionApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CompanionI18n.init(this)
+        CompanionUnits.init(this)
         CompanionCloud.init(this)
         CompanionWidgetUpdater.init(this)
         ChargingLiveMonitor.init(this)

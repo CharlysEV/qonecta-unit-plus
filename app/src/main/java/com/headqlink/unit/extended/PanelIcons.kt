@@ -38,7 +38,7 @@ object PanelIcons {
     const val ID_SWAP = "swap"
     const val ID_SETTINGS = "settings"
     const val ID_EXPAND = "expand"
-    /** Split view share (#163): "share50", "share60", "share70", drawn with those proportions. */
+    /** Split view share (#163): "share50" ... "share30", one per step of SplitShare, drawn with those proportions. */
     const val ID_SHARE_PREFIX = "share"
     const val ID_COLLAPSE = "collapse"
 
@@ -47,7 +47,17 @@ object PanelIcons {
         ID_SPLIT, ID_SWAP, ID_SETTINGS, ID_EXPAND, ID_COLLAPSE,
     ) + SplitShare.STEPS.map(::shareId)
 
+    /** Every split-share icon: one per step of [SplitShare.STEPS]. */
+    val SHARE_IDS: Set<String> = SplitShare.STEPS.map { ID_SHARE_PREFIX + it }.toSet()
+
     fun shareId(aaPct: Int): String = ID_SHARE_PREFIX + SplitShare.valid(aaPct)
+
+    /**
+     * The Android Auto share drawn by a share icon, or null if [id] is not one. Every step of [SplitShare.STEPS]:
+     * 0.6.117 only knew 50, 60 and 70, and 40:60 and 30:70 showed the settings gear (#163).
+     */
+    fun sharePct(id: String): Int? =
+        id.removePrefix(ID_SHARE_PREFIX).takeIf { id.startsWith(ID_SHARE_PREFIX) }?.toIntOrNull()?.takeIf { it in SplitShare.STEPS }
 
     fun forNav(id: String): Tile = Tile(id)
 
@@ -56,6 +66,7 @@ object PanelIcons {
 
     fun palette(id: String, alert: Boolean, darkSurface: Boolean): IntArray {
         if (id == ID_CAR && alert) return intArrayOf(0xFFFFB547.toInt(), 0xFFEA580C.toInt())
+        if (sharePct(id) != null) return intArrayOf(0xFF14B8A6.toInt(), 0xFF0369A1.toInt())
         return when (id) {
             ID_AA -> intArrayOf(0xFF1FD1F9.toInt(), 0xFF1D4ED8.toInt())
             ID_CAR -> intArrayOf(0xFF00E5C7.toInt(), 0xFF059669.toInt())
@@ -68,7 +79,6 @@ object PanelIcons {
             ID_HOME -> intArrayOf(0xFF29B6F6.toInt(), 0xFF0369A1.toInt())
             ID_SPLIT -> intArrayOf(0xFF14B8A6.toInt(), 0xFF0369A1.toInt())
             ID_SWAP -> intArrayOf(0xFF38BDF8.toInt(), 0xFF1D4ED8.toInt())
-            shareId(50), shareId(60), shareId(70) -> intArrayOf(0xFF14B8A6.toInt(), 0xFF0369A1.toInt())
             ID_EXPAND, ID_COLLAPSE -> if (darkSurface) {
                 intArrayOf(0xFF3E4B5C.toInt(), 0xFF1E2631.toInt())
             } else {
@@ -289,7 +299,7 @@ object PanelIcons {
                 ID_HOME -> drawHome(cv, u, shadow)
                 ID_SPLIT -> drawSplit(cv, u, shadow)
                 ID_SWAP -> drawSwap(cv, u, shadow)
-                shareId(50), shareId(60), shareId(70) -> drawShare(cv, u, shadow, id.removePrefix(ID_SHARE_PREFIX).toInt())
+                in SHARE_IDS -> drawShare(cv, u, shadow, sharePct(id) ?: SplitShare.EVEN)
                 ID_EXPAND -> drawChevron(cv, u, shadow, flip = false)
                 ID_COLLAPSE -> drawChevron(cv, u, shadow, flip = true)
                 else -> drawSettings(cv, u, shadow)

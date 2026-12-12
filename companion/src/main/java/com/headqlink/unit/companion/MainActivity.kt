@@ -2049,7 +2049,7 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun text(s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = s
+        text = CompanionUnits.cur(s)
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -2071,7 +2071,7 @@ class MainActivity : Activity() {
     }
 
     private fun pill(label: String, primary: Boolean = false, onClick: () -> Unit) = TextView(this).apply {
-        text = label
+        text = CompanionUnits.cur(label)
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)

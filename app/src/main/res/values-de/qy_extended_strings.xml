@@ -235,4 +235,8 @@
     <string name="qy_web_fav_remove" formatted="true">«%1$s» aus den Verknüpfungen entfernen?</string>
     <string name="qy_web_fav_restore">Standard wiederherstellen</string>
     <string name="qy_web_fav_bad">Ungültige Adresse</string>
+    <string name="qy_web_loc_ask">📍 Darf %1$s den Standort des Autos verwenden?</string>
+    <string name="qy_web_loc_allow">Erlauben</string>
+    <string name="qy_web_loc_deny">Nicht erlauben</string>
+    <string name="qy_web_loc_no_perm">Qonecta Unit hat keine Standortberechtigung. Schalte sie in den Android-Einstellungen des Autos ein.</string>
 </resources>

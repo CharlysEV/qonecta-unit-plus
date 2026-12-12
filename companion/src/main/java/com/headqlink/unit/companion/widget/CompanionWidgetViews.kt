@@ -1,5 +1,6 @@
 package com.headqlink.unit.companion.widget
 
+import com.headqlink.unit.companion.CompanionUnits
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -99,9 +100,9 @@ internal object CompanionWidgetViews {
         val soc = if (!chg.socPct.isNaN()) chg.socPct else null
         val range = if (!chg.rangeKm.isNaN()) chg.rangeKm else null
         val socRangeShort = when {
-            soc != null && range != null -> "${soc.roundToInt()}% · ${range.roundToInt()} km"
+            soc != null && range != null -> "${soc.roundToInt()}% · ${CompanionUnits.distText(range)}"
             soc != null -> "${soc.roundToInt()}%"
-            range != null -> "${range.roundToInt()} km"
+            range != null -> CompanionUnits.distText(range)
             else -> ""
         }
         val batteryChip = when {

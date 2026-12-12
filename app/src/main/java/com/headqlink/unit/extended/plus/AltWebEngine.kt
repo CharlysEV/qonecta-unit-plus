@@ -36,6 +36,9 @@ interface AltWebEngine {
         fun onUrl(url: String)
         fun onProgress(percent: Int)
         fun onFullscreen(full: Boolean)
+
+        /** A page asks for the car's location (ABRP, maps…): [answer] true lets it have it (#109). */
+        fun askLocation(origin: String, answer: (Boolean) -> Unit) = answer(false)
     }
 
     interface Factory {
