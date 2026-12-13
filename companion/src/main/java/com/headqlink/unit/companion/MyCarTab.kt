@@ -630,7 +630,7 @@ object MyCarTab {
             else -> TEXT
         }
         val pw = unit?.powerKw?.takeUnless { it.isNaN() } ?: cd?.chargePowerKw?.takeUnless { it.isNaN() || !cd.charging }
-        val pwStr = pw?.let { String.format(Locale.getDefault(), "%.1f kW", it) } ?: if (cd != null) "0,0 kW" else "—"
+        val pwStr = pw?.let { String.format(Locale.getDefault(), "%.1f kW", it) } ?: if (cd != null) String.format(Locale.getDefault(), "%.1f kW", 0.0) else "—"
         val pwCol = if (pw != null && kotlin.math.abs(pw) >= 0.5) OK else DIM
         addView(statPairRow(tr("Temp. batería", "Battery temp", "Batterietemp.", "Temp. batteria", "Temp. bateria"), btStr, btCol, tr("Potencia", "Power", "Leistung", "Potenza", "Potência"), pwStr, pwCol).apply {
             setPadding(0, dp(activity, 8), 0, 0)
