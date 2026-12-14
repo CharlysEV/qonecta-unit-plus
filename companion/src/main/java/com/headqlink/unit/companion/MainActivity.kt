@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     companion object {
         private const val PAIR_INPUT_TAG = "qonecta_pair_code"
         /** Off while Ko-fi verifies the page (unpublished 2026-12-02): its link would lead nowhere. */
-        private const val KOFI_ENABLED = false
+        private const val KOFI_ENABLED = true
         private const val REQ_PERMS = 11
         private const val REQ_QR_SCAN = 12
         private const val REQ_PICK_OTA_APK = 4103

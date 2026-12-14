@@ -53,6 +53,26 @@ class ExtendedShellView(
     private var nightAutoActive = false
     private var nightAutoDismissed = false
 
+    /** A panel of the «lab» build shown over the content (its apps run inside Unit+). */
+    interface LabOverlay {
+        fun handleBack(): Boolean
+    }
+
+    private var labOverlay: View? = null
+
+    /** Lab build only: [view] covers the content until a tab is chosen or it closes itself. */
+    fun showLabOverlay(view: View) {
+        closeLabOverlay()
+        labOverlay = view
+        addView(view, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        nightPanelView?.bringToFront()
+    }
+
+    fun closeLabOverlay() {
+        labOverlay?.let { removeView(it) }
+        labOverlay = null
+    }
+
     init {
         setBackgroundColor(PanelFormat.BG)
         isClickable = true
@@ -78,6 +98,7 @@ class ExtendedShellView(
             syncVisibilityAndLifecycle()
             return
         }
+        if (activeTab != target) closeLabOverlay()
         pauseCurrentIfNeeded()
         activeTab = target
         ensureCreated(target)
@@ -121,6 +142,7 @@ class ExtendedShellView(
     }
 
     fun handleBack(): Boolean {
+        (labOverlay as? LabOverlay)?.let { return it.handleBack() }
         if (activeTab == DriverSideRailView.Tab.WEB) {
             return webView?.handleBack() == true
         }
@@ -217,6 +239,7 @@ class ExtendedShellView(
 
     fun destroy() {
         hostVisible = false
+        closeLabOverlay()
         carHubView?.destroy(); carHubView = null
         radioView?.destroy(); radioView = null
         tvView?.destroy(); tvView = null

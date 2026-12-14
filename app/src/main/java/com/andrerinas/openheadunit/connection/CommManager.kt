@@ -5,6 +5,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import com.andrerinas.openheadunit.aap.AapSslContext
 import com.andrerinas.openheadunit.aap.AapTransport
+import com.andrerinas.openheadunit.aap.DoublePressPolicy
 import com.andrerinas.openheadunit.aap.KeyDebouncePolicy
 import com.andrerinas.openheadunit.aap.MediaKeyRoutingPolicy
 import com.andrerinas.openheadunit.aap.PlaybackFocusPolicy
@@ -650,7 +651,12 @@ class CommManager(
         // If the key is proprietary (internal ID > 1000) and NOT mapped, we drop it.
         // These keys are intended to be learned/mapped in the Keymap settings.
         // Sending them directly to AA would result in KEYCODE_UNKNOWN.
-        if (keyCode >= 1000 && logicalCode == keyCode) {
+        // The key picked for "double press = voice assistant" (forum #180) may be a proprietary one
+        // with no single-press action: it still has to reach the double-press detector below.
+        val doublePressKey = settings.doublePressAssistantKey
+        val isDoublePressTrigger = doublePressKey != KeyEvent.KEYCODE_UNKNOWN && keyCode == doublePressKey
+        val unmappedProprietary = keyCode >= 1000 && logicalCode == keyCode
+        if (unmappedProprietary && !isDoublePressTrigger) {
             AppLog.v("CommManager: Ignoring unmapped proprietary key $keyCode")
             return
         }
@@ -682,12 +688,21 @@ class CommManager(
             isPress = isPress,
             downTime = downTime,
             isMediaKey = isMedia,
-            now = SystemClock.elapsedRealtime()
+            now = SystemClock.elapsedRealtime(),
+            // The usual 300 ms would swallow the second press of a double press arriving without a
+            // downTime (broadcast routes); route duplicates of one press come far closer than this.
+            windowMs = if (isDoublePressTrigger) DoublePressPolicy.DEDUP_WINDOW_MS else null
         )
         keyStates[logicalCode] = decision.state
 
         if (!decision.forward) {
             AppLog.v("CommManager: Dropping key $logicalCode (isPress=$isPress, src=$source) - ${decision.dropReason}")
+            return
+        }
+
+        // 5. Double press: only the chosen key waits to see whether a second press follows.
+        if (isDoublePressTrigger) {
+            onDoublePressEdge(logicalCode, !unmappedProprietary, isPress)
             return
         }
 
@@ -698,6 +713,56 @@ class CommManager(
 
         AppLog.i("CommManager: TX Key -> AA=$logicalCode (isPress=$isPress) src=$source")
         _transport?.send(logicalCode, isPress)
+    }
+
+    // Double press of the key picked in Keymap -> voice assistant (forum #180). See DoublePressPolicy.
+    private val doublePressHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private var doublePressState = DoublePressPolicy.State()
+    private var doublePressLogical = KeyEvent.KEYCODE_UNKNOWN
+    private var doublePressForwardSingle = true
+    private val doublePressTimer = Runnable {
+        applyDoublePress(DoublePressPolicy.onTimer(doublePressState, SystemClock.elapsedRealtime()))
+    }
+
+    @Synchronized
+    private fun onDoublePressEdge(logicalCode: Int, forwardSingle: Boolean, isPress: Boolean) {
+        if (doublePressState.phase == DoublePressPolicy.Phase.IDLE) {
+            doublePressLogical = logicalCode
+            doublePressForwardSingle = forwardSingle
+        }
+        applyDoublePress(DoublePressPolicy.onEdge(doublePressState, isPress, SystemClock.elapsedRealtime()))
+    }
+
+    @Synchronized
+    private fun applyDoublePress(result: DoublePressPolicy.Result) {
+        doublePressState = result.state
+        doublePressHandler.removeCallbacks(doublePressTimer)
+        result.timerAt?.let {
+            doublePressHandler.postDelayed(doublePressTimer, (it - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        }
+        if (result.emit.isEmpty() || _connectionState.value !is ConnectionState.TransportStarted) return
+        val transport = _transport ?: return
+        for (out in result.emit) {
+            when (out) {
+                DoublePressPolicy.Output.DOUBLE -> {
+                    AppLog.i("CommManager: Double press -> voice assistant (active=${transport.isAssistantActive})")
+                    if (transport.isAssistantActive) {
+                        transport.send(KeyEvent.KEYCODE_BACK, true)
+                        transport.send(KeyEvent.KEYCODE_BACK, false)
+                        loseFocus()
+                    } else {
+                        transport.send(KeyEvent.KEYCODE_SEARCH, true)
+                        transport.send(KeyEvent.KEYCODE_SEARCH, false)
+                    }
+                }
+                DoublePressPolicy.Output.PRESS, DoublePressPolicy.Output.RELEASE -> {
+                    if (!doublePressForwardSingle) continue
+                    val press = out == DoublePressPolicy.Output.PRESS
+                    AppLog.i("CommManager: TX Key -> AA=$doublePressLogical (isPress=$press) src=double-press-single")
+                    transport.send(doublePressLogical, press)
+                }
+            }
+        }
     }
 
     /**

@@ -1259,6 +1259,29 @@ class PlusSettingsView(
                     actionLabel = context.getString(R.string.qx_open_plain),
                 ) { startCameraTest() },
             )
+            detailCol.addView(
+                infoActionCard(
+                    iconId = PanelIcons.ID_CAR,
+                    title = "🧩 Mis apps (lab)",
+                    subtitle = "Abre un APK del USB dentro de Unit+, sin instalarlo en el coche",
+                    actionLabel = context.getString(R.string.qx_open_plain),
+                ) {
+                    // Solo existe en la compilación «lab»: se nombra por texto. Dentro del panel si se puede
+                    // (junto a Android Auto); si no, su pantalla aparte.
+                    val inPanel = runCatching {
+                        Class.forName("com.headqlink.unit.guest.GuestPanel")
+                            .getMethod("open", android.view.View::class.java)
+                            .invoke(null, this@PlusSettingsView) == true
+                    }.getOrDefault(false)
+                    if (!inPanel) runCatching {
+                        context.startActivity(
+                            android.content.Intent()
+                                .setClassName(context, "com.headqlink.unit.guest.GuestLabActivity")
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                },
+            )
         }
 
         detailCol.addView(

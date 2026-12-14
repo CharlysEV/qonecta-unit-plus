@@ -1369,8 +1369,16 @@ class ExtendedProjectionHost(
     }
 
     companion object {
-        /** Tabs that can take the whole screen (TV, games and the karaoke stage). */
-        private val FULLSCREEN_TABS = setOf(DriverSideRailView.Tab.TV, DriverSideRailView.Tab.GAMES, DriverSideRailView.Tab.KARAOKE)
+        /**
+         * Tabs that can take the whole screen (TV, games, the karaoke stage and, #182, a fullscreen video or
+         * page of the Web tab: without it YouTube's ⛶ kept the side rail and the margins of the panel).
+         */
+        internal val FULLSCREEN_TABS = setOf(
+            DriverSideRailView.Tab.TV,
+            DriverSideRailView.Tab.GAMES,
+            DriverSideRailView.Tab.KARAOKE,
+            DriverSideRailView.Tab.WEB,
+        )
 
         private const val AUTO_COLLAPSE_MS = 8_000L
         private const val FRESHNESS_TICK_MS = 1_000L

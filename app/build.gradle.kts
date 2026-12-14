@@ -73,8 +73,8 @@ android {
         applicationId = "com.tencent.qqmusiccar"
         minSdk = 28
         targetSdk = 36
-        versionCode = 160
-        versionName = "0.6.119-extended"
+        versionCode = 167
+        versionName = "0.6.126-extended"
         setProperty("archivesBaseName", "QonectaUnit_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -317,6 +317,9 @@ dependencies {
     // Reads the destination card of Google Maps on the Android Auto picture (on-device, bundled model).
     // Lab only while it is tested in the car (MapsOcrSession lives in src/lab).
     "labImplementation"("com.google.mlkit:text-recognition:16.0.1")
+    // Guest apps (lab only, src/lab/.../guest): opens the platform internals the engine needs to run an APK
+    // inside Unit+. Apache-2.0.
+    "labImplementation"("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 
     // Apple CarPlay (AirPlay 2 / HomeKit / MFi / Bonjour mDNS)
     implementation("org.bouncycastle:bcprov-jdk18on:1.79")
@@ -326,5 +329,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.media3:media3-exoplayer:1.3.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
+    // Canales DASH (.mpd) de las listas m3u: sin él, Media3 lanza «No suitable media source factory» y Unit+ se cerraba (#178).
+    implementation("androidx.media3:media3-exoplayer-dash:1.3.1")
     implementation("androidx.media3:media3-ui:1.3.1")
 }

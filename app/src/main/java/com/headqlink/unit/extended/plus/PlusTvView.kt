@@ -117,13 +117,7 @@ class PlusTvView(
 
     private val playerListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
-            val ch = activeChannel ?: return
-            if (activeUrlIndex + 1 < ch.urls.size) {
-                activeUrlIndex++
-                playUrl(ch.urls[activeUrlIndex])
-            } else {
-                playerOverlayTitle.text = "⚠️ ${ch.name} — ${context.getString(R.string.qu_plus_tv_unavailable)}"
-            }
+            nextUrlOrUnavailable()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -473,9 +467,27 @@ class PlusTvView(
         }
         hideWebPlayer()
         val p = ensurePlayer()
-        p.setMediaItem(MediaItem.fromUri(url))
-        p.prepare()
-        p.playWhenReady = true
+        try {
+            p.setMediaItem(MediaItem.fromUri(url))
+            p.prepare()
+            p.playWhenReady = true
+        } catch (e: IllegalStateException) {
+            // Un formato que el reproductor no sabe abrir (p. ej. SmoothStreaming .ism) lanza aquí, en el hilo principal:
+            // antes cerraba Unit+ al cambiar de canal (#178). Ahora, el siguiente enlace del canal o «no disponible».
+            com.andrerinas.openheadunit.utils.AppLog.w("[QU-Tv] stream format not supported: ${e.message}")
+            nextUrlOrUnavailable()
+        }
+    }
+
+    /** El canal no se puede ver con este enlace: prueba el siguiente; si no quedan, lo dice en la barra del reproductor. */
+    private fun nextUrlOrUnavailable() {
+        val ch = activeChannel ?: return
+        if (activeUrlIndex + 1 < ch.urls.size) {
+            activeUrlIndex++
+            playUrl(ch.urls[activeUrlIndex])
+        } else {
+            playerOverlayTitle.text = "⚠️ ${ch.name} — ${context.getString(R.string.qu_plus_tv_unavailable)}"
+        }
     }
 
     private fun ensurePlayer(): ExoPlayer {

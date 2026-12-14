@@ -242,6 +242,15 @@ class Settings(private val context: Context) {
             prefs.edit().putStringSet("key-codes", list.toSet()).apply()
         }
 
+    /**
+     * Physical key whose double press opens the voice assistant (forum #180), or
+     * [android.view.KeyEvent.KEYCODE_UNKNOWN] when off. Kept apart from [keyCodes] so the
+     * physical-to-logical remapping never mistakes it for a mapped action.
+     */
+    var doublePressAssistantKey: Int
+        get() = prefs.getInt("key-double-press-assistant", 0)
+        set(value) { prefs.edit().putInt("key-double-press-assistant", value).apply() }
+
     var exporterLogLevel: LogExporter.LogLevel
         get() = LogExporter.LogLevel.entries.getOrElse(prefs.getInt(KEY_LOG_LEVEL, LogExporter.LogLevel.INFO.ordinal)) { LogExporter.LogLevel.INFO }
         set(value) { prefs.edit().putInt(KEY_LOG_LEVEL, value.ordinal).apply() }

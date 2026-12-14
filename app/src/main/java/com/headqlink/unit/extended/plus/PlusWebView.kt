@@ -86,6 +86,13 @@ class PlusWebView(
     private var compactMode = false
     private var destroyed = false
 
+    /** #109: the car's GPS for the pages of the WebView (Firefox reads it by itself). */
+    private var geo: WebGeoBridge? = null
+    private var geoAtDocStart = false
+
+    /** #109: the page that was open when this screen was closed (the driver went to the car's navigator). */
+    private var resumePage: String? = com.headqlink.unit.extended.ExtendedLayoutMemory.webPage
+
     private val quickTiles = listOf(
         QuickTile("YouTube", context.getString(R.string.qy_web_yt), "https://m.youtube.com", 0xFFFF2D55.toInt(), 0xFFB91C1C.toInt()),
         QuickTile("Prime Video", "Amazon Prime", "https://www.primevideo.com", 0xFF00A8E1.toInt(), 0xFF1E3A8A.toInt()),
@@ -224,11 +231,21 @@ class PlusWebView(
     }
 
     fun onShown() {
+        // #109: back from the car's navigator straight to the page that was open (ABRP…), not the portal.
+        resumePage?.let { url ->
+            resumePage = null
+            if (showingHome && !destroyed) {
+                AppLog.i("PlusWeb: reopening the last page (${hostOf(url)})")
+                openUrl(url)
+                return
+            }
+        }
         if (!showingHome) {
             if (useAlt) {
                 alt?.setActive(true)
             } else {
                 webView?.onResume()
+                geo?.setActive(true)
                 com.headqlink.unit.extended.WebViewTimers.set("web", true, webView)
             }
         }
@@ -236,6 +253,7 @@ class PlusWebView(
 
     fun onHidden() {
         exitFullscreen()
+        geo?.setActive(false)
         webView?.onPause()
         com.headqlink.unit.extended.WebViewTimers.set("web", false, webView)
         alt?.setActive(false)
@@ -262,6 +280,8 @@ class PlusWebView(
             contentHost.removeView(e.view)
             runCatching { e.destroy() }
         }
+        geo?.release()
+        geo = null
         val w = webView ?: return
         webView = null
         contentHost.removeView(w)
@@ -535,7 +555,11 @@ class PlusWebView(
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
-                    if (!url.isNullOrBlank() && url.startsWith("http")) prefs.edit().putString(KEY_LAST_URL, url).apply()
+                    if (!url.isNullOrBlank() && url.startsWith("http")) {
+                        prefs.edit().putString(KEY_LAST_URL, url).apply()
+                        if (!showingHome) com.headqlink.unit.extended.ExtendedLayoutMemory.webPage = url
+                    }
+                    if (!geoAtDocStart) view?.evaluateJavascript(WebGeoBridge.GEO_SHIM_JS, null)
                     if (this@PlusWebView.settings.webAdBlockEnabled) view?.evaluateJavascript(PlusWebScripts.ADBLOCK_JS, null)
                     pageStartMs = android.os.SystemClock.elapsedRealtime()
                 }
@@ -568,6 +592,7 @@ class PlusWebView(
                         pageStartMs = 0L
                     }
                     if (!url.isNullOrBlank()) urlInput.setText(url)
+                    if (!geoAtDocStart) view?.evaluateJavascript(WebGeoBridge.GEO_SHIM_JS, null)
                     if (this@PlusWebView.settings.webAdBlockEnabled) view?.evaluateJavascript(PlusWebScripts.ADBLOCK_JS, null)
                     if (isYouTube(url) && ytQuality > 0) view?.evaluateJavascript(PlusWebScripts.youtubeQualityJs(ytQuality), null)
                 }
@@ -604,6 +629,16 @@ class PlusWebView(
             }
         }
         webView = w
+        // #109: the page's navigator.geolocation answered from the car's GPS, like Firefox does.
+        runCatching {
+            val bridge = WebGeoBridge(context, w) { origin, answer -> askLocation(origin, answer) }
+            w.addJavascriptInterface(bridge, WebGeoBridge.JS_NAME)
+            geo = bridge
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(w, WebGeoBridge.GEO_SHIM_JS, setOf("*"))
+                geoAtDocStart = true
+            }
+        }.onFailure { AppLog.w("PlusWeb: car GPS for pages not available: ${it.javaClass.simpleName}") }
         // The browser runs on the car's own WebView, which the car maker may never update: log it,
         // since an old engine is the usual reason pages feel slow here and fast in Qonecta+.
         runCatching {
@@ -641,6 +676,7 @@ class PlusWebView(
         val w = ensureWebView()
         w.visibility = View.VISIBLE
         w.onResume()
+        geo?.setActive(true)
         com.headqlink.unit.extended.WebViewTimers.set("web", true, w)
         urlInput.setText(url)
         siteDesktop = StreamingUserAgent.isPrimeVideo(url)
@@ -652,6 +688,9 @@ class PlusWebView(
         exitFullscreen()
         refreshContinueCard()
         showingHome = true
+        resumePage = null
+        com.headqlink.unit.extended.ExtendedLayoutMemory.webPage = null
+        geo?.setActive(false)
         webView?.onPause()
         webView?.visibility = View.GONE
         alt?.setActive(false)
@@ -707,7 +746,10 @@ class PlusWebView(
     private val altHost = object : AltWebEngine.Host {
         override fun onUrl(url: String) {
             if (destroyed || !useAlt || showingHome) return
-            if (url.startsWith("http")) prefs.edit().putString(KEY_LAST_URL, url).apply()
+            if (url.startsWith("http")) {
+                prefs.edit().putString(KEY_LAST_URL, url).apply()
+                com.headqlink.unit.extended.ExtendedLayoutMemory.webPage = url
+            }
             if (!urlInput.hasFocus()) urlInput.setText(url)
         }
 

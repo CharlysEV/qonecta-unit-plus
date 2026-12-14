@@ -127,6 +127,8 @@
     <string name="key_media_next">Próxima faixa</string>
     <string name="key_media_prev">Faixa anterior</string>
     <string name="key_search">Comando de voz</string>
+    <string name="key_double_press_assistant">Comando de voz – duplo clique</string>
+    <string name="key_double_press_hint">Prima uma vez a tecla que quer usar (por exemplo, o clique da roda). Premida duas vezes seguidas abre o assistente de voz; um clique simples mantém a sua função, cerca de 0,3 s depois.</string>
     <string name="key_call">Telefone (Aceitar)</string>
     <string name="key_endcall">Encerrar chamada (Recusar)</string>
     <string name="key_music">Música</string>

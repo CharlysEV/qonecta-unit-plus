@@ -24,6 +24,14 @@ object ExtendedLayoutMemory {
     @Volatile
     var carSubTab: CarHubView.SubTab? = null
 
+    /** #109: the rail tab of the Unit+ screen without projection (CarStatusActivity), e.g. Web. */
+    @Volatile
+    var panelTab: DriverSideRailView.Tab? = null
+
+    /** #109: the page open in the Web tab (ABRP…), null when the driver left it on the portal. */
+    @Volatile
+    var webPage: String? = null
+
     fun rememberHost(layout: HostLayout) {
         hostLayout = layout
     }
@@ -32,5 +40,7 @@ object ExtendedLayoutMemory {
     internal fun clear() {
         hostLayout = null
         carSubTab = null
+        panelTab = null
+        webPage = null
     }
 }

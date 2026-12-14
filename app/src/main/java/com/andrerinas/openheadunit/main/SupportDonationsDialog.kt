@@ -24,8 +24,8 @@ object SupportDonationsDialog {
     const val PAYPAL_URL = "https://www.paypal.me/CharlysEV"
     const val KOFI_URL = "https://ko-fi.com/charlysev"
 
-    /** Off while Ko-fi verifies the page (unpublished 2026-12-02): its link would lead nowhere. */
-    const val KOFI_ENABLED = false
+    /** Ko-fi was off from 2026-12-02 while the page was being verified; back on 2026-12-14 (page live again). */
+    const val KOFI_ENABLED = true
     const val HUB_URL = "https://qonecta.app"
 
     private const val CARD_BG = 0xFF101924.toInt()

@@ -152,6 +152,11 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
         SystemUI.apply(window, rootFrame, app.settings.fullscreenMode) {}
         installThemeFonts(rootFrame)
 
+        // #109: Android recreated this screen (the driver went to the car's navigator and came back):
+        // open the tab that was showing, e.g. Web with ABRP, instead of the car panel.
+        if (savedInstanceState == null && !isThemePreview()) {
+            ExtendedLayoutMemory.panelTab?.takeIf { it != DriverSideRailView.Tab.AUTO }?.let { activeTab = it }
+        }
         applyIntentRoute(intent)
 
         lifecycleScope.launch {
@@ -229,6 +234,7 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
             activeTab = parsedTab
         }
         val compactPreview = i?.getBooleanExtra(EXTRA_COMPACT_PREVIEW, false) == true
+        if (!compactPreview && !isThemePreview()) ExtendedLayoutMemory.panelTab = activeTab
         val lp = shellView.layoutParams as FrameLayout.LayoutParams
         val railPx = currentRailWidthPx()
         val rightSide = app.settings.rightHandDrive
@@ -349,6 +355,8 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (shellView.handleBack()) return
+        // The driver closed this screen himself: the next one opens on the car panel again (#109).
+        ExtendedLayoutMemory.panelTab = null
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
@@ -410,10 +418,12 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 )
             }
+            ExtendedLayoutMemory.panelTab = null
             finish()
             return
         }
         activeTab = tab
+        if (!isThemePreview()) ExtendedLayoutMemory.panelTab = tab
         shellView.selectTab(tab)
         railView.setState(
             tab = activeTab,

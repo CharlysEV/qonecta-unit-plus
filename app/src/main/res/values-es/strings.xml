@@ -127,6 +127,8 @@
     <string name="key_media_next">Siguiente pista</string>
     <string name="key_media_prev">Pista anterior</string>
     <string name="key_search">Comando de voz</string>
+    <string name="key_double_press_assistant">Comando de voz – doble pulsación</string>
+    <string name="key_double_press_hint">Pulsa una vez la tecla que quieras usar (por ejemplo, el clic de la rueda). Al pulsarla dos veces seguidas se abre el asistente de voz; una pulsación sola sigue haciendo lo de siempre, unos 0,3 s después.</string>
     <string name="key_call">Teléfono (Aceptar)</string>
     <string name="key_endcall">Finalizar llamada (Rechazar)</string>
     <string name="key_music">Música</string>

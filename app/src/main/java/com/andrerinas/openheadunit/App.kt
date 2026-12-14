@@ -45,7 +45,18 @@ class App : Application() {
         instance = this
         // Helper processes of an embedded engine (lab: Firefox's page and media processes) also get an
         // Application; nothing of ours belongs there. Public builds only have the main process.
-        if (Build.VERSION.SDK_INT >= 28 && getProcessName() != packageName) return
+        if (Build.VERSION.SDK_INT >= 28 && getProcessName() != packageName) {
+            // Lab only: the process that runs a guest app (src/lab/.../guest). Looked up by name because the
+            // class does not exist in public builds.
+            if (BuildConfig.CAR_LAB && getProcessName().endsWith(":guest")) {
+                runCatching {
+                    Class.forName("com.headqlink.unit.guest.GuestRuntime")
+                        .getMethod("install", Application::class.java)
+                        .invoke(null, this)
+                }.onFailure { android.util.Log.e("QuGuest", "guest runtime did not start", it) }
+            }
+            return
+        }
         com.andrerinas.openheadunit.utils.CrashRecorder.install(this)
         com.headqlink.unit.look.QFonts.init(this)
 
