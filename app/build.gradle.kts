@@ -10,7 +10,8 @@ plugins {
 }
 
 android {
-    compileSdk = 36
+    // GeckoView 162+ needs compileSdk 37 (compile only; targetSdk stays 36). The normal APK keeps 36.
+    compileSdk = if (project.hasProperty("gecko")) 37 else 36
     ndkVersion = "29.0.14206865"
     namespace = "com.andrerinas.openheadunit"
 
@@ -73,8 +74,8 @@ android {
         applicationId = "com.tencent.qqmusiccar"
         minSdk = 28
         targetSdk = 36
-        versionCode = 167
-        versionName = "0.6.126-extended"
+        versionCode = 171
+        versionName = "0.6.130-extended"
         setProperty("archivesBaseName", "QonectaUnit_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -268,8 +269,8 @@ dependencies {
     // The car is arm64; for the PC emulator add -PgeckoAbi=x86_64.
     if (project.hasProperty("gecko")) {
         val geckoAbi = (project.findProperty("geckoAbi") as? String) ?: "arm64-v8a"
-        "labImplementation"("org.mozilla.geckoview:geckoview-$geckoAbi:150.0.20260511200624")
-        "cocheImplementation"("org.mozilla.geckoview:geckoview-$geckoAbi:150.0.20260511200624")
+        "labImplementation"("org.mozilla.geckoview:geckoview-$geckoAbi:162.0.20261204170453")
+        "cocheImplementation"("org.mozilla.geckoview:geckoview-$geckoAbi:162.0.20261204170453")
     }
 
     implementation("com.google.protobuf:protobuf-java:3.25.1")

@@ -174,4 +174,12 @@
     <string name="qx_hex_hint">#0D1B2A (vacío = tema por defecto)</string>
     <string name="qx_tdt_default">TDTChannels España (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">Este coche no ofrece la pantalla del permiso «Mostrar sobre otras apps». Al arrancar el coche, Unit+ mostrará en su lugar una notificación para abrirse.</string>
+    <string name="qx_car_review">🛡️ Revisión del coche</string>
+    <string name="qx_car_review_desc">Listas blancas, paquetes y sonda; avisa de lo que cambie tras una actualización OTA (solo lectura)</string>
+    <string name="qx_car_review_running">Revisando el coche… (hasta un minuto)</string>
+    <string name="qx_car_review_failed">La revisión falló: %1$s</string>
+    <string name="qx_car_review_timeout">La revisión tardó demasiado y se ha parado. Prueba otra vez.</string>
+    <string name="qx_car_review_saved_usb">Guardado en el USB:\n%1$s</string>
+    <string name="qx_car_review_saved_internal">No hay USB. Guardado en la memoria interna:\n%1$s</string>
+    <string name="qx_car_review_save_failed">No se pudo guardar el informe: %1$s</string>
 </resources>

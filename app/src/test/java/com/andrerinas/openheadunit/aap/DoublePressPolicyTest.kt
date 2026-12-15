@@ -9,6 +9,7 @@ import org.junit.Test
 class DoublePressPolicyTest {
 
     private val w = DoublePressPolicy.WINDOW_MS
+    private val gap = DoublePressPolicy.GAP_MS
 
     /** Drives the policy the way CommManager does, firing the timer when it is due. */
     private class Key {
@@ -45,9 +46,9 @@ class DoublePressPolicyTest {
         k.edge(true, 0)
         k.edge(false, 100)
         assertEquals(emptyList<Output>(), k.outputs())
-        k.advance(100 + w)
+        k.advance(100 + gap)
         assertEquals(listOf(Output.PRESS, Output.RELEASE), k.outputs())
-        assertEquals(100 + w, k.sent.first().second)
+        assertEquals(100 + gap, k.sent.first().second)
         assertEquals(Phase.IDLE, k.state.phase)
         assertNull(k.timerAt)
     }
@@ -69,8 +70,8 @@ class DoublePressPolicyTest {
         val k = Key()
         k.edge(true, 0)
         k.edge(false, 80)
-        k.edge(true, 80 + w + 50)
-        k.edge(false, 80 + w + 120)
+        k.edge(true, 80 + gap + 50)
+        k.edge(false, 80 + gap + 120)
         k.advance(10_000)
         assertEquals(
             listOf(Output.PRESS, Output.RELEASE, Output.PRESS, Output.RELEASE),
@@ -83,7 +84,7 @@ class DoublePressPolicyTest {
         // The handler did not run: the second press arrives with the window already over.
         var state = DoublePressPolicy.onEdge(DoublePressPolicy.State(), true, 0).state
         state = DoublePressPolicy.onEdge(state, false, 50).state
-        val r = DoublePressPolicy.onEdge(state, true, 50 + w + 1)
+        val r = DoublePressPolicy.onEdge(state, true, 50 + gap + 1)
         assertEquals(listOf(Output.PRESS, Output.RELEASE), r.emit)
         assertEquals(Phase.FIRST_HELD, r.state.phase)
     }
@@ -151,5 +152,37 @@ class DoublePressPolicyTest {
     @Test
     fun `window is short enough not to make single presses feel slow`() {
         assert(DoublePressPolicy.WINDOW_MS in 250L..350L)
+        assert(DoublePressPolicy.GAP_MS in 400L..600L)
+    }
+
+    @Test
+    fun `clicks delivered as press and release together still make a double press`() {
+        // The car's media routes: each click is a press and a release at the same instant, so the
+        // whole time between two relaxed clicks (450 ms here) has to fit in the gap (forum #180).
+        val k = Key()
+        k.edge(true, 0)
+        k.edge(false, 0)
+        k.edge(true, 450)
+        k.edge(false, 450)
+        k.advance(10_000)
+        assertEquals(listOf(Output.DOUBLE), k.outputs())
+    }
+
+    @Test
+    fun `pause then play from the wheel are the same key`() {
+        // C10: the wheel click reaches the media session as pause() and, on the next click, play().
+        val pause = 127
+        val play = 126
+        assert(DoublePressPolicy.isTrigger(pause, pause))
+        assert(DoublePressPolicy.isTrigger(play, pause))
+        assert(DoublePressPolicy.isTrigger(85, play))
+        assert(DoublePressPolicy.isTrigger(79, pause))
+        // Next / previous are other buttons, and an unset key matches nothing.
+        assert(!DoublePressPolicy.isTrigger(87, pause))
+        assert(!DoublePressPolicy.isTrigger(pause, 0))
+        assert(!DoublePressPolicy.isTrigger(0, 0))
+        // A key outside the family only matches itself.
+        assert(DoublePressPolicy.isTrigger(1005, 1005))
+        assert(!DoublePressPolicy.isTrigger(play, 1005))
     }
 }

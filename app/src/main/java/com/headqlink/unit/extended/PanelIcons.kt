@@ -38,13 +38,15 @@ object PanelIcons {
     const val ID_SWAP = "swap"
     const val ID_SETTINGS = "settings"
     const val ID_EXPAND = "expand"
+    /** Leave Android Auto and go back to the start screen (forum #187). */
+    const val ID_EXIT = "exit"
     /** Split view share (#163): "share50" ... "share30", one per step of SplitShare, drawn with those proportions. */
     const val ID_SHARE_PREFIX = "share"
     const val ID_COLLAPSE = "collapse"
 
     val ALL_IDS: List<String> = listOf(
         ID_AA, ID_CAR, ID_RADIO, ID_TV, ID_WEB, ID_GAMES, ID_KARAOKE, ID_GUIDE, ID_HOME,
-        ID_SPLIT, ID_SWAP, ID_SETTINGS, ID_EXPAND, ID_COLLAPSE,
+        ID_SPLIT, ID_SWAP, ID_SETTINGS, ID_EXIT, ID_EXPAND, ID_COLLAPSE,
     ) + SplitShare.STEPS.map(::shareId)
 
     /** Every split-share icon: one per step of [SplitShare.STEPS]. */
@@ -79,6 +81,7 @@ object PanelIcons {
             ID_HOME -> intArrayOf(0xFF29B6F6.toInt(), 0xFF0369A1.toInt())
             ID_SPLIT -> intArrayOf(0xFF14B8A6.toInt(), 0xFF0369A1.toInt())
             ID_SWAP -> intArrayOf(0xFF38BDF8.toInt(), 0xFF1D4ED8.toInt())
+            ID_EXIT -> intArrayOf(0xFFFB7185.toInt(), 0xFFBE123C.toInt())
             ID_EXPAND, ID_COLLAPSE -> if (darkSurface) {
                 intArrayOf(0xFF3E4B5C.toInt(), 0xFF1E2631.toInt())
             } else {
@@ -132,6 +135,7 @@ object PanelIcons {
         private val tmp = RectF()
         private val path = Path()
         private val path2 = Path()
+        private val exitRing = RectF()
         private val clip = Path()
 
         private var cachedSize = -1f
@@ -300,6 +304,7 @@ object PanelIcons {
                 ID_SPLIT -> drawSplit(cv, u, shadow)
                 ID_SWAP -> drawSwap(cv, u, shadow)
                 in SHARE_IDS -> drawShare(cv, u, shadow, sharePct(id) ?: SplitShare.EVEN)
+                ID_EXIT -> drawExit(cv, u, shadow)
                 ID_EXPAND -> drawChevron(cv, u, shadow, flip = false)
                 ID_COLLAPSE -> drawChevron(cv, u, shadow, flip = true)
                 else -> drawSettings(cv, u, shadow)
@@ -715,6 +720,15 @@ object PanelIcons {
             cv.drawCircle(0f, 0f, 9.8f * u, glyphPaint)
             stroke(0x70FFFFFF, 1.8f * u, false)
             cv.drawCircle(0f, 0f, 9.8f * u, glyphPaint)
+        }
+
+        /** The power sign: a ring open at the top with a bar through the gap. */
+        private fun drawExit(cv: Canvas, u: Float, shadow: Boolean) {
+            stroke(0xFFFFFFFF.toInt(), 6f * u, shadow)
+            val radius = 19f * u
+            exitRing.set(-radius, -radius + 3f * u, radius, radius + 3f * u)
+            cv.drawArc(exitRing, -55f, 290f, false, glyphPaint)
+            cv.drawLine(0f, -23f * u, 0f, -1f * u, glyphPaint)
         }
 
         private fun drawChevron(cv: Canvas, u: Float, shadow: Boolean, flip: Boolean) {

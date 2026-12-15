@@ -105,6 +105,7 @@ internal enum class CarPlayStageCategory {
     PERM,
     INTERRUPTED,
     PLUG_USB,
+    USB_UNSTABLE,
     LOOKING,
     CONNECTING,
     RECONNECTING,
@@ -113,6 +114,7 @@ internal enum class CarPlayStageCategory {
 }
 
 internal fun classifyCarPlayStage(message: String): CarPlayStageCategory = when {
+    message.contains("keeps dropping off USB", true) -> CarPlayStageCategory.USB_UNSTABLE
     message.contains("Turn on Wi-Fi", true) -> CarPlayStageCategory.WIFI_ON
     message.contains("Allow precise Location", true) -> CarPlayStageCategory.LOC_PERM
     message.contains("Allow Nearby devices", true) -> CarPlayStageCategory.NEARBY_PERM
@@ -986,6 +988,7 @@ class CarPlayHostActivity : ComponentActivity() {
         val targetW: Int
         val targetH: Int
         val gravity: Int
+        var boxScaleX = 1f
         val ds3 = activeDisplaySize
         if (cpSplitAreaSurfaceW > 0 && ds3 != null) {
             // Split view areas: keep the canvas at full size; in split the stage shows its left part, where
@@ -996,7 +999,8 @@ class CarPlayHostActivity : ComponentActivity() {
             gravity = if (splitActive) (Gravity.TOP or Gravity.START) else Gravity.CENTER
             if (splitActive) {
                 val stageW = rootW - leftMarginPx - rightMarginPx
-                appendLog("[CP-Split] split stage=${stageW}px, declared area=${cpSplitAreaSurfaceW}px")
+                boxScaleX = CarPlayViewAreaPolicy.boxScaleX(stageW, cpSplitAreaSurfaceW)
+                appendLog("[CP-Split] split stage=${stageW}px, declared area=${cpSplitAreaSurfaceW}px, scaleX=$boxScaleX")
             }
             if (wantArea != cpSplitAreaShown) showCarPlayViewArea(wantArea)
         } else if (!splitActive) {
@@ -1027,6 +1031,11 @@ class CarPlayHostActivity : ComponentActivity() {
             blp.height = targetH
             blp.gravity = gravity
             box.layoutParams = blp
+        }
+        // #136: scaled from the box's left edge, where the split view area starts.
+        if (box.scaleX != boxScaleX) {
+            box.pivotX = 0f
+            box.scaleX = boxScaleX
         }
     }
 
@@ -2961,7 +2970,8 @@ class CarPlayHostActivity : ComponentActivity() {
         ) {
             val share = runCatching { com.andrerinas.openheadunit.App.provide(this).settings.splitAaSharePct }
                 .getOrDefault(com.headqlink.unit.extended.SplitShare.EVEN)
-            val stageW = CarPlayViewAreaPolicy.stageWidth(size.width, share)
+            // With the side bar hidden the canvas has the whole screen, but the split view shows the bar again.
+            val stageW = CarPlayViewAreaPolicy.stageWidth(extendedHost?.splitBaseWidthPx(size.width) ?: size.width, share)
             if (stageW >= CarPlayViewAreaPolicy.MIN_PX) {
                 cpSplitAreaSurfaceW = stageW
                 ((scaledDisplay.widthPixels.toLong() * stageW / size.width).toInt() and 1.inv())
@@ -3924,6 +3934,7 @@ class CarPlayHostActivity : ComponentActivity() {
         CarPlayStageCategory.PERM -> getString(R.string.cp_stage_perm)
         CarPlayStageCategory.INTERRUPTED -> getString(R.string.cp_stage_interrupted)
         CarPlayStageCategory.PLUG_USB -> getString(R.string.cp_stage_plug_usb)
+        CarPlayStageCategory.USB_UNSTABLE -> getString(R.string.cp_stage_usb_unstable)
         CarPlayStageCategory.LOOKING -> getString(R.string.cp_stage_looking)
         CarPlayStageCategory.CONNECTING -> getString(R.string.cp_stage_connecting)
         CarPlayStageCategory.RECONNECTING -> getString(R.string.cp_stage_reconnecting)
@@ -4014,6 +4025,7 @@ class CarPlayHostActivity : ComponentActivity() {
         CarPlayStatus.WirelessActive -> "Wireless CarPlay active"
         CarPlayStatus.DiscoveringIphone -> "Discovering iPhone"
         CarPlayStatus.WaitingForIphone -> "Waiting for iPhone over USB"
+        CarPlayStatus.IphoneUsbUnstable -> "iPhone keeps dropping off USB"
         CarPlayStatus.RequestingIphonePermission -> "Requesting iPhone USB permission"
         CarPlayStatus.WaitingForReenumeration -> "Waiting for iPhone re-enumeration"
         CarPlayStatus.SelectingConfiguration -> "Selecting CarPlay configuration"

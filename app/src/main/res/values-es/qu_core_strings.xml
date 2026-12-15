@@ -295,6 +295,7 @@
     <string name="cp_stage_usb_data_error">No se pudo abrir el enlace USB de datos. Prueba otro cable/puerto o Wi-Fi Direct.</string>
     <string name="cp_stage_interrupted">Conexión interrumpida. Reintentando…</string>
     <string name="cp_stage_plug_usb">Conecta tu iPhone con un cable USB de datos</string>
+    <string name="cp_stage_usb_unstable">El iPhone se desconecta del USB a los pocos segundos. Desbloquéalo y prueba otro cable o puerto.</string>
     <string name="cp_stage_looking">Buscando tu iPhone vinculado…</string>
     <string name="cp_stage_connecting">Conectando con tu iPhone…</string>
     <string name="cp_stage_reconnecting">Reconectando con tu iPhone…</string>

@@ -102,6 +102,9 @@ class PlusTvView(
     private var epgGuide: PlusEpgEngine.Guide? = null
     private var activeCategory: String = "ALL"
     private var activeChannel: TvChannel? = null
+
+    /** A channel is open: the panel keeps this view through a change of theme (#189). */
+    val hasActiveChannel: Boolean get() = activeChannel != null
     private var activeUrlIndex: Int = 0
     private var viewMode: ViewMode = ViewMode.NORMAL
     private var compactMode: Boolean = false

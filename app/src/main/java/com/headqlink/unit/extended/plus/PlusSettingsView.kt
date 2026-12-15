@@ -296,6 +296,19 @@ class PlusSettingsView(
 
         detailCol.addView(
             toggleCard(
+                iconId = PanelIcons.ID_EXPAND,
+                title = context.getString(R.string.qu_plus_set_rail_always_title),
+                subtitle = context.getString(R.string.qu_plus_set_rail_always_desc),
+                checked = settings.railAlwaysVisible,
+            ) { next ->
+                settings.railAlwaysVisible = next
+                callbacks.onRailConfigChanged()
+                renderCurrentSection()
+            },
+        )
+
+        detailCol.addView(
+            toggleCard(
                 iconId = PanelIcons.ID_GAMES,
                 title = context.getString(R.string.qu_plus_set_hide_driving_title),
                 subtitle = context.getString(R.string.qu_plus_set_hide_driving_desc),
@@ -1240,6 +1253,15 @@ class PlusSettingsView(
             ) { showCarProbeDialog() },
         )
 
+        detailCol.addView(
+            infoActionCard(
+                iconId = PanelIcons.ID_CAR,
+                title = context.getString(R.string.qx_car_review),
+                subtitle = context.getString(R.string.qx_car_review_desc),
+                actionLabel = context.getString(R.string.qx_scan_short),
+            ) { showCarReviewDialog() },
+        )
+
         // Cámaras: fuera de la versión pública (en el C10 las cámaras de Android no dan imagen,
         // probado 03/12/2026). Solo en la compilación «lab» del desarrollador.
         if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) {
@@ -1340,6 +1362,58 @@ class PlusSettingsView(
             }
             tv.text = report
             com.headqlink.unit.probe.CarLabBridge.publishProbe(report)
+        }
+    }
+
+    /** Revisión del coche: sonda + listas blancas + paquetes + cambios desde la anterior (solo lectura). */
+    private fun showCarReviewDialog() {
+        val sc = viewScope ?: return
+        val review = com.headqlink.unit.probe.CarReview
+        val tv = monoText(context.getString(R.string.qx_car_review_running))
+        // Alto fijo para el informe: si no, un informe largo empuja los botones fuera de la pantalla.
+        val scroll = ScrollView(context).apply { addView(tv) }
+        val box = android.widget.FrameLayout(context).apply {
+            addView(scroll, android.widget.FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.5f).toInt()))
+        }
+        var report = ""
+        val dlg = com.google.android.material.dialog.MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
+            .setTitle(context.getString(R.string.qx_car_review))
+            .setView(box)
+            .setPositiveButton(context.getString(R.string.qx_usb_save), null)
+            .setNegativeButton(R.string.close, null)
+            .show()
+        val save = dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+        save?.isEnabled = false
+        // «Guardar» no cierra el diálogo: se puede guardar y seguir leyendo (el texto se puede seleccionar y copiar).
+        save?.setOnClickListener {
+            if (report.isEmpty()) return@setOnClickListener
+            save.isEnabled = false
+            sc.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching { review.save(context.applicationContext, report, settings.usbDiagTreeUri) }
+                }
+                save.isEnabled = true
+                val msg = saved.fold(
+                    onSuccess = {
+                        context.getString(if (it.usb) R.string.qx_car_review_saved_usb else R.string.qx_car_review_saved_internal, it.where)
+                    },
+                    onFailure = { context.getString(R.string.qx_car_review_save_failed, it.toString()) },
+                )
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
+                    .setMessage(msg)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+        }
+        sc.launch {
+            report = withContext(Dispatchers.IO) {
+                runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(review.TOTAL_TIMEOUT_MS) { review.run(context) }
+                        ?: context.getString(R.string.qx_car_review_timeout)
+                }.getOrElse { context.getString(R.string.qx_car_review_failed, it.toString()) }
+            }
+            tv.text = report
+            save?.isEnabled = true
         }
     }
 

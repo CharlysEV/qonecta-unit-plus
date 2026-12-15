@@ -187,6 +187,10 @@
     <string name="qu_plus_nav_home">Casa</string>
     <string name="qu_plus_nav_split">Dividir</string>
     <string name="qu_plus_nav_swap">Trocar</string>
+    <string name="qu_plus_nav_exit">Sair</string>
+    <string name="qu_plus_set_rail_always_title">Barra lateral sempre visível</string>
+    <string name="qu_plus_set_rail_always_desc">Desligado: com o Android Auto ou o CarPlay em ecrã inteiro a barra esconde-se, e uma aba na margem mostra-a quando quiser.</string>
+    <string name="qu_plus_rail_show">Mostrar a barra lateral</string>
     <string name="qu_plus_nav_share" formatted="true">Divisão %1$s</string>
     <string name="qu_plus_tab_route">Rota</string>
     <string name="qu_plus_tab_instruments">Instrumentos</string>

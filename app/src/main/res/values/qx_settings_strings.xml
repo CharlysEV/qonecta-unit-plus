@@ -174,4 +174,12 @@
     <string name="qx_hex_hint">#0D1B2A (empty = default theme)</string>
     <string name="qx_tdt_default">TDTChannels Spain (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">This car doesn\'t offer the “Display over other apps” permission screen. When the car starts, Unit+ will show a notification to open itself instead.</string>
+    <string name="qx_car_review">🛡️ Car check</string>
+    <string name="qx_car_review_desc">Whitelists, packages and car probe; tells you what changed after an OTA update (read-only)</string>
+    <string name="qx_car_review_running">Checking the car… (up to a minute)</string>
+    <string name="qx_car_review_failed">The check failed: %1$s</string>
+    <string name="qx_car_review_timeout">The check took too long and was stopped. Try again.</string>
+    <string name="qx_car_review_saved_usb">Saved on the USB drive:\n%1$s</string>
+    <string name="qx_car_review_saved_internal">No USB drive found. Saved in the internal memory:\n%1$s</string>
+    <string name="qx_car_review_save_failed">Could not save the report: %1$s</string>
 </resources>

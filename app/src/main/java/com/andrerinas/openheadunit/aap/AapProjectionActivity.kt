@@ -854,6 +854,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
     private val keyEventReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // AapService has already sent this key to the phone; its copy is only for the key map. Arriving
+            // late, it counted as a second press: a single click could open the assistant (forum #180).
+            if (intent.getBooleanExtra(AapService.EXTRA_KEYMAP_ECHO, false)) return
             val event: KeyEvent? = IntentCompat.getParcelableExtra(intent, KeyIntent.extraEvent, KeyEvent::class.java)
             event?.let {
                 onKeyEvent(it.keyCode, it.action == KeyEvent.ACTION_DOWN)
@@ -1075,6 +1078,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 emuRomTreePicker.launch(com.headqlink.unit.files.CarFiles.openUsbTreeIntent(this))
             },
             onTapAa = { x, y -> tapAaAt(x, y) },
+            onExit = { showExitDialog() },
         ).also { it.attach(projectionView as View) }
 
         // Set up custom loading screen if configured
@@ -1578,6 +1582,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 val textView = view.findViewById<android.widget.TextView>(R.id.text)
 
                 textView.setText(option.titleResId)
+                // The row is inflated with the activity's theme: by day its text was dark on this
+                // dark dialog and the options could not be read.
+                textView.setTextColor(ContextCompat.getColor(this@AapProjectionActivity, R.color.da_text))
                 iconView.setImageResource(option.iconResId)
                 iconView.setColorFilter(option.iconColor)
 

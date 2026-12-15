@@ -185,6 +185,10 @@
     <string name="qu_plus_nav_home">家居</string>
     <string name="qu_plus_nav_split">分屏</string>
     <string name="qu_plus_nav_swap">切换</string>
+    <string name="qu_plus_nav_exit">退出</string>
+    <string name="qu_plus_set_rail_always_title">侧边栏始终显示</string>
+    <string name="qu_plus_set_rail_always_desc">关闭后：Android Auto 或 CarPlay 全屏时侧边栏会隐藏，屏幕边缘留有一个小标签，随时点按即可显示。</string>
+    <string name="qu_plus_rail_show">显示侧边栏</string>
     <string name="qu_plus_nav_share" formatted="true">分屏比例 %1$s</string>
     <string name="qu_plus_tab_route">路线</string>
     <string name="qu_plus_tab_instruments">仪表</string>

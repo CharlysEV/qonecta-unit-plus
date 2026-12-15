@@ -293,6 +293,7 @@
     <string name="cp_stage_usb_data_error">USB-Datenverbindung fehlgeschlagen. Anderes Kabel/Port oder Wi-Fi Direct testen.</string>
     <string name="cp_stage_interrupted">Verbindung unterbrochen. Neuer Versuch…</string>
     <string name="cp_stage_plug_usb">iPhone mit einem USB-Datenkabel verbinden</string>
+    <string name="cp_stage_usb_unstable">Das iPhone trennt sich nach wenigen Sekunden vom USB. Entsperre es und probiere ein anderes Kabel oder einen anderen Anschluss.</string>
     <string name="cp_stage_looking">Suche nach gekoppeltem iPhone…</string>
     <string name="cp_stage_connecting">Verbinde mit deinem iPhone…</string>
     <string name="cp_stage_reconnecting">Verbinde erneut mit deinem iPhone…</string>

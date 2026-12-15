@@ -402,6 +402,8 @@ class AapService : Service(), UsbReceiver.Listener {
         runCatching {
             sendBroadcast(Intent(com.andrerinas.openheadunit.contract.KeyIntent.action).apply {
                 putExtra(com.andrerinas.openheadunit.contract.KeyIntent.extraEvent, event)
+                // Only for the key map: the projection must not send this key a second time.
+                putExtra(EXTRA_KEYMAP_ECHO, true)
                 setPackage(packageName)
             })
         }
@@ -3800,6 +3802,8 @@ class AapService : Service(), UsbReceiver.Listener {
         const val ACTION_DISCONNECT                = "com.andrerinas.openheadunit.ACTION_DISCONNECT"
         const val ACTION_REQUEST_NIGHT_MODE_UPDATE = "com.andrerinas.openheadunit.aap.action.REQUEST_NIGHT_MODE_UPDATE"
         const val ACTION_NIGHT_MODE_CHANGED      = "com.andrerinas.openheadunit.ACTION_NIGHT_MODE_CHANGED"
+        /** Marks the copy of a wheel key sent only so the key map can learn it (#150). */
+        const val EXTRA_KEYMAP_ECHO              = "com.andrerinas.openheadunit.EXTRA_KEYMAP_ECHO"
         const val ACTION_ORIENTATION_CHANGED     = "com.andrerinas.openheadunit.ACTION_ORIENTATION_CHANGED"
         const val ACTION_REFRESH_SENSORS         = "com.andrerinas.openheadunit.aap.action.REFRESH_SENSORS"
         const val ACTION_RESTART_AUDIO           = "com.andrerinas.openheadunit.aap.action.RESTART_AUDIO"

@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay
 
 import com.headqlink.unit.extended.SplitShare
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -21,4 +22,15 @@ internal object CarPlayViewAreaPolicy {
     /** CarPlay's part of the surface in split view: the panel takes its share (see [SplitShare]), at least 520 px. */
     fun stageWidth(surfaceW: Int, aaSharePct: Int): Int =
         surfaceW - max((surfaceW * SplitShare.panelFraction(aaSharePct)).roundToInt(), MIN_PX)
+
+    /**
+     * The split area is declared to the iPhone once per session, for the share stored then. When the driver
+     * changes the share, the stage is no longer that wide: a wider one left a black gap beside CarPlay and a
+     * narrower one hid its right side under the panel (#136). The picture is scaled sideways by this, so the
+     * area ends where the panel begins; the next connection declares the new share and is exact again.
+     * 1 when there is nothing to correct (rounding included).
+     */
+    fun boxScaleX(stageW: Int, declaredAreaW: Int): Float =
+        if (stageW <= 0 || declaredAreaW <= 0 || abs(stageW - declaredAreaW) <= 2) 1f
+        else stageW.toFloat() / declaredAreaW
 }

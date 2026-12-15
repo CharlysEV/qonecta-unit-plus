@@ -55,4 +55,18 @@ class IphonePermissionGateTest {
             IphonePermissionGate.denial(pending = after, device = after, attached = true, hasPermission = false, waiting = false),
         )
     }
+
+    @Test
+    fun `an iPhone that leaves right after the dialog twice in a minute is unstable`() {
+        assertTrue(IphonePermissionGate.quickDrop(askedAt = 1_000L, now = 3_000L))
+        assertFalse(IphonePermissionGate.unstable(drops = listOf(3_000L), now = 3_000L))
+        assertTrue(IphonePermissionGate.unstable(drops = listOf(3_000L, 17_000L), now = 17_000L))
+    }
+
+    @Test
+    fun `unplugging the iPhone after a while or long ago is not a quick drop`() {
+        assertFalse(IphonePermissionGate.quickDrop(askedAt = 0L, now = 3_000L))
+        assertFalse(IphonePermissionGate.quickDrop(askedAt = 1_000L, now = 1_000L + IphonePermissionGate.QUICK_DROP_MILLIS + 1))
+        assertFalse(IphonePermissionGate.unstable(drops = listOf(3_000L, 70_000L), now = 70_000L))
+    }
 }

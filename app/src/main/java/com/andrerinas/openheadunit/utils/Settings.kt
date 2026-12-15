@@ -526,6 +526,15 @@ class Settings(private val context: Context) {
         get() = prefs.getString("qu-plus-rail-hidden-tabs", "") ?: ""
         set(value) { prefs.edit().putString("qu-plus-rail-hidden-tabs", value.trim()).apply() }
 
+    /**
+     * La barra lateral siempre a la vista (de serie). Apagado, con Android Auto o CarPlay a pantalla
+     * completa la barra se esconde, la proyección gana su ancho y queda una pestaña en el borde para
+     * sacarla encima de la imagen cuando el conductor quiera.
+     */
+    var railAlwaysVisible: Boolean
+        get() = prefs.getBoolean("qu-plus-rail-always-visible", true)
+        set(value) { prefs.edit().putBoolean("qu-plus-rail-always-visible", value).apply() }
+
     /** Permite activar/desactivar el botón de Pantalla Dividida 50/50 en la barra lateral. */
     var railSplitButtonEnabled: Boolean
         get() = prefs.getBoolean("qu-plus-rail-split-enabled", true)

@@ -202,6 +202,10 @@
     <string name="qu_plus_nav_home">Home</string>
     <string name="qu_plus_nav_split">Split</string>
     <string name="qu_plus_nav_swap">Swap</string>
+    <string name="qu_plus_nav_exit">Exit</string>
+    <string name="qu_plus_set_rail_always_title">Side bar always visible</string>
+    <string name="qu_plus_set_rail_always_desc">Off: with Android Auto or CarPlay in full screen the bar hides, and a small tab on the edge brings it back whenever you want.</string>
+    <string name="qu_plus_rail_show">Show the side bar</string>
     <string name="qu_plus_nav_share" formatted="true">Split %1$s</string>
     <string name="qu_plus_tab_route">Route</string>
     <string name="qu_plus_tab_instruments">Instruments</string>

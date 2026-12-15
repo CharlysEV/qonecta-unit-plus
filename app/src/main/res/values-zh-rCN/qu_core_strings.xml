@@ -295,6 +295,7 @@
     <string name="cp_stage_usb_data_error">无法建立 USB 数据连接，请更换数据线/接口或使用 Wi-Fi Direct。</string>
     <string name="cp_stage_interrupted">连接已中断，正在重试…</string>
     <string name="cp_stage_plug_usb">请使用 USB 数据线连接您的 iPhone</string>
+    <string name="cp_stage_usb_unstable">iPhone 连接几秒后就从 USB 断开。请解锁 iPhone，并更换数据线或接口。</string>
     <string name="cp_stage_looking">正在搜索已配对的 iPhone…</string>
     <string name="cp_stage_connecting">正在连接您的 iPhone…</string>
     <string name="cp_stage_reconnecting">正在重新连接您的 iPhone…</string>

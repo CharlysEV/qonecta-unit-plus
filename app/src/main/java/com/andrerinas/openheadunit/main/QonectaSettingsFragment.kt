@@ -1048,6 +1048,16 @@ class QonectaSettingsFragment : Fragment() {
             addDivider(card)
             addSwitchRow(
                 card,
+                title = getString(R.string.qu_plus_set_rail_always_title),
+                subtitle = getString(R.string.qu_plus_set_rail_always_desc),
+                checked = settings.railAlwaysVisible,
+            ) { next ->
+                settings.railAlwaysVisible = next
+                flashSaved()
+            }
+            addDivider(card)
+            addSwitchRow(
+                card,
                 title = getString(R.string.qu_plus_set_hide_driving_title),
                 subtitle = getString(R.string.qu_plus_set_hide_driving_desc),
                 checked = settings.autoHideLeisureWhileDriving,

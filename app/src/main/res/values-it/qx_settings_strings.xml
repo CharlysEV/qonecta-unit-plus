@@ -174,4 +174,12 @@
     <string name="qx_hex_hint">#0D1B2A (vuoto = tema predefinito)</string>
     <string name="qx_tdt_default">TDTChannels Spagna (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">Quest\'auto non offre la schermata del permesso «Mostra sopra altre app». All\'avvio dell\'auto, Unit+ mostrerà invece una notifica per aprirsi.</string>
+    <string name="qx_car_review">🛡️ Controllo dell\'auto</string>
+    <string name="qx_car_review_desc">Whitelist, pacchetti e sonda; segnala cosa è cambiato dopo un aggiornamento OTA (sola lettura)</string>
+    <string name="qx_car_review_running">Controllo dell\'auto… (fino a un minuto)</string>
+    <string name="qx_car_review_failed">Il controllo non è riuscito: %1$s</string>
+    <string name="qx_car_review_timeout">Il controllo ha impiegato troppo ed è stato fermato. Riprova.</string>
+    <string name="qx_car_review_saved_usb">Salvato sulla chiavetta USB:\n%1$s</string>
+    <string name="qx_car_review_saved_internal">Nessuna chiavetta USB. Salvato nella memoria interna:\n%1$s</string>
+    <string name="qx_car_review_save_failed">Impossibile salvare il rapporto: %1$s</string>
 </resources>

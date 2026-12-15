@@ -187,6 +187,10 @@
     <string name="qu_plus_nav_home">Haus</string>
     <string name="qu_plus_nav_split">Teilen</string>
     <string name="qu_plus_nav_swap">Tausch</string>
+    <string name="qu_plus_nav_exit">Beenden</string>
+    <string name="qu_plus_set_rail_always_title">Seitenleiste immer sichtbar</string>
+    <string name="qu_plus_set_rail_always_desc">Aus: Bei Android Auto oder CarPlay im Vollbild wird die Leiste ausgeblendet; eine kleine Lasche am Rand holt sie jederzeit zurück.</string>
+    <string name="qu_plus_rail_show">Seitenleiste anzeigen</string>
     <string name="qu_plus_nav_share" formatted="true">Aufteilung %1$s</string>
     <string name="qu_plus_tab_route">Route</string>
     <string name="qu_plus_tab_instruments">Instrumente</string>

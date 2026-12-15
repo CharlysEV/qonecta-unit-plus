@@ -51,6 +51,8 @@ class ExtendedProjectionHost(
     private val onStageLayoutChanged: ((leftMarginPx: Int, rightMarginPx: Int, splitActive: Boolean) -> Unit)? = null,
     /** Taps the Android Auto screen at container coordinates (used to open Maps' route card). */
     private val onTapAa: ((Float, Float) -> Unit)? = null,
+    /** Opens the host's "leave" menu from the rail's exit button; null = no button (forum #187). */
+    private val onExit: (() -> Unit)? = null,
 ) : ExtendedMarginsController.Listener, DriverSideRailView.Callbacks {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -58,6 +60,10 @@ class ExtendedProjectionHost(
     private val context: android.content.Context = PanelContext.themed(container.context)
 
     private var railView: DriverSideRailView? = null
+    /** The tab at the edge that brings the hidden bar back ("bar always visible" off). */
+    private var railHandle: android.widget.TextView? = null
+    /** The hidden bar, shown on top of the projection after a tap on [railHandle]. */
+    private var railPeek = false
     private var shellView: ExtendedShellView? = null
     private var routeOverlayView: ActiveRouteOverlayView? = null
     private var themeWatcher: PanelThemeWatcher? = null
@@ -103,6 +109,47 @@ class ExtendedProjectionHost(
     private var lowSocFetching = false
     private var lowSocFetchFailed = false
     private var lowSocLastSoc = Double.NaN
+
+    /**
+     * "Bar always visible" off: Android Auto or CarPlay keep the whole width (no margin for the bar)
+     * whenever the screen is not split, so opening and closing the panel never makes them redraw.
+     */
+    private val projectionKeepsFullWidth: Boolean
+        get() = RailHidePolicy.fullWidth(isExtendedActive, settings.railAlwaysVisible, isSplitActive)
+
+    /** The bar is away right now: full-screen Android Auto or CarPlay with "bar always visible" off. */
+    private val railHiddenNow: Boolean
+        get() = RailHidePolicy.hidden(
+            isExtendedActive, settings.railAlwaysVisible, isSplitActive, activeTab == DriverSideRailView.Tab.AUTO,
+        )
+
+    /**
+     * The width CarPlay's split view is worked out from, for a canvas [canvasW] wide. With the bar hidden
+     * the canvas has the whole screen, but the split view brings the bar back and has that much less.
+     */
+    fun splitBaseWidthPx(canvasW: Int): Int =
+        if (settings.extendedMode && !settings.railAlwaysVisible) {
+            (canvasW - (geometry?.compactRailPx ?: 0)).coerceAtLeast(1)
+        } else {
+            canvasW
+        }
+
+    private val railPeekEndRunnable = Runnable { endRailPeek() }
+
+    private fun endRailPeek() {
+        mainHandler.removeCallbacks(railPeekEndRunnable)
+        if (!railPeek) return
+        railPeek = false
+        railExpandedOnAuto = false
+        applyLayoutViews()
+    }
+
+    private fun startRailPeek() {
+        railPeek = true
+        mainHandler.removeCallbacks(railPeekEndRunnable)
+        mainHandler.postDelayed(railPeekEndRunnable, AUTO_COLLAPSE_MS)
+        applyLayoutViews()
+    }
 
     private val autoCollapseRunnable = Runnable {
         if (activeTab == DriverSideRailView.Tab.AUTO && !splitMode && railExpandedOnAuto) {
@@ -150,7 +197,8 @@ class ExtendedProjectionHost(
                 splitMode = false
                 recompute("split-disabled-in-settings")
             } else {
-                applyLayoutViews()
+                // Also "bar always visible", which changes the room Android Auto gets.
+                recompute("rail-config")
             }
         }
 
@@ -211,12 +259,26 @@ class ExtendedProjectionHost(
             visibility = View.GONE
             callbacks = this@ExtendedProjectionHost
             applyVisibilityFromSettings(settings)
+            setExitVisible(onExit != null)
         }
         container.addView(
             rail,
             FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, railGravity()),
         )
         railView = rail
+
+        val handle = android.widget.TextView(context).apply {
+            visibility = View.GONE
+            text = if (settings.rightHandDrive) "‹" else "›"
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            contentDescription = context.getString(R.string.qu_plus_rail_show)
+            isClickable = true
+            setOnClickListener { startRailPeek() }
+        }
+        container.addView(handle, FrameLayout.LayoutParams(0, 0, railGravity() or Gravity.CENTER_VERTICAL))
+        railHandle = handle
 
         val routeOverlay = ActiveRouteOverlayView(context).apply {
             visibility = View.GONE
@@ -554,6 +616,7 @@ class ExtendedProjectionHost(
     }
 
     fun onAaTouchDown() {
+        if (railPeek) endRailPeek()
         if (activeTab == DriverSideRailView.Tab.AUTO && !splitMode && railExpandedOnAuto) {
             railExpandedOnAuto = false
             mainHandler.removeCallbacks(autoCollapseRunnable)
@@ -575,6 +638,10 @@ class ExtendedProjectionHost(
             onSelectTab(DriverSideRailView.Tab.AUTO)
             return true
         }
+        if (railPeek) {
+            endRailPeek()
+            return true
+        }
         if (railExpandedOnAuto) {
             railExpandedOnAuto = false
             mainHandler.removeCallbacks(autoCollapseRunnable)
@@ -586,7 +653,7 @@ class ExtendedProjectionHost(
 
     fun aaTouchOffsetX(): Float {
         val g = geometry ?: return 0f
-        if (!isExtendedActive) return 0f
+        if (!isExtendedActive || projectionKeepsFullWidth) return 0f
         if (splitMode) {
             val sp = g.split(splitSwapped, splitShare)
             if (sp.available) return sp.aaShiftX.toFloat()
@@ -670,6 +737,11 @@ class ExtendedProjectionHost(
         if (railExpandedOnAuto) {
             mainHandler.postDelayed(autoCollapseRunnable, AUTO_COLLAPSE_MS)
         }
+        if (railPeek) {
+            // The driver is using the bar: give it its time again before it goes away.
+            mainHandler.removeCallbacks(railPeekEndRunnable)
+            mainHandler.postDelayed(railPeekEndRunnable, AUTO_COLLAPSE_MS)
+        }
         applyLayoutViews()
     }
 
@@ -679,6 +751,10 @@ class ExtendedProjectionHost(
         if (PanelLook.nightPanelOn && shell.visibility != View.VISIBLE) {
             android.widget.Toast.makeText(context, context.getString(R.string.qy_night_panel_toast), android.widget.Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onExitProjection() {
+        onExit?.invoke()
     }
 
     override fun onOpenSettings() {
@@ -743,11 +819,13 @@ class ExtendedProjectionHost(
         val sp = if (on && splitMode) g.split(splitSwapped, splitShare) else null
         val margins = when {
             sp != null && sp.available -> sp.aaMargins
+            projectionKeepsFullWidth -> g.full
             on -> g.margins(true)
             else -> g.full
         }
         val label = when {
             sp != null && sp.available -> "split 50/50 · AA ${sp.aaVideoW}px"
+            projectionKeepsFullWidth -> "barra oculta · pantalla completa"
             on -> "rail ${g.compactRailPx}px · AA ${g.aaVideoW}px"
             else -> "pantalla completa"
         }
@@ -761,7 +839,10 @@ class ExtendedProjectionHost(
         val shell = shellView
 
         if (!active || g == null) {
+            railPeek = false
+            mainHandler.removeCallbacks(railPeekEndRunnable)
             rail?.visibility = View.GONE
+            railHandle?.visibility = View.GONE
             shell?.visibility = View.GONE
             shell?.setHostVisible(false)
             if (onStageLayoutChanged != null) {
@@ -782,9 +863,17 @@ class ExtendedProjectionHost(
         val expanded = if (showFullPanel) !(railCollapsedOnPanel && !effectiveTvFs) else (!inSplit && railExpandedOnAuto)
         val railWidth = if (expanded) g.expandedRailPx else g.compactRailPx
         val grav = railGravity()
+        // "Bar always visible" off: away over the projection, back on top of it while it is peeked.
+        val hidden = railHiddenNow && !effectiveTvFs
+        val fullWidth = projectionKeepsFullWidth && !effectiveTvFs
+        if (!hidden && railPeek) {
+            railPeek = false
+            mainHandler.removeCallbacks(railPeekEndRunnable)
+        }
+        layoutRailHandle(show = hidden && !railPeek, g = g)
 
         if (rail != null) {
-            if (effectiveTvFs) {
+            if (effectiveTvFs || (hidden && !railPeek)) {
                 if (rail.visibility != View.GONE) rail.visibility = View.GONE
             } else {
                 val lp = rail.layoutParams as FrameLayout.LayoutParams
@@ -840,17 +929,53 @@ class ExtendedProjectionHost(
         }
 
         if (onStageLayoutChanged != null) {
-            val (leftStageM, rightStageM) = computeStageMargins(g, inSplit, splitSwapped, effectiveTvFs, splitShare)
+            val (leftStageM, rightStageM) =
+                if (fullWidth) 0 to 0 else computeStageMargins(g, inSplit, splitSwapped, effectiveTvFs, splitShare)
             onStageLayoutChanged.invoke(leftStageM, rightStageM, inSplit)
         } else {
-            val shiftX = if (inSplit) sp.aaShiftX.toFloat() else g.aaShiftX.toFloat()
+            val shiftX = if (fullWidth) 0f else if (inSplit) sp.aaShiftX.toFloat() else g.aaShiftX.toFloat()
             ProjectionViewScaler.setHorizontalOffset(projectionView, shiftX)
         }
-        updateLoadingOverlayMargins(g.compactRailPx, g.railOnRight)
+        updateLoadingOverlayMargins(if (fullWidth) 0 else g.compactRailPx, g.railOnRight)
         updateRouteOverlayVisibilityAndBounds()
         updateLowSocBounds()
         bringOverlaysToFront()
         updateFreshnessTicker()
+    }
+
+    /** The tab that brings the hidden bar back: small, see-through, half way up the driver's edge. */
+    private fun layoutRailHandle(show: Boolean, g: DriverRailLayout.Result) {
+        val handle = railHandle ?: return
+        if (!show) {
+            if (handle.visibility != View.GONE) handle.visibility = View.GONE
+            return
+        }
+        val sf = PanelScale.factor(context)
+        val w = (26 * sf).roundToInt()
+        val h = (104 * sf).roundToInt()
+        val grav = (if (g.railOnRight) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
+        val lp = handle.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != w || lp.height != h || lp.gravity != grav) {
+            lp.width = w
+            lp.height = h
+            lp.gravity = grav
+            handle.layoutParams = lp
+            val r = 14 * sf
+            handle.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xB3101824.toInt())
+                setStroke((1 * sf).roundToInt().coerceAtLeast(1), 0x55FFFFFF)
+                // Rounded on the side that faces the picture, flat against the edge of the screen.
+                cornerRadii = if (g.railOnRight) {
+                    floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+                } else {
+                    floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+                }
+            }
+            handle.text = if (g.railOnRight) "‹" else "›"
+            handle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 34 * sf)
+        }
+        if (handle.visibility != View.VISIBLE) handle.visibility = View.VISIBLE
+        handle.bringToFront()
     }
 
     private fun updateLoadingOverlayMargins(railPx: Int, railRight: Boolean) {
@@ -883,7 +1008,7 @@ class ExtendedProjectionHost(
         }
 
         val sf = PanelScale.factor(context)
-        val railPad = if (isExtendedActive && g != null) g.compactRailPx else 0
+        val railPad = if (isExtendedActive && g != null && !projectionKeepsFullWidth) g.compactRailPx else 0
         val edgePad = overlayEdgePadPx(sf)
 
         val paneMinX: Int
@@ -1175,7 +1300,7 @@ class ExtendedProjectionHost(
         val g = geometry
         val sf = PanelScale.factor(context)
         val edgePad = overlayEdgePadPx(sf)
-        val railPad = if (isExtendedActive && g != null) g.compactRailPx else 0
+        val railPad = if (isExtendedActive && g != null && !projectionKeepsFullWidth) g.compactRailPx else 0
         val paneMinX: Int
         val paneMaxX: Int
         if (isExtendedActive && g != null && splitMode && g.split(splitSwapped, splitShare).available) {
@@ -1263,7 +1388,7 @@ class ExtendedProjectionHost(
         val g = geometry
         val sf = PanelScale.factor(context)
         val edgePad = overlayEdgePadPx(sf)
-        val railPad = if (isExtendedActive && g != null) g.compactRailPx else 0
+        val railPad = if (isExtendedActive && g != null && !projectionKeepsFullWidth) g.compactRailPx else 0
         val paneMaxX = if (isExtendedActive && g != null && splitMode && g.split(splitSwapped, splitShare).available) {
             val sp = g.split(splitSwapped, splitShare)
             val aaOnLeft = sp.panelLeftMarginPx > sp.panelRightMarginPx
@@ -1290,6 +1415,7 @@ class ExtendedProjectionHost(
         lowSocView?.bringToFront()
         mapsReadBtn?.bringToFront()
         railView?.bringToFront()
+        railHandle?.takeIf { it.visibility == View.VISIBLE }?.bringToFront()
     }
 
     private fun railGravity(): Int = if (settings.rightHandDrive) Gravity.END else Gravity.START

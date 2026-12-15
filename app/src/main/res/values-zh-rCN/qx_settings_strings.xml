@@ -174,4 +174,12 @@
     <string name="qx_hex_hint">#0D1B2A(留空 = 默认主题)</string>
     <string name="qx_tdt_default">TDTChannels 西班牙 (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">此车机未提供“显示在其他应用上层”权限页面。车辆启动时,Unit+ 会改为显示一条通知来打开自己。</string>
+    <string name="qx_car_review">🛡️ 车辆检查</string>
+    <string name="qx_car_review_desc">白名单、软件包和车辆探针;提示 OTA 更新后发生了哪些变化(只读)</string>
+    <string name="qx_car_review_running">正在检查车辆…(最多一分钟)</string>
+    <string name="qx_car_review_failed">检查失败:%1$s</string>
+    <string name="qx_car_review_timeout">检查耗时过长,已停止。请重试。</string>
+    <string name="qx_car_review_saved_usb">已保存到 U 盘:\n%1$s</string>
+    <string name="qx_car_review_saved_internal">未找到 U 盘。已保存到内部存储:\n%1$s</string>
+    <string name="qx_car_review_save_failed">无法保存报告:%1$s</string>
 </resources>

@@ -46,6 +46,8 @@ class DriverSideRailView(
         fun onCycleSplitShare() = Unit
         /** Long press on ⚙: Night Panel on/off. */
         fun onToggleNightPanel() = Unit
+        /** The exit button: leave the projection (only shown where [setExitVisible] turned it on). */
+        fun onExitProjection() = Unit
     }
 
     var callbacks: Callbacks? = null
@@ -61,6 +63,7 @@ class DriverSideRailView(
     private val shareRow: NavItemRow
     private var splitSharePct: Int = SplitShare.EVEN
     private val settingsRow: NavItemRow
+    private val exitRow: NavItemRow
     private val expandRow: NavItemRow
     private val footerBadge: TextView
 
@@ -200,6 +203,14 @@ class DriverSideRailView(
             callbacks?.onToggleNightPanel()
             true
         }
+        // Leaving Android Auto used to be only the back key or a two-finger swipe, which nobody
+        // finds: a button in plain sight (forum #187). Hidden unless the host can leave.
+        exitRow = NavItemRow(
+            context = context,
+            iconId = PanelIcons.ID_EXIT,
+            label = context.getString(R.string.qu_plus_nav_exit),
+            onClick = { callbacks?.onExitProjection() },
+        ).apply { root.visibility = View.GONE }
         expandRow = NavItemRow(
             context = context,
             iconId = PanelIcons.ID_EXPAND,
@@ -217,6 +228,9 @@ class DriverSideRailView(
             bottomMargin = u(4)
         })
         contentCol.addView(settingsRow.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = u(4)
+        })
+        contentCol.addView(exitRow.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = u(4)
         })
         contentCol.addView(expandRow.root, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -360,6 +374,14 @@ class DriverSideRailView(
         lastSnapshot?.let { updateTelemetry(it) }
     }
 
+    /** Shows the exit button; only a host that can leave the projection turns it on. */
+    fun setExitVisible(visible: Boolean) {
+        val target = if (visible) View.VISIBLE else View.GONE
+        if (exitRow.root.visibility != target) {
+            exitRow.root.visibility = target
+        }
+    }
+
     fun setExpandVisible(visible: Boolean) {
         val target = if (visible) View.VISIBLE else View.GONE
         if (expandRow.root.visibility != target) {
@@ -430,6 +452,7 @@ class DriverSideRailView(
         shareRow.setLabel(context.getString(R.string.qu_plus_nav_share, SplitShare.label(splitSharePct)))
         shareRow.apply(selected = false, expanded = isExpanded, panelRight = panelRight)
         settingsRow.apply(selected = currentTab == Tab.SETTINGS, expanded = isExpanded, panelRight = panelRight)
+        exitRow.apply(selected = false, expanded = isExpanded, panelRight = panelRight)
         expandRow.setIconId(if (isExpanded) PanelIcons.ID_COLLAPSE else PanelIcons.ID_EXPAND)
         expandRow.apply(selected = false, expanded = isExpanded, panelRight = panelRight)
     }

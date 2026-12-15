@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import com.shilapi.xcertplay.airplay.AirPlayConfig
@@ -106,6 +107,7 @@ sealed class CarPlayStatus {
     data object WirelessActive : CarPlayStatus()
     data object DiscoveringIphone : CarPlayStatus()
     data object WaitingForIphone : CarPlayStatus()
+    data object IphoneUsbUnstable : CarPlayStatus()
     data object RequestingIphonePermission : CarPlayStatus()
     data object WaitingForReenumeration : CarPlayStatus()
     data object SelectingConfiguration : CarPlayStatus()
@@ -217,6 +219,7 @@ class CarPlayController(
     private var reenumerationAttempts = 0
     /** The iPhone (USB device name) whose permission dialog is up, see [IphonePermissionGate]. */
     private var pendingIphonePermission: String? = null
+    private var iphoneAskedAtMillis = 0L
     private var lastReportedStatus: CarPlayStatus? = null
     private var mfiResetLogged = false
 
@@ -1276,7 +1279,7 @@ class CarPlayController(
         } else {
             debugLog(
                 "wired iPhone discovered vid=0x${device.vendorId.toString(16)} " +
-                    "pid=0x${device.productId.toString(16)}",
+                    "pid=0x${device.productId.toString(16)} ${describeIphoneUsb(device)}",
             )
             availabilityPollGeneration.incrementAndGet()
             requestIphonePermission(device)
@@ -1303,6 +1306,7 @@ class CarPlayController(
                 is IphoneUsbHost.PermissionRequest.Requested -> {
                     debugLog("wired iPhone USB permission requested for ${device.deviceName} phase=$phase")
                     pendingIphonePermission = device.deviceName
+                    iphoneAskedAtMillis = SystemClock.elapsedRealtime()
                     permissionGrant.set(false)
                     onStatus(CarPlayStatus.RequestingIphonePermission)
                     pollIphonePermission(device)
@@ -1320,6 +1324,7 @@ class CarPlayController(
                 if (!permissionGrant.compareAndSet(false, true)) return
                 debugLog("wired iPhone USB permission granted for ${result.device.deviceName}")
                 pendingIphonePermission = null
+                iphoneQuickDrops.clear()
                 permissionPollGeneration++
                 when (phase) {
                     Phase.REENUMERATION, Phase.IPHONE -> {
@@ -1430,7 +1435,7 @@ class CarPlayController(
         val currentPhase = phase
         debugLog(
             "wired iPhone detached vid=0x${device.vendorId.toString(16)} " +
-                "pid=0x${device.productId.toString(16)} phase=$currentPhase",
+                "pid=0x${device.productId.toString(16)} name=${device.deviceName} phase=$currentPhase",
         )
         // Offload blocking socket/VPN/NCM teardown off the Main thread (BroadcastReceiver) to prevent ANR.
         if (currentPhase == Phase.DATAPATHS || currentPhase == Phase.CONTROL) {
@@ -1443,11 +1448,37 @@ class CarPlayController(
                 closeBestEffort("detached VPN/NCM") { activeVpn?.detach() }
             }, "CarPlay-UsbDetach").start()
         } else if (currentPhase == Phase.IPHONE) {
-            onStatus(CarPlayStatus.WaitingForIphone)
+            // An iPhone that leaves the bus while Android's dialog is up takes the dialog with it,
+            // and both come back a moment later. After a couple of rounds say so, instead of asking
+            // for a cable that is already plugged in (forum #161).
+            val now = SystemClock.elapsedRealtime()
+            if (device.deviceName == pendingIphonePermission && IphonePermissionGate.quickDrop(iphoneAskedAtMillis, now)) {
+                iphoneQuickDrops.add(now)
+                iphoneQuickDrops.removeAll { now - it > IphonePermissionGate.DROP_WINDOW_MILLIS }
+                debugLog(
+                    "wired iPhone left the USB bus ${now - iphoneAskedAtMillis} ms after the permission request " +
+                        "(quick drops=${iphoneQuickDrops.size})",
+                )
+            }
+            if (IphonePermissionGate.unstable(iphoneQuickDrops, now)) {
+                onStatus(CarPlayStatus.IphoneUsbUnstable)
+            } else {
+                onStatus(CarPlayStatus.WaitingForIphone)
+            }
         }
     }
 
+    private fun describeIphoneUsb(device: UsbDevice): String =
+        "name=${device.deviceName} configs=${device.configurationCount} interfaces=${device.interfaceCount} " +
+            "hasPermission=${usbManager.hasPermission(device)}"
+
     private fun onIphoneAttached(device: UsbDevice) {
+        if (!closed && config.transport == CarPlayTransport.WIRED) {
+            debugLog(
+                "wired iPhone attached vid=0x${device.vendorId.toString(16)} " +
+                    "pid=0x${device.productId.toString(16)} ${describeIphoneUsb(device)} phase=$phase",
+            )
+        }
         when (phase) {
             Phase.REENUMERATION, Phase.IPHONE -> {
                 availabilityPollGeneration.incrementAndGet()
@@ -2088,6 +2119,8 @@ class CarPlayController(
             "STEP usb/discover: searching for an iPhone USB device"
         CarPlayStatus.WaitingForIphone ->
             "STEP usb/wait: iPhone USB device not present; polling"
+        CarPlayStatus.IphoneUsbUnstable ->
+            "STEP usb/unstable: the iPhone keeps leaving the USB bus before the permission is answered"
         CarPlayStatus.RequestingIphonePermission ->
             "STEP usb/permission: requesting USB access to the iPhone"
         CarPlayStatus.WaitingForReenumeration ->
@@ -2127,5 +2160,12 @@ class CarPlayController(
         private const val EXECUTOR_CLOSE_TIMEOUT_MILLIS = 2_000L
         private const val ADAPTER_ADDRESS_PLACEHOLDER = "02:00:00:00:00:00"
         private val BLUETOOTH_ADDRESS = Regex("^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
+
+        /**
+         * When the iPhone left right after being asked for permission. Kept across controllers:
+         * each tap on "connect" makes a new one, and the driver taps while this is happening.
+         * Main thread only (USB broadcasts).
+         */
+        private val iphoneQuickDrops = ArrayList<Long>()
     }
 }

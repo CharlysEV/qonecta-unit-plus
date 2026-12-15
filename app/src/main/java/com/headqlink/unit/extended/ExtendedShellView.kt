@@ -100,6 +100,7 @@ class ExtendedShellView(
         }
         if (activeTab != target) closeLabOverlay()
         pauseCurrentIfNeeded()
+        if (themeStaleTab != null && themeStaleTab != target) rebuildStaleTab()
         activeTab = target
         ensureCreated(target)
         syncVisibilityAndLifecycle()
@@ -217,14 +218,51 @@ class ExtendedShellView(
         }
     }
 
+    /**
+     * The tab whose view still has the colours of the previous theme: it had a page, a channel or a
+     * game on screen when the theme changed, and is rebuilt once the driver leaves it (#189).
+     */
+    private var themeStaleTab: DriverSideRailView.Tab? = null
+
+    /**
+     * The view on screen that must survive a change of theme: an open web page, a TV channel or a
+     * game. Rebuilding it reloaded the page (a video started again each time the car went from day to
+     * night, forum #189) and lost the game. Null when nothing of that kind is showing.
+     */
+    private fun liveViewOnScreen(): View? {
+        if (!hostVisible) return null
+        return when (activeTab) {
+            DriverSideRailView.Tab.WEB -> webView?.takeIf { it.hasOpenPage }
+            DriverSideRailView.Tab.TV -> tvView?.takeIf { it.hasActiveChannel }
+            DriverSideRailView.Tab.GAMES -> gamesView
+            else -> null
+        }
+    }
+
+    /** Rebuilds the view kept through a change of theme, now that it can be thrown away. */
+    private fun rebuildStaleTab() {
+        val tab = themeStaleTab ?: return
+        themeStaleTab = null
+        when (tab) {
+            DriverSideRailView.Tab.WEB -> webView?.let { removeView(it); it.destroy(); webView = null }
+            DriverSideRailView.Tab.TV -> tvView?.let { removeView(it); it.destroy(); tvView = null }
+            DriverSideRailView.Tab.GAMES -> gamesView?.let { removeView(it); it.destroy(); gamesView = null }
+            else -> Unit
+        }
+    }
+
     /** Reconstruye las vistas activas tras un cambio entre tema Oscuro y Día. */
     fun rebuildForTheme() {
         val wasVisible = hostVisible
         val tab = activeTab
         val carSub = carHubView?.currentTab
+        val keep = liveViewOnScreen()
         setBackgroundColor(PanelFormat.BG)
-        destroy()
-        removeAllViews()
+        destroyViews(keep)
+        for (i in childCount - 1 downTo 0) {
+            if (getChildAt(i) !== keep) removeViewAt(i)
+        }
+        themeStaleTab = if (keep != null) tab else null
         nightPanelView = null
         hostVisible = wasVisible
         activeTab = tab
@@ -238,13 +276,18 @@ class ExtendedShellView(
     }
 
     fun destroy() {
+        themeStaleTab = null
+        destroyViews(keep = null)
+    }
+
+    private fun destroyViews(keep: View?) {
         hostVisible = false
         closeLabOverlay()
         carHubView?.destroy(); carHubView = null
         radioView?.destroy(); radioView = null
-        tvView?.destroy(); tvView = null
-        webView?.destroy(); webView = null
-        gamesView?.destroy(); gamesView = null
+        if (tvView !== keep) { tvView?.destroy(); tvView = null }
+        if (webView !== keep) { webView?.destroy(); webView = null }
+        if (gamesView !== keep) { gamesView?.destroy(); gamesView = null }
         karaokeView?.destroy(); karaokeView = null
         guideView?.destroy(); guideView = null
         homeView?.destroy(); homeView = null
@@ -282,6 +325,13 @@ class ExtendedShellView(
             DriverSideRailView.Tab.WEB -> {
                 webView ?: PlusWebView(context, settings, onTvTrueFullscreenChanged).also {
                     it.setCompactMode(compactMode)
+                    it.onReturnedHome = {
+                        // The page kept through a change of theme is closed: repaint the tab now (#189).
+                        if (themeStaleTab == DriverSideRailView.Tab.WEB && activeTab == DriverSideRailView.Tab.WEB) {
+                            rebuildStaleTab()
+                            syncVisibilityAndLifecycle()
+                        }
+                    }
                     webView = it
                     addView(it, match)
                 }

@@ -328,7 +328,7 @@
     <string name="key_media_prev">Previous Track</string>
     <string name="key_search">Voice Command</string>
     <string name="key_double_press_assistant">Voice Command – double press</string>
-    <string name="key_double_press_hint">Press once the key to use (for example the wheel click). Pressing it twice quickly opens the voice assistant; a single press keeps its usual job, about 0.3 s later.</string>
+    <string name="key_double_press_hint">Press once the key to use (for example the wheel click). Pressing it twice quickly opens the voice assistant; a single press keeps its usual job, about 0.5 s later.</string>
     <string name="key_call">Phone (Accept)</string>
     <string name="key_endcall">End Call (Decline)</string>
     <string name="key_music">Music</string>

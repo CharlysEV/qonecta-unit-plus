@@ -174,4 +174,12 @@
     <string name="qx_hex_hint">#0D1B2A (leer = Standarddesign)</string>
     <string name="qx_tdt_default">TDTChannels Spanien (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">Dieses Auto bietet den Berechtigungsbildschirm „Über anderen Apps anzeigen“ nicht an. Beim Start des Autos zeigt Unit+ stattdessen eine Benachrichtigung zum Öffnen.</string>
+    <string name="qx_car_review">🛡️ Fahrzeugprüfung</string>
+    <string name="qx_car_review_desc">Whitelists, Pakete und Fahrzeugsonde; zeigt, was sich nach einem OTA-Update geändert hat (nur lesen)</string>
+    <string name="qx_car_review_running">Auto wird geprüft… (bis zu einer Minute)</string>
+    <string name="qx_car_review_failed">Prüfung fehlgeschlagen: %1$s</string>
+    <string name="qx_car_review_timeout">Die Prüfung hat zu lange gedauert und wurde gestoppt. Bitte erneut versuchen.</string>
+    <string name="qx_car_review_saved_usb">Auf dem USB-Stick gespeichert:\n%1$s</string>
+    <string name="qx_car_review_saved_internal">Kein USB-Stick gefunden. Im internen Speicher gespeichert:\n%1$s</string>
+    <string name="qx_car_review_save_failed">Bericht konnte nicht gespeichert werden: %1$s</string>
 </resources>

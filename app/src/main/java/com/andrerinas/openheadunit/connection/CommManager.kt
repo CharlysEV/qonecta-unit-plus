@@ -654,7 +654,7 @@ class CommManager(
         // The key picked for "double press = voice assistant" (forum #180) may be a proprietary one
         // with no single-press action: it still has to reach the double-press detector below.
         val doublePressKey = settings.doublePressAssistantKey
-        val isDoublePressTrigger = doublePressKey != KeyEvent.KEYCODE_UNKNOWN && keyCode == doublePressKey
+        val isDoublePressTrigger = DoublePressPolicy.isTrigger(keyCode, doublePressKey)
         val unmappedProprietary = keyCode >= 1000 && logicalCode == keyCode
         if (unmappedProprietary && !isDoublePressTrigger) {
             AppLog.v("CommManager: Ignoring unmapped proprietary key $keyCode")
@@ -672,12 +672,18 @@ class CommManager(
         // 3. Routing: a media button the head unit's own Bluetooth side is already acting on must
         // not be sent again, or one press performs the action twice. See MediaKeyRoutingPolicy.
         // Only media keys can be held back, so nothing else pays for the Bluetooth probe.
+        // The double-press key is still watched when its single press stays with the car's Bluetooth:
+        // leaving here made its double press impossible with that routing (forum #180).
+        var singlePressToPhone = true
         if (isMedia) {
             val routing = settings.mediaKeyRouting
             if (!MediaKeyRoutingPolicy.shouldForward(routing, true, btMediaLinkForKeys())) {
-                AppLog.v("CommManager: Not sending media key $logicalCode to Android Auto " +
-                        "(routing=$routing, src=$source)")
-                return
+                if (!isDoublePressTrigger) {
+                    AppLog.v("CommManager: Not sending media key $logicalCode to Android Auto " +
+                            "(routing=$routing, src=$source)")
+                    return
+                }
+                singlePressToPhone = false
             }
         }
 
@@ -696,13 +702,20 @@ class CommManager(
         keyStates[logicalCode] = decision.state
 
         if (!decision.forward) {
-            AppLog.v("CommManager: Dropping key $logicalCode (isPress=$isPress, src=$source) - ${decision.dropReason}")
+            // The double-press key is logged at INFO: a report must show what happened to each click.
+            if (isDoublePressTrigger) {
+                AppLog.i("CommManager: double-press key $keyCode dropped (isPress=$isPress, src=$source) - ${decision.dropReason}")
+            } else {
+                AppLog.v("CommManager: Dropping key $logicalCode (isPress=$isPress, src=$source) - ${decision.dropReason}")
+            }
             return
         }
 
         // 5. Double press: only the chosen key waits to see whether a second press follows.
         if (isDoublePressTrigger) {
-            onDoublePressEdge(logicalCode, !unmappedProprietary, isPress)
+            AppLog.i("CommManager: double-press key $keyCode (isPress=$isPress, src=$source, chosen=$doublePressKey, " +
+                    "phase=${doublePressState.phase})")
+            onDoublePressEdge(logicalCode, !unmappedProprietary && singlePressToPhone, isPress)
             return
         }
 
@@ -751,8 +764,10 @@ class CommManager(
                         transport.send(KeyEvent.KEYCODE_BACK, false)
                         loseFocus()
                     } else {
+                        // Held for a moment like a real key: a press and a release in the same
+                        // millisecond is something no physical button sends the phone.
                         transport.send(KeyEvent.KEYCODE_SEARCH, true)
-                        transport.send(KeyEvent.KEYCODE_SEARCH, false)
+                        doublePressHandler.postDelayed({ _transport?.send(KeyEvent.KEYCODE_SEARCH, false) }, 120L)
                     }
                 }
                 DoublePressPolicy.Output.PRESS, DoublePressPolicy.Output.RELEASE -> {

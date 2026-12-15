@@ -78,6 +78,12 @@ class PlusWebView(
     private var engineBtn: TextView? = null
 
     private var showingHome = true
+
+    /** A page is on screen (not the portal): the panel keeps this view through a change of theme (#189). */
+    val hasOpenPage: Boolean get() = !showingHome && !destroyed
+
+    /** The page was closed and the portal is back: the panel may now rebuild this view (#189). */
+    var onReturnedHome: (() -> Unit)? = null
     private var desktopMode = prefs.getBoolean(KEY_DESKTOP, false)
     private var ytQuality = prefs.getInt(KEY_YT_QUALITY, 0)
     private var pageFullscreen = false
@@ -694,6 +700,7 @@ class PlusWebView(
         webView?.onPause()
         webView?.visibility = View.GONE
         alt?.setActive(false)
+        onReturnedHome?.let { post(it) }
         alt?.view?.visibility = View.GONE
         homeGridScroll.visibility = View.VISIBLE
         progressBar.visibility = View.INVISIBLE

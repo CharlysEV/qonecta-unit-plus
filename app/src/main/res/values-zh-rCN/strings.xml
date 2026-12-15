@@ -127,7 +127,7 @@
     <string name="key_media_prev">上一曲目</string>
     <string name="key_search">语音指令</string>
     <string name="key_double_press_assistant">语音指令 – 双击</string>
-    <string name="key_double_press_hint">按一次要使用的按键（例如滚轮按下）。快速按两次将打开语音助手；单按仍保留原有功能，约 0.3 秒后生效。</string>
+    <string name="key_double_press_hint">按一次要使用的按键（例如滚轮按下）。快速按两次将打开语音助手；单按仍保留原有功能，约 0.5 秒后生效。</string>
     <string name="key_call">手机 (接听)</string>
     <string name="key_endcall">挂断 (拒绝)</string>
     <string name="key_music">音乐</string>

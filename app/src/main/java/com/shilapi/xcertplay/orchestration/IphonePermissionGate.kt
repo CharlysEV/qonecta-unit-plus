@@ -24,4 +24,24 @@ internal object IphonePermissionGate {
      */
     fun denial(pending: String?, device: String, attached: Boolean, hasPermission: Boolean, waiting: Boolean): Denial =
         if (waiting && attached && !hasPermission && pending == device) Denial.USER else Denial.STALE
+
+    /** An iPhone that leaves within this long of being asked for permission left "at once". */
+    const val QUICK_DROP_MILLIS = 10_000L
+
+    /** How far back the quick drops are counted. */
+    const val DROP_WINDOW_MILLIS = 60_000L
+
+    /** Quick drops in [DROP_WINDOW_MILLIS] that mean the iPhone is not staying on the USB bus. */
+    const val DROPS_BEFORE_WARNING = 2
+
+    /** Whether an iPhone asked at [askedAt] and gone at [now] left before anyone could answer. */
+    fun quickDrop(askedAt: Long, now: Long): Boolean = askedAt > 0L && now - askedAt in 0..QUICK_DROP_MILLIS
+
+    /**
+     * Whether the iPhone keeps leaving the USB bus while Android's dialog is up, given the times of
+     * its quick [drops]. The system closes the dialog with it, so the driver sees a window that
+     * comes and goes and cannot answer it (forum #161).
+     */
+    fun unstable(drops: List<Long>, now: Long): Boolean =
+        drops.count { now - it in 0..DROP_WINDOW_MILLIS } >= DROPS_BEFORE_WARNING
 }

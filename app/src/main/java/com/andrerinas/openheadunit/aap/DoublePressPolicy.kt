@@ -6,7 +6,7 @@ package com.andrerinas.openheadunit.aap
  *
  * Only the key the user picked as the double-press trigger goes through here, so every other key
  * keeps reaching the phone with no delay at all. For that one key a single press reaches the phone
- * [WINDOW_MS] after it is released, as a press and a release; a key held longer than [WINDOW_MS] is
+ * [GAP_MS] after it is released, as a press and a release; a key held longer than [WINDOW_MS] is
  * forwarded as soon as that is known, so long presses keep working.
  *
  * Pure: the caller keeps the [State], feeds it the deduplicated key edges and calls [onTimer] at
@@ -14,8 +14,33 @@ package com.andrerinas.openheadunit.aap
  */
 object DoublePressPolicy {
 
-    /** Gap allowed between the two presses, and how long a first press may be held. */
+    /** How long a first press may be held and still be the first half of a double press. */
     const val WINDOW_MS = 320L
+
+    /**
+     * Gap allowed between the release of the first press and the second press. The car's media
+     * routes deliver a click as a press and a release at the same instant, so there this is the whole
+     * time between the two clicks: the 320 ms it used to be was shorter than a relaxed double click
+     * of the wheel, which then counted as two single presses (forum #180).
+     */
+    const val GAP_MS = 500L
+
+    /**
+     * One button on the wheel, several key codes: the C10 hands its click to the media session as
+     * pause() and, on the next click, play(), and other routes send PLAY_PAUSE or HEADSETHOOK. A
+     * double click therefore arrives as two different codes, and must still count as one key.
+     */
+    private val PLAY_PAUSE_FAMILY = setOf(
+        85,  // KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        79,  // KeyEvent.KEYCODE_HEADSETHOOK
+        126, // KeyEvent.KEYCODE_MEDIA_PLAY
+        127, // KeyEvent.KEYCODE_MEDIA_PAUSE
+    )
+
+    /** Whether [keyCode] is the key the user chose ([chosenKey], 0 = none) or its play/pause twin. */
+    fun isTrigger(keyCode: Int, chosenKey: Int): Boolean =
+        chosenKey != 0 &&
+            (keyCode == chosenKey || (keyCode in PLAY_PAUSE_FAMILY && chosenKey in PLAY_PAUSE_FAMILY))
 
     /**
      * Duplicate window [KeyDebouncePolicy] uses for this key instead of its 300 ms, which would drop
@@ -43,7 +68,7 @@ object DoublePressPolicy {
             if (isPress) firstPress(now) else Result(state) // stray release: nothing held
         Phase.FIRST_HELD ->
             if (isPress) Result(state, timerAt = state.deadline) // repeat of the held press
-            else Result(State(Phase.WAITING_SECOND, now + WINDOW_MS), timerAt = now + WINDOW_MS)
+            else Result(State(Phase.WAITING_SECOND, now + GAP_MS), timerAt = now + GAP_MS)
         Phase.WAITING_SECOND ->
             when {
                 !isPress -> Result(state, timerAt = state.deadline)

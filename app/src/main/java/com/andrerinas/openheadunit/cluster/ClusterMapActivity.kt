@@ -155,6 +155,7 @@ class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
             edgeFade?.let { f ->
                 f.translationX = sv.translationX
                 f.translationY = sv.translationY
+                f.invalidate()
                 f.visibility = if (settings?.clusterSoftEdges != false) View.VISIBLE else View.GONE
             }
         }

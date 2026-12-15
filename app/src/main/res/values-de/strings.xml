@@ -153,7 +153,7 @@
     <string name="key_media_prev">Vorheriger Titel</string>
     <string name="key_search">Sprachbefehl</string>
     <string name="key_double_press_assistant">Sprachbefehl – Doppeldruck</string>
-    <string name="key_double_press_hint">Drücke einmal die gewünschte Taste (zum Beispiel den Klick des Rads). Zweimal schnell gedrückt öffnet sie den Sprachassistenten; ein einzelner Druck behält seine normale Funktion, etwa 0,3 s später.</string>
+    <string name="key_double_press_hint">Drücke einmal die gewünschte Taste (zum Beispiel den Klick des Rads). Zweimal schnell gedrückt öffnet sie den Sprachassistenten; ein einzelner Druck behält seine normale Funktion, etwa 0,5 s später.</string>
     <string name="key_call">Telefon (Annehmen)</string>
     <string name="key_endcall">Auflegen (Ablehnen)</string>
     <string name="key_music">Musik</string>
