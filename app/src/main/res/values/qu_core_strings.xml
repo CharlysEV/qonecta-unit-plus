@@ -384,6 +384,8 @@
     <string name="qu_set_usb_listen_desc">Automatically detect Android &amp; iPhone when plugged into the USB data port.</string>
     <string name="qu_set_aa_auto_last_title">Reconnect last Android Auto session</string>
     <string name="qu_set_aa_auto_last_desc">Resumes your last wireless or USB AA connection automatically.</string>
+    <string name="qu_set_aa_auto_wifi_title">Connect wireless Android Auto automatically</string>
+    <string name="qu_set_aa_auto_wifi_desc">Off, the phone stays on the car\'s Bluetooth and Android Auto only starts when you tap Connect. If the link drops, tap Connect again.</string>
     <string name="qu_set_cp_auto_title">Auto-connect Apple CarPlay</string>
     <string name="qu_set_cp_auto_desc">Connects to your selected iPhone automatically when CarPlay starts.</string>
     <string name="qu_set_dpi_btn">Adjust Android Auto DPI</string>

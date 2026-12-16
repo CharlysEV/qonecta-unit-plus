@@ -384,6 +384,8 @@
     <string name="qu_set_usb_listen_desc">Detecta automáticamente Android y iPhone al conectar el cable USB de datos.</string>
     <string name="qu_set_aa_auto_last_title">Reconectar última sesión Android Auto</string>
     <string name="qu_set_aa_auto_last_desc">Retoma automáticamente tu última conexión inalámbrica o USB.</string>
+    <string name="qu_set_aa_auto_wifi_title">Conexión automática de Android Auto sin cable</string>
+    <string name="qu_set_aa_auto_wifi_desc">Apagado, el móvil se queda con el Bluetooth del coche y Android Auto solo arranca cuando pulsas Conectar. Si se corta, vuelve a pulsar Conectar.</string>
     <string name="qu_set_cp_auto_title">Conexión automática Apple CarPlay</string>
     <string name="qu_set_cp_auto_desc">Conecta con tu iPhone elegido al iniciar CarPlay.</string>
     <string name="qu_set_dpi_btn">Ajustar densidad (DPI) de Android Auto</string>

@@ -464,11 +464,13 @@ class PlusTvView(
     private fun playUrl(url: String) {
         if (url.startsWith(WEB_PREFIX)) {
             releasePlayer()
+            PanelMediaFocus.set("tv", true)
             showWebPlayer(url.removePrefix(WEB_PREFIX))
             activeChannel?.let { updatePlayerOverlayTitle(it, ready = true) }
             return
         }
         hideWebPlayer()
+        PanelMediaFocus.set("tv", true)
         val p = ensurePlayer()
         try {
             p.setMediaItem(MediaItem.fromUri(url))
@@ -681,6 +683,7 @@ class PlusTvView(
     }
 
     private fun releasePlayer() {
+        PanelMediaFocus.set("tv", false)
         destroyWebPlayer()
         val p = exoPlayer ?: return
         exoPlayer = null

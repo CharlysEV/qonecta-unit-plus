@@ -23,6 +23,9 @@ interface AltWebEngine {
     /** Ask sites for their computer version (takes effect on the next load). */
     fun setDesktop(desktop: Boolean)
 
+    /** Size of the page's letters, in percent (100 = as the site sends them) (#109). */
+    fun setTextZoom(percent: Int) {}
+
     /** False while the tab is hidden or on its home page: media and timers stop. */
     fun setActive(active: Boolean)
 

@@ -1010,7 +1010,7 @@ class AapService : Service(), UsbReceiver.Listener {
         if (applyBootLoopGuard()) {
             AppLog.w("AapService: Wireless bring-up paused by the boot-loop guard. USB and the rest of the app are unaffected.")
         } else if (!AutoSearchPolicy.mayAutoStartAndroidAuto(App.provide(this).settings)) {
-            AppLog.i("AapService: favourite projection is CarPlay - not bringing up Android Auto wireless on its own (Connect still starts it).")
+            AppLog.i("AapService: not bringing up Android Auto wireless on its own (CarPlay is the favourite, or automatic connection is off); Connect still starts it.")
         } else {
             initWifiModeWithOptionalWait()
         }
@@ -1346,8 +1346,9 @@ class AapService : Service(), UsbReceiver.Listener {
             val strategy = settings.helperConnectionStrategy
 
             if (mode == 3) {
-                if (state.isUserExit || suppressAutoRestart || isDestroying) {
-                    AppLog.i("AapService: Native AA stopped without auto-restart (userExit=${state.isUserExit}, suppress=$suppressAutoRestart).")
+                if (!AutoSearchPolicy.mayRearmAfterDrop(
+                        state.isUserExit, suppressAutoRestart || isDestroying, settings.autoConnectWireless)) {
+                    AppLog.i("AapService: Native AA stopped without auto-restart (userExit=${state.isUserExit}, suppress=$suppressAutoRestart, autoConnect=${settings.autoConnectWireless}).")
                     nativeAaHandshakeManager?.stop()
                 } else {
                     // Unexpected disconnect — reset and re-initialize for auto-reconnect.

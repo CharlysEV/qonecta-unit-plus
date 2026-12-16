@@ -1488,6 +1488,16 @@ class QonectaSettingsFragment : Fragment() {
             addDivider(card)
             addSwitchRow(
                 card,
+                title = getString(R.string.qu_set_aa_auto_wifi_title),
+                subtitle = getString(R.string.qu_set_aa_auto_wifi_desc),
+                checked = settings.autoConnectWireless,
+            ) { checked ->
+                settings.autoConnectWireless = checked
+                flashSaved()
+            }
+            addDivider(card)
+            addSwitchRow(
+                card,
                 title = getString(R.string.qu_set_cp_auto_title),
                 subtitle = getString(R.string.qu_set_cp_auto_desc),
                 checked = LeapCarPlayPreferences.autoConnect(requireContext()),

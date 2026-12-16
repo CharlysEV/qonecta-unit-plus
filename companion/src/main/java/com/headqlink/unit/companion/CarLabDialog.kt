@@ -28,14 +28,14 @@ import java.util.Locale
 class CarLabDialog(private val activity: Activity) {
 
     private companion object {
-        const val BG = 0xFF0A0E14.toInt()
-        const val SURFACE_TOP = 0xFF1E2935.toInt()
-        const val OUTLINE = 0xFF243140.toInt()
-        const val TEXT = 0xFFEAF2F7.toInt()
-        const val DIM = 0xFFA3B3C2.toInt()
-        const val ACCENT = 0xFF00E5C7.toInt()
-        const val OK = 0xFF4CFF9F.toInt()
-        const val WARN = 0xFFFFB547.toInt()
+        val BG: Int get() = CompanionLook.c.bg
+        val SURFACE_TOP: Int get() = CompanionLook.c.surfaceTop
+        val OUTLINE: Int get() = CompanionLook.c.outline
+        val TEXT: Int get() = CompanionLook.c.text
+        val DIM: Int get() = CompanionLook.c.dim
+        val ACCENT: Int get() = CompanionLook.c.accent
+        val OK: Int get() = CompanionLook.c.ok
+        val WARN: Int get() = CompanionLook.c.warn
     }
 
     private lateinit var statusTv: TextView

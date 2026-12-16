@@ -170,6 +170,12 @@ private class GeckoEngine(context: Context, private val host: AltWebEngine.Host)
             if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
     }
 
+    override fun setTextZoom(percent: Int) {
+        if (destroyed) return
+        runtime.settings.automaticFontSizeAdjustment = false
+        runtime.settings.fontSizeFactor = percent / 100f
+    }
+
     override fun setActive(active: Boolean) {
         if (destroyed || !session.isOpen) return
         session.setActive(active)

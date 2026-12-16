@@ -164,6 +164,20 @@ class AapTransport(
         onAudioFocusStateChanged?.invoke(true)
     }
 
+    /**
+     * #191: the sound is free again after a video of our own panel. Unlike a call ending, nothing
+     * says the phone will play now (the driver may have paused it), so the media session is left
+     * alone: it follows when the phone does play.
+     */
+    private fun notifyAudioFocusFree() {
+        val response = Control.AudioFocusNotification.newBuilder()
+            .setFocusState(Control.AudioFocusNotification.AudioFocusStateType.STATE_GAIN)
+            .build()
+        runCatching {
+            send(AapMessage(Channel.ID_CTR, Control.ControlMsgType.MESSAGE_AUDIO_FOCUS_NOTIFICATION_VALUE, response))
+        }
+    }
+
     fun yieldAudioFocusToExternalPlayer(reason: String) {
         aapAudio.onExternalFocusLoss(reason)
     }
@@ -473,6 +487,9 @@ class AapTransport(
             }
             onExternalAudioFocusRegained = {
                 notifyExternalAudioFocusRegained()
+            }
+            onPanelPlayerQuiet = {
+                notifyAudioFocusFree()
             }
             onPlaybackAudioFocusAcquired = {
                 onAudioFocusStateChanged?.invoke(true)

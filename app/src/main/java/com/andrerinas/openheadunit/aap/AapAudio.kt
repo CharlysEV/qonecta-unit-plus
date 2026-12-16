@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.aap.protocol.AudioConfigs
 import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.aap.protocol.proto.Control
@@ -15,6 +16,7 @@ import com.andrerinas.openheadunit.decoder.AudioDecoder
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.andrerinas.openheadunit.utils.Settings
+import com.headqlink.unit.extended.plus.PanelMediaFocus
 
 internal class AapAudio(
     private val audioDecoder: AudioDecoder,
@@ -54,6 +56,7 @@ internal class AapAudio(
     var onExternalAudioFocusLost: (() -> Unit)? = null
     var onExternalAudioFocusRegained: (() -> Unit)? = null
     var onPlaybackAudioFocusAcquired: (() -> Unit)? = null
+    var onPanelPlayerQuiet: (() -> Unit)? = null
     @Volatile
     var externalFocusLossUntilMs = 0L
     @Volatile
@@ -133,6 +136,7 @@ internal class AapAudio(
                 when (focusChange) {
                     AudioManager.AUDIOFOCUS_LOSS -> {
                         onExternalFocusLoss("systemFocus($focusChange)")
+                        watchPanelPlayer()
                     }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                         onTransientLossFromCar(focusChange)
@@ -209,6 +213,7 @@ internal class AapAudio(
     }
 
     fun clearTransientFocusLoss() {
+        focusHandler.post { cancelPanelWatch() }
         transientFocusLost = false
         externalFocusLossUntilMs = 0L
     }
@@ -269,6 +274,54 @@ internal class AapAudio(
         holdingPlaybackFocus = false
         runCatching { audioDecoder.stop(Channel.ID_AUD) }
         onExternalAudioFocusLost?.invoke()
+    }
+
+    /** #191: our own Web or TV tab took the sound; watch until it is quiet and tell the phone. */
+    private var panelLossAtMs = 0L
+    private var panelQuietLooks = 0
+    private var panelHeardLooks = 0
+    private val panelLook = object : Runnable {
+        override fun run() {
+            if (panelLossAtMs == 0L) return
+            val quiet = runCatching { !audioManager.isMusicActive }.getOrDefault(false)
+            panelQuietLooks = if (quiet) panelQuietLooks + 1 else 0
+            if (!quiet) panelHeardLooks++
+            val step = PanelMediaFocus.step(
+                quietLooks = panelQuietLooks,
+                heardLooks = panelHeardLooks,
+                appInFront = App.hasMainDisplayScreen,
+                inCall = isInCall(),
+                lostMs = SystemClock.elapsedRealtime() - panelLossAtMs,
+            )
+            when (step) {
+                PanelMediaFocus.Step.WAIT -> focusHandler.postDelayed(this, PanelMediaFocus.LOOK_MS)
+                PanelMediaFocus.Step.STOP -> {
+                    AppLog.i("AapAudio: stopped waiting for the panel's player (another app is in front)")
+                    cancelPanelWatch()
+                }
+                PanelMediaFocus.Step.GIVE_BACK -> {
+                    AppLog.i("AapAudio: the panel's player is quiet - telling the phone the sound is free")
+                    cancelPanelWatch()
+                    externalFocusLossUntilMs = 0L
+                    onPanelPlayerQuiet?.invoke()
+                }
+            }
+        }
+    }
+
+    private fun cancelPanelWatch() {
+        panelLossAtMs = 0L
+        panelQuietLooks = 0
+        panelHeardLooks = 0
+        focusHandler.removeCallbacks(panelLook)
+    }
+
+    private fun watchPanelPlayer() {
+        cancelPanelWatch()
+        if (!PanelMediaFocus.anyOpen()) return
+        AppLog.i("AapAudio: the sound went to our own panel's player - waiting for it to finish")
+        panelLossAtMs = SystemClock.elapsedRealtime()
+        focusHandler.postDelayed(panelLook, PanelMediaFocus.LOOK_MS)
     }
 
     fun onExternalFocusLoss(reason: String) {
@@ -374,6 +427,7 @@ internal class AapAudio(
 
     fun releaseAllFocus() {
         AppLog.i("AapAudio: Releasing all audio focus.")
+        cancelPanelWatch()
         handler.removeCallbacks(unduckRunnable)
         handler.removeCallbacks(guidanceUnduckRunnable)
         guidanceDuck = false

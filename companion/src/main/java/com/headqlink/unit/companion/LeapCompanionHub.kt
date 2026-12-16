@@ -129,18 +129,18 @@ object CompanionVehicleState {
  */
 object LeapCompanionHub {
 
-    private const val BG = 0xFF0A0E14.toInt()
-    private const val SURFACE = 0xFF111821.toInt()
-    private const val SURFACE_TOP = 0xFF1E2935.toInt()
-    private const val OUTLINE = 0xFF243140.toInt()
-    private const val TEXT = 0xFFEAF2F7.toInt()
-    private const val DIM = 0xFFA3B3C2.toInt()
-    private const val FAINT = 0xFF8296A9.toInt()
-    private const val ACCENT = 0xFF00E5C7.toInt()
-    private const val ON_ACCENT = 0xFF00211C.toInt()
-    private const val OK = 0xFF4CFF9F.toInt()
-    private const val WARN = 0xFFFFB547.toInt()
-    private const val BAD = 0xFFFF6B7A.toInt()
+    private val BG: Int get() = CompanionLook.c.bg
+    private val SURFACE: Int get() = CompanionLook.c.surface
+    private val SURFACE_TOP: Int get() = CompanionLook.c.surfaceTop
+    private val OUTLINE: Int get() = CompanionLook.c.outline
+    private val TEXT: Int get() = CompanionLook.c.text
+    private val DIM: Int get() = CompanionLook.c.dim
+    private val FAINT: Int get() = CompanionLook.c.faint
+    private val ACCENT: Int get() = CompanionLook.c.accent
+    private val ON_ACCENT: Int get() = CompanionLook.c.onAccent
+    private val OK: Int get() = CompanionLook.c.ok
+    private val WARN: Int get() = CompanionLook.c.warn
+    private val BAD: Int get() = CompanionLook.c.bad
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private var cached3dWebView: WebView? = null
@@ -827,22 +827,27 @@ object LeapCompanionHub {
         val metricsLine: String,
     )
 
-    fun buildTripsTab(activity: Activity, root: LinearLayout, onRefresh: () -> Unit = {}) {
-        root.addView(
-            text(
-                activity,
-                tr(
-                    "Viajes",
-                    "Trips",
-                    "Fahrten",
-                    "Viaggi",
-                    "Viagens",
-                ),
-                25f,
-                TEXT,
-                bold = true,
-            )
+    /** What [buildTripsTab] shows: everything, only the trips (Trips tab) or only charges and tariffs (Energy tab). */
+    const val TRIPS_ALL = 0
+    const val TRIPS_ONLY = 1
+    const val ENERGY_ONLY = 2
+
+    fun buildTripsTab(activity: Activity, root: LinearLayout, section: Int = TRIPS_ALL, onRefresh: () -> Unit = {}) {
+        // The trip cards go to a view nobody shows when only the energy part is wanted.
+        val tripsRoot = if (section == ENERGY_ONLY) LinearLayout(activity) else root
+        val tabTitle = if (section == ENERGY_ONLY) tr("Energía", "Energy", "Energie", "Energia", "Energia", "能耗") else tr(
+            "Viajes",
+            "Trips",
+            "Fahrten",
+            "Viaggi",
+            "Viagens",
         )
+        // Outside the classic design the tab opens with its figure of the month, filled in once it is known.
+        val hero = LookViews.hero(
+            activity,
+            tabTitle + " · " + tr("30 días", "30 days", "30 Tage", "30 giorni", "30 dias", "30 天"),
+        )
+        if (hero != null) root.addView(hero.view) else root.addView(text(activity, tabTitle, 25f, TEXT, bold = true))
 
         val prefs = activity.getSharedPreferences("companion_vehicle_state", Context.MODE_PRIVATE)
         val pricing = loadEnergyPricing(activity)
@@ -1028,6 +1033,37 @@ object LeapCompanionHub {
         val meanKwh100 = if (totalKm >= 0.2) (totalKwh / totalKm) * 100.0 else 0.0
         val petrolSavedEur = (totalKm * (6.5 / 100.0) * pricing.gasolineEurLiter - totalCostEur).coerceAtLeast(0.0)
         val dieselSavedEur = (totalKm * (5.6 / 100.0) * pricing.dieselEurLiter - totalCostEur).coerceAtLeast(0.0)
+        if (hero != null) {
+            if (section == ENERGY_ONLY) {
+                val m = ChargeSessionJournal.summarizeLastDays(ChargeSessionJournal.loadSessions(activity), System.currentTimeMillis(), 30)
+                if (m.sessions == 0) {
+                    hero.set(
+                        tr("Sin cargas todavía", "No charges yet", "Noch keine Ladungen", "Ancora nessuna ricarica", "Ainda sem carregamentos", "暂无充电记录"),
+                        tr("Se guardan solas al desenchufar el coche.", "They are saved on their own when you unplug the car.", "Sie werden beim Abstecken automatisch gespeichert.", "Si salvano da sole quando scolleghi l'auto.", "Guardam-se sozinhos ao desligar o carro da tomada.", "拔下充电枪时会自动保存。"),
+                    )
+                } else {
+                    hero.set(
+                        CompanionUnits.cur(String.format(Locale.getDefault(), "%.2f €", m.totalCostEur)),
+                        tr("${m.sessions} cargas", "${m.sessions} charges", "${m.sessions} Ladungen", "${m.sessions} ricariche", "${m.sessions} carregamentos", "${m.sessions} 次充电") +
+                            String.format(Locale.getDefault(), " · %.1f kWh · %d CA · %d CC", m.totalKwh, m.acCount, m.dcCount),
+                    )
+                }
+            } else if (realTrips.isEmpty()) {
+                hero.set(
+                    tr("Sin viajes todavía", "No trips yet", "Noch keine Fahrten", "Ancora nessun viaggio", "Ainda sem viagens", "暂无行程"),
+                    tr("Llegan solos desde Qonecta Unit+ en el coche.", "They arrive on their own from Qonecta Unit+ in the car.", "Sie kommen automatisch von Qonecta Unit+ im Auto.", "Arrivano da soli da Qonecta Unit+ in auto.", "Chegam sozinhas do Qonecta Unit+ no carro.", "会自动从车上的 Qonecta Unit+ 同步过来。"),
+                )
+            } else {
+                hero.set(
+                    CompanionUnits.distText(totalKm, 1),
+                    listOf(
+                        tr("${realTrips.size} viajes", "${realTrips.size} trips", "${realTrips.size} Fahrten", "${realTrips.size} viaggi", "${realTrips.size} viagens", "${realTrips.size} 次行程"),
+                        if (meanKwh100 > 0.1) CompanionUnits.consText(meanKwh100) else "",
+                        CompanionUnits.cur(String.format(Locale.getDefault(), "%.2f €", totalCostEur)),
+                    ).filter { it.isNotEmpty() }.joinToString(" · "),
+                )
+            }
+        }
         val tripsReportSnap = VehicleReportExporter.TripStatsSnapshot(
             tripCount = realTrips.size,
             totalKm = totalKm,
@@ -1036,7 +1072,7 @@ object LeapCompanionHub {
         )
 
         // Tarjeta 30 días con gráfica de barras en Canvas + comparativa Gasolina y Diésel
-        root.addView(card(activity).apply {
+        tripsRoot.addView(card(activity).apply {
             addView(text(
                 activity,
                 tr(
@@ -1121,7 +1157,7 @@ object LeapCompanionHub {
             )
         })
 
-        root.addView(card(activity).apply {
+        tripsRoot.addView(card(activity).apply {
             val histHeader = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1301,9 +1337,11 @@ object LeapCompanionHub {
         })
 
         // Debajo de los viajes: cargas (diario y coste real), tarifas en una línea y exportación.
-        root.addView(buildChargeJournalCard(activity, onRefresh))
-        root.addView(buildTariffSummaryRow(activity, pricing, onRefresh))
-        root.addView(buildReportExportCard(activity, tripsReportSnap))
+        if (section != TRIPS_ONLY) {
+            root.addView(buildChargeJournalCard(activity, onRefresh))
+            root.addView(buildTariffSummaryRow(activity, pricing, onRefresh))
+        }
+        if (section != ENERGY_ONLY) root.addView(buildReportExportCard(activity, tripsReportSnap))
     }
 
     /** Las tarifas en una línea: se editan en ⚙️ Ajustes (antes estaba la tarjeta entera aquí y en Coche). */
@@ -1383,7 +1421,30 @@ object LeapCompanionHub {
         head.addView(pill(activity, tr("⚙️ Servidor HA", "⚙️ HA Server", "⚙️ HA-Server", "⚙️ Server HA", "⚙️ Servidor HA"), primary = st.haUrl.isBlank()) {
             showHomeAssistantDialog(activity, onRefresh)
         })
-        root.addView(head)
+        val homeHero = LookViews.hero(
+            activity,
+            tr("Casa · Home Assistant", "Home · Home Assistant", "Zuhause · Home Assistant", "Casa · Home Assistant", "Casa · Home Assistant"),
+            headline = when {
+                st.haUrl.isBlank() -> tr("Sin configurar", "Not set up", "Nicht eingerichtet", "Non configurata", "Por configurar", "未设置")
+                haError.isNotBlank() && liveHaEntities.isEmpty() -> tr("Sin conexión", "No connection", "Keine Verbindung", "Nessuna connessione", "Sem ligação", "无连接")
+                liveHaEntities.isEmpty() -> tr("Sin dispositivos todavía", "No devices yet", "Noch keine Geräte", "Ancora nessun dispositivo", "Ainda sem dispositivos", "暂无设备")
+                else -> tr("${liveHaEntities.size} dispositivos", "${liveHaEntities.size} devices", "${liveHaEntities.size} Geräte", "${liveHaEntities.size} dispositivi", "${liveHaEntities.size} dispositivos", "${liveHaEntities.size} 个设备")
+            },
+            sub = if (st.haUrl.isBlank()) {
+                tr(
+                    "Tu casa responde cuando llega el coche: garaje, luces, cargador.",
+                    "Your home reacts when the car arrives: garage, lights, charger.",
+                    "Dein Zuhause reagiert, wenn das Auto ankommt: Garage, Licht, Wallbox.",
+                    "La casa reagisce quando arriva l'auto: garage, luci, wallbox.",
+                    "A tua casa responde quando o carro chega: garagem, luzes, carregador.",
+                )
+            } else {
+                st.haUrl
+            },
+            actionLabel = tr("Servidor", "Server", "Server", "Server", "Servidor", "服务器"),
+            onAction = { showHomeAssistantDialog(activity, onRefresh) },
+        )
+        root.addView(homeHero?.view ?: head)
         val haConfigured = st.haUrl.startsWith("http") && st.haToken.isNotBlank()
         if (haConfigured) {
             val haActions = LinearLayout(activity).apply {
@@ -1441,7 +1502,7 @@ object LeapCompanionHub {
                                 "cover" -> if (isOn) tr("Cerrar", "Close", "Schließen", "Chiudi", "Fechar") else tr("Abrir", "Open", "Öffnen", "Apri", "Abrir")
                                 "lock" -> if (isOn) tr("Bloquear", "Lock", "Verriegeln", "Blocca", "Trancar") else tr("Abrir", "Unlock", "Entriegeln", "Sblocca", "Destrancar")
                                 "scene", "script", "button" -> tr("Ejecutar", "Run", "Ausführen", "Esegui", "Executar")
-                                else -> if (isOn) tr("Apagar", "Turn off", "Ausschalten", "Spegni", "Desligar") else tr("Encender", "Turn on", "Einschalten", "Accendi", "Ligar")
+                                else -> if (isOn) tr("Apagar", "Turn off", "Ausschalten", "Spegni", "Desligar", "关闭") else tr("Encender", "Turn on", "Einschalten", "Accendi", "Ligar", "打开")
                             }
                             entRow.addView(pill(activity, actLabel, primary = isOn) {
                                 val exec = { invokeHaEntity(activity, st.haUrl, st.haToken, ent) { onRefresh() } }
@@ -1599,15 +1660,17 @@ object LeapCompanionHub {
             ?: st.rangeKm.takeIf { it >= 0 }
         val bridgeConnected = BridgeState.current.phase == BridgeState.Phase.CONNECTED
 
-        root.addView(
-            text(
-                activity,
-                tr("Planificador de Ruta EV", "EV Route Planner", "EV-Routenplaner", "Pianificatore di percorsi EV", "Planeador de Rota EV"),
-                25f,
-                TEXT,
-                bold = true,
-            )
+        val routeTitle = tr("Planificador de Ruta EV", "EV Route Planner", "EV-Routenplaner", "Pianificatore di percorsi EV", "Planeador de Rota EV")
+        val routeHero = LookViews.hero(
+            activity,
+            routeTitle,
+            headline = if (liveSoc != null && liveRange != null) {
+                "$liveSoc % · $liveRange"
+            } else {
+                tr("¿A dónde vamos?", "Where to?", "Wohin geht's?", "Dove andiamo?", "Para onde vamos?", "去哪里？")
+            },
         )
+        root.addView(routeHero?.view ?: text(activity, routeTitle, 25f, TEXT, bold = true))
         val statusSummary = when {
             liveSoc != null && liveRange != null -> tr(
                 "🟢 Batería real del C10: $liveSoc% ($liveRange) · Envía cualquier destino al planificador EV del coche o ábrelo en Google Maps.",
@@ -2413,7 +2476,7 @@ object LeapCompanionHub {
             val h = height.toFloat()
             if (w <= 0f || h <= 0f) return
             paint.style = Paint.Style.FILL
-            paint.color = 0xFF0D141D.toInt()
+            paint.color = CompanionLook.c.surfaceDeep
             rect.set(0f, 0f, w, h)
             canvas.drawRoundRect(rect, 18f, 18f, paint)
             if (track.size >= 2) {
@@ -2435,7 +2498,7 @@ object LeapCompanionHub {
             canvas.drawPath(path, paint)
 
             paint.style = Paint.Style.FILL
-            paint.color = Color.WHITE
+            paint.color = TEXT
             canvas.drawCircle(12f, h * 0.5f + sin(seed * 1.4).toFloat() * (h * 0.28f), 4.5f, paint)
             paint.color = OK
             canvas.drawCircle(w - 12f, h * 0.5f + sin(4.2 + seed * 1.4).toFloat() * (h * 0.28f), 5f, paint)
@@ -2464,7 +2527,7 @@ object LeapCompanionHub {
             paint.color = ACCENT
             canvas.drawPath(path, paint)
             paint.style = Paint.Style.FILL
-            paint.color = Color.WHITE
+            paint.color = TEXT
             canvas.drawCircle(px(0), py(0), 4.5f, paint)
             paint.color = OK
             canvas.drawCircle(px(track.lastIndex), py(track.lastIndex), 5f, paint)
@@ -3080,7 +3143,7 @@ object LeapCompanionHub {
         }
         val header = listOf(
             tr("Inicio", "Start", "Beginn", "Inizio", "Início"),
-            tr("Fin", "End", "Ende", "Fine", "Fim"),
+            tr("Fin", "End", "Ende", "Fine", "Fim", "终点"),
             tr("Duración (min)", "Duration (min)", "Dauer (Min.)", "Durata (min)", "Duração (min)"),
             tr("Tipo", "Type", "Typ", "Tipo", "Tipo"),
             tr("% inicio", "Start %", "Start-%", "% inizio", "% início"),

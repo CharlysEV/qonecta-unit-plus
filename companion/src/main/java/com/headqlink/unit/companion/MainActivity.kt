@@ -41,7 +41,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val PAIR_INPUT_TAG = "qonecta_pair_code"
-        /** Off while Ko-fi verifies the page (unpublished 2026-12-02): its link would lead nowhere. */
+        /** Ko-fi was off from 2026-12-02 while the page was being verified; back on 2026-12-14 (page live again). */
         private const val KOFI_ENABLED = true
         private const val REQ_PERMS = 11
         private const val REQ_QR_SCAN = 12
@@ -54,19 +54,21 @@ class MainActivity : Activity() {
         const val TAB_TRIPS = 2
         const val TAB_HOME = 3
         const val TAB_CONNECT = 4
+        /** Charges and tariffs. Numbered after the others: shortcuts and widgets open tabs by number. */
+        const val TAB_ENERGY = 5
 
-        private const val BG = 0xFF0A0E14.toInt()
-        private const val SURFACE = 0xFF111821.toInt()
-        private const val SURFACE_TOP = 0xFF1E2935.toInt()
-        private const val OUTLINE = 0xFF243140.toInt()
-        private const val TEXT = 0xFFEAF2F7.toInt()
-        private const val DIM = 0xFFA3B3C2.toInt()
-        private const val FAINT = 0xFF8296A9.toInt()
-        private const val ACCENT = 0xFF00E5C7.toInt()
-        private const val ON_ACCENT = 0xFF00211C.toInt()
-        private const val OK = 0xFF4CFF9F.toInt()
-        private const val WARN = 0xFFFFB547.toInt()
-        private const val BAD = 0xFFFF6B7A.toInt()
+        private val BG: Int get() = CompanionLook.c.bg
+        private val SURFACE: Int get() = CompanionLook.c.surface
+        private val SURFACE_TOP: Int get() = CompanionLook.c.surfaceTop
+        private val OUTLINE: Int get() = CompanionLook.c.outline
+        private val TEXT: Int get() = CompanionLook.c.text
+        private val DIM: Int get() = CompanionLook.c.dim
+        private val FAINT: Int get() = CompanionLook.c.faint
+        private val ACCENT: Int get() = CompanionLook.c.accent
+        private val ON_ACCENT: Int get() = CompanionLook.c.onAccent
+        private val OK: Int get() = CompanionLook.c.ok
+        private val WARN: Int get() = CompanionLook.c.warn
+        private val BAD: Int get() = CompanionLook.c.bad
     }
 
     private lateinit var prefs: CompanionPrefs
@@ -111,7 +113,9 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CompanionLook.applyTheme(this)
         super.onCreate(savedInstanceState)
+        CompanionLook.applyBars(this)
         prefs = CompanionPrefs(this)
         CompanionVehicleState.load(this)
         CompanionCloud.init(this)
@@ -119,7 +123,7 @@ class MainActivity : Activity() {
         kotlin.concurrent.thread(name = "companion-log-mirror", isDaemon = true) {
             CompanionLogStore.syncExistingToExternal(this)
         }
-        activeTab = intent?.getIntExtra(EXTRA_OPEN_TAB, TAB_CAR)?.coerceIn(TAB_CAR, TAB_CONNECT) ?: TAB_CAR
+        activeTab = intent?.getIntExtra(EXTRA_OPEN_TAB, TAB_CAR)?.coerceIn(TAB_CAR, TAB_ENERGY) ?: TAB_CAR
 
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -138,7 +142,7 @@ class MainActivity : Activity() {
 
         bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            weightSum = 5f
+            weightSum = 4f
             background = GradientDrawable().apply {
                 setColor(SURFACE)
             }
@@ -185,7 +189,7 @@ class MainActivity : Activity() {
             return
         }
         if (i.hasExtra(EXTRA_OPEN_TAB)) {
-            activeTab = i.getIntExtra(EXTRA_OPEN_TAB, TAB_CAR).coerceIn(TAB_CAR, TAB_CONNECT)
+            activeTab = i.getIntExtra(EXTRA_OPEN_TAB, TAB_CAR).coerceIn(TAB_CAR, TAB_ENERGY)
             scrollView.scrollTo(0, 0)
         }
         val raw = when (i.action) {
@@ -359,26 +363,30 @@ class MainActivity : Activity() {
     // Navegación inferior y contenido
     // ------------------------------------------------------------------------------------------
 
+    /** Four tabs. Route lives inside Trips and Connection opens from the Car tab and from ⚙️ Ajustes. */
     private fun renderBottomNav() {
         bottomBar.removeAllViews()
         val tabs = listOf(
-            TAB_CAR to ("🚗" to tr("Coche", "Car", "Fahrzeug", "Auto", "Carro")),
-            TAB_ROUTE to ("🗺️" to tr("Ruta", "Route", "Route", "Percorso", "Rota")),
-            TAB_TRIPS to ("📊" to tr("Viajes", "Trips", "Fahrten", "Viaggi", "Viagens")),
-            TAB_HOME to ("🏠" to tr("Casa", "Home", "Zuhause", "Casa", "Casa")),
-            TAB_CONNECT to ("🔗" to tr("Conexión", "Connect", "Verbindung", "Connessione", "Ligação")),
+            Triple(TAB_CAR, NavIcon.Kind.CAR, tr("Coche", "Car", "Fahrzeug", "Auto", "Carro")),
+            Triple(TAB_ENERGY, NavIcon.Kind.ENERGY, tr("Energía", "Energy", "Energie", "Energia", "Energia", "能耗")),
+            Triple(TAB_TRIPS, NavIcon.Kind.TRIPS, tr("Viajes", "Trips", "Fahrten", "Viaggi", "Viagens")),
+            Triple(TAB_HOME, NavIcon.Kind.HOME, tr("Casa", "Home", "Zuhause", "Casa", "Casa")),
         )
-        tabs.forEach { (idx, pair) ->
-            val selected = activeTab == idx
+        tabs.forEach { (idx, icon, label) ->
+            val selected = activeTab == idx || (idx == TAB_TRIPS && activeTab == TAB_ROUTE)
+            val color = if (selected) ON_ACCENT else DIM
             val tabBtn = TextView(this).apply {
-                text = "${pair.first}\n${pair.second}"
+                text = label
                 gravity = Gravity.CENTER
-                maxLines = 2
-                setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(if (selected) ON_ACCENT else DIM)
-                background = if (selected) rounded(ACCENT, dp(16)) else rounded(Color.TRANSPARENT, dp(16))
-                setPadding(dp(2), dp(6), dp(2), dp(6))
+                maxLines = 1
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(color)
+                setCompoundDrawablesWithIntrinsicBounds(null, NavIcon(icon, color, dp(22)), null, null)
+                compoundDrawablePadding = dp(2)
+                background = if (selected) rounded(ACCENT, dp(18)) else rounded(Color.TRANSPARENT, dp(18))
+                setPadding(dp(2), dp(7), dp(2), dp(6))
+                contentDescription = label
                 isClickable = true
                 setOnClickListener {
                     if (activeTab != idx) {
@@ -389,9 +397,70 @@ class MainActivity : Activity() {
                 }
             }
             bottomBar.addView(tabBtn, LinearLayout.LayoutParams(0, dp(56), 1f).apply {
-                leftMargin = dp(2)
-                rightMargin = dp(2)
+                leftMargin = dp(3)
+                rightMargin = dp(3)
             })
+        }
+    }
+
+    /** «Viajes | Planificar ruta» at the top of the Trips tab: the route planner used to be a tab of its own. */
+    private fun tripsSwitcher(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        background = rounded(SURFACE, dp(18), OUTLINE)
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(12)
+        }
+        listOf(
+            TAB_TRIPS to tr("Viajes", "Trips", "Fahrten", "Viaggi", "Viagens"),
+            TAB_ROUTE to tr("Planificar ruta", "Plan a route", "Route planen", "Pianifica percorso", "Planear rota", "规划路线"),
+        ).forEach { (idx, label) ->
+            val selected = activeTab == idx
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(if (selected) ON_ACCENT else DIM)
+                background = rounded(if (selected) ACCENT else Color.TRANSPARENT, dp(14))
+                isClickable = true
+                setOnClickListener {
+                    if (activeTab != idx) {
+                        activeTab = idx
+                        render()
+                        scrollView.scrollTo(0, 0)
+                    }
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+    }
+
+    /** The Connection screen has no tab of its own any more: a way back at its top. */
+    private fun backToCarRow(): View = TextView(this).apply {
+        text = "←  " + tr("Coche", "Car", "Fahrzeug", "Auto", "Carro")
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        setTextColor(ACCENT)
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(44)
+        isClickable = true
+        setOnClickListener { openTab(TAB_CAR) }
+    }
+
+    private fun openTab(tab: Int) {
+        activeTab = tab
+        render()
+        scrollView.scrollTo(0, 0)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (activeTab == TAB_CONNECT || activeTab == TAB_ROUTE) {
+            openTab(if (activeTab == TAB_ROUTE) TAB_TRIPS else TAB_CAR)
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
         }
     }
 
@@ -433,22 +502,26 @@ class MainActivity : Activity() {
                     activity = this,
                     root = root,
                     onRefresh = { render() },
-                    onOpenConnect = {
-                        activeTab = TAB_CONNECT
-                        render()
-                        scrollView.scrollTo(0, 0)
-                    },
+                    onOpenConnect = { openTab(TAB_CONNECT) },
+                    onSendApk = { launchOtaApkPicker() },
+                    onOpenEnergy = { openTab(TAB_ENERGY) },
                     onOpenLanguage = { showLanguagePickerDialog() },
                     onOpenSupport = { showSupportDialog() },
                 )
                 return
             }
             TAB_ROUTE -> {
+                root.addView(tripsSwitcher())
                 LeapCompanionHub.buildRouteTab(this, root) { render() }
                 return
             }
             TAB_TRIPS -> {
-                LeapCompanionHub.buildTripsTab(this, root) { render() }
+                root.addView(tripsSwitcher())
+                LeapCompanionHub.buildTripsTab(this, root, LeapCompanionHub.TRIPS_ONLY) { render() }
+                return
+            }
+            TAB_ENERGY -> {
+                LeapCompanionHub.buildTripsTab(this, root, LeapCompanionHub.ENERGY_ONLY) { render() }
                 return
             }
             TAB_HOME -> {
@@ -456,6 +529,7 @@ class MainActivity : Activity() {
                 return
             }
         }
+        root.addView(backToCarRow())
         renderConnectTab()
     }
 
@@ -601,7 +675,7 @@ class MainActivity : Activity() {
             },
         )
         // ⚙️ Ajustes (tarifas, cuenta, avisos y apoyar): el mismo botón que en Coche.
-        headerRow.addView(MyCarTab.settingsButton(this) { MyCarTab.showSettingsScreen(this, { render() }) { showSupportDialog() } })
+        headerRow.addView(MyCarTab.settingsButton(this) { MyCarTab.showSettingsScreen(this, { render() }, { showSupportDialog() }, onSendApk = { launchOtaApkPicker() }) })
         root.addView(headerRow)
 
         // ======================================================================================
@@ -1278,11 +1352,11 @@ class MainActivity : Activity() {
             val liveSwitch = android.widget.Switch(this@MainActivity).apply {
                 isChecked = prefs.labLiveLogEnabled
                 thumbTintList = android.content.res.ColorStateList.valueOf(if (isChecked) ACCENT else DIM)
-                trackTintList = android.content.res.ColorStateList.valueOf(if (isChecked) 0xFF134843.toInt() else OUTLINE)
+                trackTintList = android.content.res.ColorStateList.valueOf(if (isChecked) CompanionLook.c.accentSoft else OUTLINE)
                 setOnCheckedChangeListener { _, checked ->
                     prefs.labLiveLogEnabled = checked
                     thumbTintList = android.content.res.ColorStateList.valueOf(if (checked) ACCENT else DIM)
-                    trackTintList = android.content.res.ColorStateList.valueOf(if (checked) 0xFF134843.toInt() else OUTLINE)
+                    trackTintList = android.content.res.ColorStateList.valueOf(if (checked) CompanionLook.c.accentSoft else OUTLINE)
                 }
             }
             liveLabRow.addView(liveSwitch)

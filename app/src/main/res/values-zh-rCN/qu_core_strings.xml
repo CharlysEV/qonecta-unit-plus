@@ -384,6 +384,8 @@
     <string name="qu_set_usb_listen_desc">当 Android 或 iPhone 插入 USB 数据口时自动识别。</string>
     <string name="qu_set_aa_auto_last_title">重连上次 Android Auto 会话</string>
     <string name="qu_set_aa_auto_last_desc">自动恢复上次无线或 USB 的 Android Auto 连接。</string>
+    <string name="qu_set_aa_auto_wifi_title">自动连接无线 Android Auto</string>
+    <string name="qu_set_aa_auto_wifi_desc">关闭后，手机仅保持车载蓝牙连接，只有点击“连接”时才会启动 Android Auto。如果连接中断，请再次点击“连接”。</string>
     <string name="qu_set_cp_auto_title">自动连接 Apple CarPlay</string>
     <string name="qu_set_cp_auto_desc">启动 CarPlay 时自动连接您选定的 iPhone。</string>
     <string name="qu_set_dpi_btn">调节 Android Auto DPI</string>

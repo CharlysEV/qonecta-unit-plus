@@ -37,23 +37,23 @@ class InstallTutorialDialog(
     private val onPickBluetooth: () -> Unit,
     private val onAssociateBluetooth: () -> Unit,
     private val onOpenLanguagePicker: (() -> Unit)? = null,
-) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
+) : Dialog(activity, CompanionLook.dialogTheme()) {
 
     companion object {
-        private const val BG = 0xFF0A0E14.toInt()
-        private const val SURFACE = 0xFF111821.toInt()
-        private const val SURFACE_TOP = 0xFF1E2935.toInt()
-        private const val OUTLINE = 0xFF243140.toInt()
-        private const val TEXT = 0xFFEAF2F7.toInt()
-        private const val DIM = 0xFFA3B3C2.toInt()
-        private const val FAINT = 0xFF8296A9.toInt()
-        private const val ACCENT = 0xFF00E5C7.toInt()
-        private const val ON_ACCENT = 0xFF00211C.toInt()
-        private const val OK = 0xFF4CFF9F.toInt()
-        private const val OK_BG = 0xFF0D2B1E.toInt()
-        private const val WARN = 0xFFFFB547.toInt()
-        private const val WARN_BG = 0xFF2B2110.toInt()
-        private const val BAD = 0xFFFF6B7A.toInt()
+        private val BG: Int get() = CompanionLook.c.bg
+        private val SURFACE: Int get() = CompanionLook.c.surface
+        private val SURFACE_TOP: Int get() = CompanionLook.c.surfaceTop
+        private val OUTLINE: Int get() = CompanionLook.c.outline
+        private val TEXT: Int get() = CompanionLook.c.text
+        private val DIM: Int get() = CompanionLook.c.dim
+        private val FAINT: Int get() = CompanionLook.c.faint
+        private val ACCENT: Int get() = CompanionLook.c.accent
+        private val ON_ACCENT: Int get() = CompanionLook.c.onAccent
+        private val OK: Int get() = CompanionLook.c.ok
+        private val OK_BG: Int get() = CompanionLook.c.okSoft
+        private val WARN: Int get() = CompanionLook.c.warn
+        private val WARN_BG: Int get() = CompanionLook.c.accentSoft
+        private val BAD: Int get() = CompanionLook.c.bad
         private const val TOTAL_STEPS = 5
     }
 
@@ -168,6 +168,7 @@ class InstallTutorialDialog(
         }
 
         setContentView(outer)
+        CompanionLook.applyBars(window)
 
         setOnShowListener {
             ensureHostingStarted()

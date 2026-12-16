@@ -498,6 +498,10 @@ object CompanionCloud {
             "Leapmotor 目前不接受登录（通常是连续多次尝试之后）。请稍等一会儿，只再试一次。",
         ) else e.serverMessage.ifBlank {
             tr("Error de la nube de Leapmotor", "Leapmotor Cloud error", "Leapmotor-Cloud-Fehler", "Errore di Leapmotor Cloud", "Erro da nuvem Leapmotor")
+        }.let { base ->
+            // Sin código de Leapmotor («No message available» de la pasarela): el HTTP dice si es una ruta que no existe
+            // (404) o un fallo del servidor (5xx); sin él, el informe de diagnóstico no lo distingue.
+            if (e.apiCode == -1 && e.httpCode != 200) "$base (HTTP ${e.httpCode})" else base
         }
         is java.security.GeneralSecurityException -> tr(
             "Certificado o clave no válidos (${e.javaClass.simpleName})",

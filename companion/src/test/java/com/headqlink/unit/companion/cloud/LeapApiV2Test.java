@@ -157,6 +157,53 @@ public class LeapApiV2Test {
     }
 
     @Test
+    public void aB03xWhoseC10StatusPathDoesNotExistTriesItsOwnAndRemembersIt() throws Exception {
+        LeapApi.Transport t = new LeapApi.Transport() {
+            final List<String> seen = new ArrayList<>();
+            @Override
+            public LeapApi.Response post(LeapTls.Identity id, String path, Map<String, String> h, String body) {
+                seen.add(path);
+                // La pasarela de Leapmotor, ante una ruta que no es la del modelo: sin «code», HTTP 404.
+                if (path.endsWith("/c10")) return new LeapApi.Response(404, "{\"status\":404,\"message\":\"No message available\"}");
+                return new LeapApi.Response(200, "{\"code\":0,\"data\":{\"soc\":80}}");
+            }
+            @Override
+            public LeapApi.Response send(LeapTls.Identity id, String m, String o, String p, Map<String, String> h, String b) {
+                throw new AssertionError("no se espera");
+            }
+        };
+        LeapApi a = api(t, 2);
+        assertEquals(80, a.status("VIN9", "B03X").optInt("soc"));
+        assertEquals(80, a.status("VIN9", "B03X").optInt("soc"));
+        assertEquals("b03x", LeapApi.statusPathAlternativeForTest("B03X", "c10"));
+        assertEquals("c10", LeapApi.statusPathAlternativeForTest("b03x", "b03x"));
+        assertNull(LeapApi.statusPathAlternativeForTest("C10", "c10"));
+    }
+
+    @Test
+    public void aLeapmotorErrorWithItsOwnCodeIsNotRetriedElsewhere() throws Exception {
+        List<String> seen = new ArrayList<>();
+        LeapApi.Transport t = new LeapApi.Transport() {
+            @Override
+            public LeapApi.Response post(LeapTls.Identity id, String path, Map<String, String> h, String body) {
+                seen.add(path);
+                return new LeapApi.Response(200, "{\"code\":1234,\"message\":\"no\"}");
+            }
+            @Override
+            public LeapApi.Response send(LeapTls.Identity id, String m, String o, String p, Map<String, String> h, String b) {
+                throw new AssertionError("no se espera");
+            }
+        };
+        try {
+            api(t, 2).status("VIN8", "B05");
+            fail();
+        } catch (LeapApi.ApiException e) {
+            assertEquals(1234, e.apiCode);
+        }
+        assertEquals(1, seen.size());
+    }
+
+    @Test
     public void anOldSessionListsTheCarsWhereItAlwaysDid() throws Exception {
         Fake t = new Fake();
         api(t, 1).vehicles();

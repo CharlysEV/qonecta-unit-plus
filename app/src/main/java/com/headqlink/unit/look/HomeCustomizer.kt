@@ -554,7 +554,8 @@ class HomeCustomizer(
         editing = true
         applyHidden()
         (root as? FitScrollView)?.refit()
-        val o = HomeEditOverlay(ctx, this, root as? ScrollView)
+        val appRoot = root.rootView.findViewById<View>(R.id.root)?.takeIf { it !== root }
+        val o = HomeEditOverlay(ctx, this, root as? ScrollView, appRoot)
         content.addView(o, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         overlay = o
         AppLog.i("HomeLook: edit mode on")

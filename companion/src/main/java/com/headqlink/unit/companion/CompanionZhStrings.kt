@@ -295,6 +295,7 @@ internal object CompanionZhStrings {
         "🚀 Actualizar Qonecta Unit (en el coche)" to "🚀 更新车机端 Qonecta Unit",
         "Envía el .apk por Wi-Fi Direct (~2 s) o Bluetooth al coche, verifica SHA-256, lo guarda en Descargas/QonectaUnit/ y abre Archivos en la pantalla para instalar con un toque." to "通过 Wi-Fi Direct（约 2 秒）或蓝牙将 .apk 发送至车机，自动校验 SHA-256 并保存至 Descargas/QonectaUnit/，随后自动在车机打开文件管理器供一键安装。",
         "📦 Enviar APK del móvil" to "📦 发送手机上的 APK",
+        "📦 Enviar APK del móvil al coche (actualizar Unit)" to "📦 从手机发送 APK 到车机（更新 Unit）",
         "🌐 Buscar en qonecta.app" to "🌐 检查 qonecta.app 版本",
         "📱 Widget en tu pantalla de inicio" to "📱 手机桌面小组件",
         "Controla tu C10 sin abrir la app: botón de conexión, batería en vivo, cerrar/abrir inteligente, maletero, clima, localizar y órdenes por voz (4×3, 4×2 y 2×2)." to "无需打开应用即可控制 C10：快捷连接开关、实时电量、智能解闭锁、后备箱、空调、寻车及语音控制（支持 4×3、4×2 与 2×2 尺寸）。",

@@ -42,6 +42,12 @@ class HomeEditOverlay(
     context: Context,
     private val customizer: HomeCustomizer,
     private val scroll: ScrollView?,
+    /**
+     * The activity's root, which carries the padding for the car's own bars (the dock at the
+     * bottom of the C10). The overlay sits above it, outside that padding, so without copying it the
+     * toolbar ends up under the dock (seen in the car on 16/12/2026).
+     */
+    private val insetSource: View? = null,
 ) : FrameLayout(context) {
 
     private val density = resources.displayMetrics.density
@@ -103,7 +109,23 @@ class HomeEditOverlay(
 
     private val toolbar: LinearLayout
 
-    private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { invalidate() }
+    private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+        syncInsets()
+        invalidate()
+    }
+
+    /** Keeps the toolbar inside the part of the screen the car's bars leave free. */
+    private fun syncInsets() {
+        val src = insetSource ?: return
+        val l = src.paddingLeft
+        val t = src.paddingTop
+        val r = src.paddingRight
+        val b = src.paddingBottom
+        if (l != paddingLeft || t != paddingTop || r != paddingRight || b != paddingBottom) {
+            setPadding(l, t, r, b)
+            updateFade(width, height)
+        }
+    }
     private val scrollListener = ViewTreeObserver.OnScrollChangedListener { invalidate() }
 
     init {
@@ -113,6 +135,7 @@ class HomeEditOverlay(
         eye.setTint(textColor)
         eyeOff.setTint(0xFFFFB547.toInt())
         moveIcon.setTint(textColor)
+        syncInsets()
         toolbar = buildToolbar()
         LookApplier.skip(toolbar)
         addView(toolbar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -297,8 +320,13 @@ class HomeEditOverlay(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        updateFade(w, h)
+    }
+
+    private fun updateFade(w: Int, h: Int) {
+        val bottom = (h - paddingBottom).toFloat()
         bottomFade.shader = LinearGradient(
-            0f, h - dp(150f), 0f, h.toFloat(),
+            0f, bottom - dp(150f), 0f, bottom,
             0x00000000, LookApplier.tone(0xE6060A0F.toInt()), Shader.TileMode.CLAMP,
         )
     }
@@ -327,7 +355,8 @@ class HomeEditOverlay(
         super.onDraw(canvas)
         measureItems()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
-        canvas.drawRect(0f, height - dp(150f), width.toFloat(), height.toFloat(), bottomFade)
+        val freeBottom = (height - paddingBottom).toFloat()
+        canvas.drawRect(0f, freeBottom - dp(150f), width.toFloat(), freeBottom, bottomFade)
         val pad = dp(4f)
         val radius = dp(16f)
         for (p in placed) {
@@ -502,7 +531,7 @@ class HomeEditOverlay(
         val edge = dp(72f)
         when {
             y < edge -> s.scrollBy(0, -dpi(14))
-            y > height - edge -> s.scrollBy(0, dpi(14))
+            y > height - paddingBottom - edge -> s.scrollBy(0, dpi(14))
         }
     }
 

@@ -328,6 +328,21 @@ public final class LeapApi {
                 ? "c10"
                 : t;
         }
+
+        /**
+         * La otra ruta que probar si [tried] no existe para este modelo: la del C10 o la del propio modelo, la que no se
+         * haya probado. null si no hay otra (el C10, o un modelo sin nombre válido).
+         */
+        static String statusPathAlternative(String carType, String tried) {
+            String t = carType == null ? "" : carType.trim().toLowerCase(Locale.ROOT);
+            if (t.isEmpty() || !t.matches("[a-z0-9_-]{1,24}")) return null;
+            String other = "c10".equals(tried) ? t : "c10";
+            return other.equals(tried) ? null : other;
+        }
+    }
+
+    public static String statusPathAlternativeForTest(String carType, String tried) {
+        return Vehicle.statusPathAlternative(carType, tried);
     }
 
     public static String statusPathForTest(String carType) {
@@ -691,13 +706,39 @@ public final class LeapApi {
             Session s = requireSession();
             // Protocolo nuevo: la cabecera «cartype» lleva el modelo del coche (desde aquí, en todas las lecturas).
             if (carType != null && !carType.trim().isEmpty()) carTypeHeader = carType.trim().toUpperCase(Locale.ROOT);
-            Map<String, String> h = signedHeaders(vin, null);
-            h.putAll(authHeaders(s));
-            JSONObject res = parse(call(accountIdentity, PATH_STATUS + Vehicle.statusPath(carType), h,
-                    "vin=" + LeapCrypto.encodeComponent(vin)), "vehicle status");
-            JSONObject d = res.optJSONObject("data");
-            return d != null ? d : new JSONObject();
+            String key = carType == null ? "" : carType.trim().toLowerCase(Locale.ROOT);
+            String learned = STATUS_PATH_LEARNED.get(key);
+            String first = learned != null ? learned : Vehicle.statusPath(carType);
+            try {
+                return statusAt(s, vin, first);
+            } catch (ApiException e) {
+                // Sin código de Leapmotor (la pasarela responde «No message available»): esa ruta no es la de este modelo.
+                // Los B03X y B05 se mandan a la del C10 sin haberlo visto en un coche (16/12/2026: un B03X da ese error);
+                // se prueba la del propio modelo y se recuerda la que conteste.
+                String other = Vehicle.statusPathAlternative(carType, first);
+                if (e.apiCode != -1 || other == null) throw e;
+                try {
+                    JSONObject d = statusAt(s, vin, other);
+                    STATUS_PATH_LEARNED.put(key, other);
+                    return d;
+                } catch (ApiException e2) {
+                    throw e;
+                }
+            }
         });
+    }
+
+    /** Ruta de estado que ha contestado para cada modelo (cuando no es la prevista). */
+    private static final java.util.concurrent.ConcurrentHashMap<String, String> STATUS_PATH_LEARNED =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private JSONObject statusAt(Session s, String vin, String model) throws IOException {
+        Map<String, String> h = signedHeaders(vin, null);
+        h.putAll(authHeaders(s));
+        JSONObject res = parse(call(accountIdentity, PATH_STATUS + model, h,
+                "vin=" + LeapCrypto.encodeComponent(vin)), "vehicle status");
+        JSONObject d = res.optJSONObject("data");
+        return d != null ? d : new JSONObject();
     }
 
     /** Filas por página del historial de viajes (la nube solo admite 20). */

@@ -61,20 +61,20 @@ object MyCarTab {
 
     const val REQ_CERT = 21
 
-    private const val BG = 0xFF0A0E14.toInt()
-    private const val SURFACE = 0xFF111821.toInt()
-    private const val SURFACE_TOP = 0xFF1E2935.toInt()
-    private const val SURFACE_DEEP = 0xFF0D141D.toInt()
-    private const val OUTLINE = 0xFF243140.toInt()
-    private const val TEXT = 0xFFEAF2F7.toInt()
-    private const val DIM = 0xFFA3B3C2.toInt()
-    private const val FAINT = 0xFF8296A9.toInt()
-    private const val ACCENT = 0xFF00E5C7.toInt()
-    private const val ON_ACCENT = 0xFF00211C.toInt()
-    private const val OK = 0xFF4CFF9F.toInt()
-    private const val WARN = 0xFFFFB547.toInt()
-    private const val GOLD = 0xFFFFD166.toInt()
-    private const val BAD = 0xFFFF6B7A.toInt()
+    private val BG: Int get() = CompanionLook.c.bg
+    private val SURFACE: Int get() = CompanionLook.c.surface
+    private val SURFACE_TOP: Int get() = CompanionLook.c.surfaceTop
+    private val SURFACE_DEEP: Int get() = CompanionLook.c.surfaceDeep
+    private val OUTLINE: Int get() = CompanionLook.c.outline
+    private val TEXT: Int get() = CompanionLook.c.text
+    private val DIM: Int get() = CompanionLook.c.dim
+    private val FAINT: Int get() = CompanionLook.c.faint
+    private val ACCENT: Int get() = CompanionLook.c.accent
+    private val ON_ACCENT: Int get() = CompanionLook.c.onAccent
+    private val OK: Int get() = CompanionLook.c.ok
+    private val WARN: Int get() = CompanionLook.c.warn
+    private val GOLD: Int get() = CompanionLook.c.gold
+    private val BAD: Int get() = CompanionLook.c.bad
 
     private var webView: WebView? = null
     private var webModelKey: String = ""
@@ -111,7 +111,11 @@ object MyCarTab {
         onOpenConnect: (() -> Unit)? = null,
         onOpenLanguage: (() -> Unit)? = null,
         onOpenSupport: (() -> Unit)? = null,
+        onOpenEnergy: (() -> Unit)? = null,
+        onSendApk: (() -> Unit)? = null,
     ) {
+        val design = CompanionLook.home
+        val tiles = design == CompanionLook.HOME_TILES
         val cloud = CompanionCloud.current
         val unit = UnitTelemetry.current
         val cd = cloud.data
@@ -181,7 +185,7 @@ object MyCarTab {
             gravity = Gravity.START
             setPadding(dp(activity, 2), dp(activity, 3), 0, 0)
         }
-        versionRow.addView(text(activity, "Qonecta Companion v$appVer", 11.5f, FAINT))
+        versionRow.addView(text(activity, "Qonecta Companion v$appVer", 11.5f, if (tiles) ON_ACCENT else FAINT))
         if (onOpenSupport != null) {
             versionRow.addView(
                 TextView(activity).apply {
@@ -255,18 +259,34 @@ object MyCarTab {
                 },
             )
         }
-        headerRow.addView(settingsButton(activity) { showSettingsScreen(activity, onRefresh, onOpenSupport) })
-        root.addView(headerRow)
+        headerRow.addView(settingsButton(activity) { showSettingsScreen(activity, onRefresh, onOpenSupport, onOpenConnect, onSendApk) })
 
         // ---------------- Pipeline visual 3 nodos (Companion ── Unit/Nube ── Coche)
-        root.addView(buildPipelineRow(activity, connected, unit, cloud))
+        // Toca la fila para abrir Conexión, que ya no tiene pestaña propia.
+        val pipeline = buildPipelineRow(activity, connected, unit, cloud).apply {
+            if (onOpenConnect != null) {
+                isClickable = true
+                setOnClickListener { onOpenConnect() }
+                addView(text(activity, "›", 17f, DIM, bold = true).apply { setPadding(dp(activity, 10), 0, 0, 0) })
+            }
+        }
+        when (design) {
+            CompanionLook.HOME_TILES ->
+                buildTilesTop(activity, root, headerRow, pipeline, companionPrefs, cd, unit, cloud, cloudReady, canSend, onRefresh, onOpenEnergy)
+            CompanionLook.HOME_LIST ->
+                buildListTop(activity, root, headerRow, pipeline, companionPrefs, cd, unit, cloudReady, canSend, onRefresh, onOpenEnergy)
+            else -> {
+                root.addView(headerRow)
+                root.addView(pipeline)
+            }
+        }
 
         if (!companionPrefs.isPaired && onOpenConnect != null) {
             root.addView(
                 LinearLayout(activity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = rounded(activity, 0xFF0E2229.toInt(), dp(activity, 14), ACCENT)
+                    background = rounded(activity, CompanionLook.c.accentSoft, dp(activity, 14), ACCENT)
                     setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
                     layoutParams = lp(activity, top = 10)
                     isClickable = true
@@ -293,10 +313,15 @@ object MyCarTab {
         }
 
         // ---------------- Tarjeta héroe Batería + Autonomía + 3 KPI + 2×2 + Filas
+        // En baldosas los mandos ya están arriba: primero la foto del coche (sin botones) y después el detalle.
+        // En mando el coche y sus botones van lo primero; en lista la foto queda después del detalle.
+        val controlsElsewhere = tiles || design == CompanionLook.HOME_LIST
+        val showcaseFirst = tiles || design == CompanionLook.HOME_REMOTE
+        if (showcaseFirst) root.addView(buildShowcaseAndControlsCard(activity, companionPrefs, cd, unit, cloudReady, canSend, activeVin, onRefresh, withControls = !controlsElsewhere))
         root.addView(buildHeroTelemetryCard(activity, cd, unit, cloud, effectiveSpec, onRefresh))
 
         // ---------------- Vitrina del coche (Foto oficial / 3D) + Píldoras + 4 Botones circulares
-        root.addView(buildShowcaseAndControlsCard(activity, companionPrefs, cd, unit, cloudReady, canSend, activeVin, onRefresh))
+        if (!showcaseFirst) root.addView(buildShowcaseAndControlsCard(activity, companionPrefs, cd, unit, cloudReady, canSend, activeVin, onRefresh, withControls = !controlsElsewhere))
 
         // ---------------- Última posición conocida (Minimapa bajo demanda 100 % privado)
         root.addView(buildLastPositionCard(activity, cloudReady, onRefresh))
@@ -335,6 +360,541 @@ object MyCarTab {
         if (!cloudReady) root.addView(accountCard(activity, onRefresh))
     }
 
+    // -------------------------------------------------------------------------
+    // Diseño «Baldosas» de la pestaña Coche y apartado Aspecto (⚙️ Ajustes)
+    // -------------------------------------------------------------------------
+
+    /** One sentence that says how the car is, so nobody has to read the whole screen to know. */
+    internal fun statusSentence(cd: CompanionCloud.CarData?, rangeText: String?): String {
+        if (cd == null) {
+            return tr("Sin datos del coche todavía.", "No car data yet.", "Noch keine Fahrzeugdaten.", "Ancora nessun dato dell'auto.", "Ainda sem dados do carro.", "暂无车辆数据。")
+        }
+        val doorOpen = cd.doorsOpen.any { it == true } || cd.bootOpen == true
+        val first = when {
+            cd.locked == false -> tr("Coche abierto.", "Car unlocked.", "Fahrzeug offen.", "Auto aperta.", "Carro aberto.", "车辆未上锁。")
+            doorOpen -> tr("Puerta o maletero abierto.", "Door or trunk open.", "Tür oder Kofferraum offen.", "Porta o bagagliaio aperto.", "Porta ou bagageira aberta.", "车门或后备箱未关。")
+            cd.anyWindowOpen == true -> tr("Ventanillas abiertas.", "Windows open.", "Fenster offen.", "Finestrini aperti.", "Vidros abertos.", "车窗未关。")
+            cd.tyreWarn.any { it } -> tr("Revisa los neumáticos.", "Check the tyres.", "Reifen prüfen.", "Controlla le gomme.", "Verifica os pneus.", "请检查轮胎。")
+            else -> tr("Todo en orden.", "All good.", "Alles in Ordnung.", "Tutto a posto.", "Tudo em ordem.", "一切正常。")
+        }
+        val second = when {
+            cd.charging -> tr("Cargando.", "Charging.", "Lädt.", "In carica.", "A carregar.", "正在充电。")
+            rangeText == null -> ""
+            cd.locked == true -> tr("$rangeText y cerrado.", "$rangeText and locked.", "$rangeText und verriegelt.", "$rangeText e chiusa.", "$rangeText e fechado.", "$rangeText，已上锁。")
+            else -> "$rangeText."
+        }
+        return if (second.isEmpty()) first else "$first\n$second"
+    }
+
+    private fun mix(a: Int, b: Int, t: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt(),
+    )
+
+    private fun icon(ctx: Context, kind: NavIcon.Kind, color: Int, sizeDp: Int = 24): ImageView = ImageView(ctx).apply {
+        setImageDrawable(NavIcon(kind, color, dp(ctx, sizeDp)))
+    }
+
+    private fun confirmAndSend(
+        activity: Activity,
+        o: CompanionCloud.Order,
+        onRefresh: () -> Unit,
+        temp: Int = 22,
+        openPct: Int = CompanionCloud.WINDOW_VENT_PCT,
+    ) {
+        showStyledConfirmDialog(
+            activity = activity,
+            title = CompanionCloud.orderLabel(o, temp, openPct = openPct),
+            message = if (o == CompanionCloud.Order.CABLE_UNLOCK) {
+                tr(
+                    "Se detendrá la carga si estaba activa y se liberará el conector del cargador.",
+                    "Charging will stop if active and the charging connector will unlock.",
+                    "Der Ladevorgang wird gestoppt und das Ladekabel entriegelt.",
+                    "La ricarica verrà interrotta e il connettore di ricarica sarà sbloccato.",
+                    "O carregamento será parado e o cabo será libertado.",
+                )
+            } else {
+                tr(
+                    "¿Seguro? La orden se envía al coche por la nube de Leapmotor.",
+                    "Are you sure? This command will be sent to the car via Leapmotor Cloud.",
+                    "Sicher? Der Befehl wird über die Leapmotor-Cloud ans Fahrzeug gesendet.",
+                    "Sei sicuro? Il comando verrà inviato all'auto tramite Leapmotor Cloud.",
+                    "Tens a certeza? O comando será enviado ao carro pela nuvem da Leapmotor.",
+                )
+            },
+            confirmLabel = tr("Enviar", "Send", "Senden", "Invia", "Enviar"),
+            onConfirm = { sendOrder(activity, o, temp, onRefresh, openPct) },
+        )
+    }
+
+    /** Top of the Car tab in the tiles layout: a band that says how the car is, then the controls as tiles. */
+    private fun buildTilesTop(
+        activity: Activity,
+        root: LinearLayout,
+        headerRow: View,
+        pipeline: View,
+        prefs: CompanionPrefs,
+        cd: CompanionCloud.CarData?,
+        unit: UnitTelemetry.Data?,
+        cloud: CompanionCloud.Snapshot,
+        cloudReady: Boolean,
+        canSend: Boolean,
+        onRefresh: () -> Unit,
+        onOpenEnergy: (() -> Unit)?,
+    ) {
+        val soc = unit?.socPct?.takeUnless { it.isNaN() } ?: cd?.socPct?.takeUnless { it.isNaN() }
+        val range = unit?.rangeKm?.takeUnless { it.isNaN() } ?: cd?.rangeKm?.takeUnless { it.isNaN() }
+        val rangeText = range?.let { CompanionUnits.distText(it) }
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        val match = LinearLayout.LayoutParams.MATCH_PARENT
+
+        // ---- Band
+        val band = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(activity, ACCENT, dp(activity, 26))
+            setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 16))
+        }
+        band.addView(headerRow)
+        band.addView(text(activity, statusSentence(cd, rangeText), 27f, ON_ACCENT, bold = true).apply {
+            setPadding(dp(activity, 2), dp(activity, 14), 0, 0)
+            setLineSpacing(0f, 1.05f)
+        })
+        val batRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 2), dp(activity, 14), 0, 0)
+        }
+        batRow.addView(text(activity, soc?.let { "${it.roundToInt()} %" } ?: "— %", 24f, ON_ACCENT, bold = true))
+        val pct = (soc ?: 0.0).coerceIn(0.0, 100.0).toFloat()
+        batRow.addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = rounded(activity, mix(ACCENT, ON_ACCENT, 0.22f), dp(activity, 7))
+                if (pct > 0f) addView(View(activity).apply { background = rounded(activity, ON_ACCENT, dp(activity, 7)) }, LinearLayout.LayoutParams(0, match, pct))
+                addView(View(activity), LinearLayout.LayoutParams(0, match, 100f - pct))
+            },
+            LinearLayout.LayoutParams(0, dp(activity, 14), 1f).apply { leftMargin = dp(activity, 12) },
+        )
+        band.addView(batRow)
+        val freshMs = if (unit == null && cd != null) (cd.carTimeMs.takeIf { it > 0L } ?: cloud.fetchedAtMs) else 0L
+        val fresh = when {
+            unit != null -> tr("En vivo desde el coche", "Live from the car", "Live vom Fahrzeug", "In diretta dall'auto", "Em direto do carro", "来自车辆的实时数据")
+            freshMs > 0L -> tr("Dato de ${ago(freshMs)}", "Data from ${ago(freshMs)}", "Stand ${ago(freshMs)}", "Dato di ${ago(freshMs)}", "Dado de ${ago(freshMs)}", "数据时间：${ago(freshMs)}")
+            else -> ""
+        }
+        val target = tr("Objetivo de carga ${prefs.chargeTargetPct} %", "Charge target ${prefs.chargeTargetPct}%", "Ladeziel ${prefs.chargeTargetPct} %", "Target di ricarica ${prefs.chargeTargetPct}%", "Limite de carga ${prefs.chargeTargetPct} %", "充电目标 ${prefs.chargeTargetPct}%")
+        band.addView(text(activity, listOf(target, fresh).filter { it.isNotEmpty() }.joinToString("  ·  "), 12.5f, ON_ACCENT).apply {
+            setPadding(dp(activity, 2), dp(activity, 8), 0, 0)
+        })
+        root.addView(band)
+        root.addView(pipeline)
+
+        // ---- Tiles
+        val live = canSend && !busy
+        fun tile(enabled: Boolean = true, onClick: (() -> Unit)? = null): LinearLayout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(activity, SURFACE, dp(activity, 22), OUTLINE)
+            setPadding(dp(activity, 14), dp(activity, 14), dp(activity, 14), dp(activity, 14))
+            alpha = if (enabled) 1f else 0.45f
+            if (onClick != null) {
+                isClickable = enabled
+                setOnClickListener { if (enabled) onClick() }
+            }
+        }
+        fun roundBtn(label: String, description: String, onClick: () -> Unit) = TextView(activity).apply {
+            text = label
+            contentDescription = description
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(TEXT)
+            background = rounded(activity, SURFACE_TOP, dp(activity, 22), OUTLINE)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+        // Climate: the temperature that will be sent, − / + and on / off.
+        val temp = CompanionCarOrders.savedClimateTemp(activity)
+        fun setTemp(t: Int) {
+            CompanionCarOrders.saveClimatePrefs(activity, t, CompanionCarOrders.savedClimateMode(activity))
+            onRefresh()
+        }
+        val climateOn = cd?.climateActive == true
+        val climate = tile().apply {
+            val top = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            top.addView(text(activity, tr("Clima", "Climate", "Klima", "Clima", "Clima"), 15f, TEXT, bold = true), LinearLayout.LayoutParams(0, wrap, 1f))
+            val inside = cd?.interiorTempC?.takeUnless { it.isNaN() }
+            top.addView(text(
+                activity,
+                when {
+                    climateOn -> tr("Encendido", "On", "An", "Acceso", "Ligado", "已开启")
+                    inside != null -> tr("${inside.roundToInt()} °C dentro", "${inside.roundToInt()} °C inside", "${inside.roundToInt()} °C innen", "${inside.roundToInt()} °C dentro", "${inside.roundToInt()} °C dentro", "车内 ${inside.roundToInt()} °C")
+                    else -> ""
+                },
+                12.5f, if (climateOn) OK else DIM, bold = climateOn,
+            ))
+            addView(top)
+            addView(text(activity, "$temp °C", 40f, TEXT, bold = true).apply { setPadding(0, dp(activity, 6), 0, dp(activity, 8)) })
+            val pm = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+            pm.addView(roundBtn("−", tr("Bajar temperatura", "Lower temperature", "Temperatur senken", "Abbassa temperatura", "Baixar temperatura", "降低温度")) { setTemp(temp - 1) },
+                LinearLayout.LayoutParams(0, dp(activity, 44), 1f).apply { rightMargin = dp(activity, 8) })
+            pm.addView(roundBtn("+", tr("Subir temperatura", "Raise temperature", "Temperatur erhöhen", "Alza temperatura", "Subir temperatura", "升高温度")) { setTemp(temp + 1) },
+                LinearLayout.LayoutParams(0, dp(activity, 44), 1f))
+            addView(pm)
+            addView(
+                pill(
+                    activity,
+                    if (climateOn) tr("Apagar", "Turn off", "Ausschalten", "Spegni", "Desligar", "关闭") else tr("Encender", "Turn on", "Einschalten", "Accendi", "Ligar", "打开"),
+                    primary = !climateOn, enabled = live,
+                ) {
+                    sendOrder(activity, if (climateOn) CompanionCloud.Order.CLIMATE_OFF else CompanionCloud.Order.CLIMATE_ON, temp, onRefresh)
+                },
+                LinearLayout.LayoutParams(match, dp(activity, 44)).apply { topMargin = dp(activity, 8) },
+            )
+        }
+
+        fun infoTile(kind: NavIcon.Kind, title: String, sub: String, enabled: Boolean = true, onClick: (() -> Unit)?): LinearLayout =
+            tile(enabled, onClick).apply {
+                addView(icon(activity, kind, ACCENT), LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)))
+                addView(text(activity, title, 15f, TEXT, bold = true).apply { setPadding(0, dp(activity, 10), 0, 0); maxLines = 1 })
+                addView(text(activity, sub, 12.5f, DIM).apply { maxLines = 1 })
+            }
+        val lock = when (cd?.locked) {
+            true -> infoTile(NavIcon.Kind.LOCK, tr("Cerrado", "Locked", "Verriegelt", "Chiusa", "Fechado", "已上锁"),
+                tr("Toca para abrir", "Tap to unlock", "Tippen zum Öffnen", "Tocca per aprire", "Toca para abrir", "点按解锁"), live) {
+                confirmAndSend(activity, CompanionCloud.Order.UNLOCK, onRefresh)
+            }
+            false -> infoTile(NavIcon.Kind.UNLOCK, tr("Abierto", "Unlocked", "Entriegelt", "Aperta", "Aberto", "已解锁"),
+                tr("Toca para cerrar", "Tap to lock", "Tippen zum Schließen", "Tocca per chiudere", "Toca para fechar", "点按上锁"), live) {
+                sendOrder(activity, CompanionCloud.Order.LOCK, 22, onRefresh)
+            }
+            null -> infoTile(NavIcon.Kind.LOCK, tr("Cerrar", "Lock", "Schließen", "Chiudi", "Fechar"),
+                tr("Estado sin saber", "State unknown", "Zustand unbekannt", "Stato sconosciuto", "Estado desconhecido", "状态未知"), live) {
+                sendOrder(activity, CompanionCloud.Order.LOCK, 22, onRefresh)
+            }
+        }
+        val kw = cd?.chargePowerKw?.takeUnless { it.isNaN() || it <= 0.0 }
+        val charge = infoTile(
+            NavIcon.Kind.ENERGY,
+            when {
+                cd?.charging == true -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar", "充电中") +
+                    (kw?.let { " · " + String.format(Locale.getDefault(), "%.1f kW", it) } ?: "")
+                cd?.pluggedIn == true -> tr("Enchufado", "Plugged in", "Eingesteckt", "Collegata", "Ligado à tomada", "已插枪")
+                else -> tr("Sin enchufar", "Not plugged in", "Nicht eingesteckt", "Non collegata", "Sem ficha", "未插枪")
+            },
+            tr("Cargas y tarifas", "Charges and tariffs", "Ladungen und Tarife", "Ricariche e tariffe", "Carregamentos e tarifas", "充电与电价"),
+            onClick = onOpenEnergy,
+        )
+        val gap = dp(activity, 10)
+        val grid = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = lp(activity, top = 12) }
+        grid.addView(climate, LinearLayout.LayoutParams(0, match, 1f).apply { rightMargin = gap })
+        grid.addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(lock, LinearLayout.LayoutParams(match, 0, 1f).apply { bottomMargin = gap })
+                addView(charge, LinearLayout.LayoutParams(match, 0, 1f))
+            },
+            LinearLayout.LayoutParams(0, match, 1f),
+        )
+        root.addView(grid)
+
+        fun smallTile(kind: NavIcon.Kind, label: String, enabled: Boolean, onClick: () -> Unit): LinearLayout = tile(enabled, onClick).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(activity, 4), dp(activity, 12), dp(activity, 4), dp(activity, 10))
+            addView(icon(activity, kind, TEXT), LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)))
+            // Four in a row on a phone: the label shrinks to fit instead of being cut («Desempañar»).
+            addView(
+                text(activity, label, 12.5f, TEXT).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, TypedValue.COMPLEX_UNIT_SP)
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 20)).apply { topMargin = dp(activity, 6) },
+            )
+        }
+        val small = listOf(
+            "defrost" to smallTile(NavIcon.Kind.DEFROST, tr("Desempañar", "Defrost", "Entfrosten", "Sbrina", "Desembaciar"), live) {
+                sendOrder(activity, CompanionCloud.Order.DEFROST, 22, onRefresh)
+            },
+            "windows" to smallTile(NavIcon.Kind.WINDOW, tr("Ventanillas", "Windows", "Fenster", "Finestrini", "Vidros", "车窗"), live) {
+                showWindowsDialog(activity) { order, p -> confirmAndSend(activity, order, onRefresh, openPct = p) }
+            },
+            "trunk" to smallTile(NavIcon.Kind.TRUNK, tr("Maletero", "Trunk", "Kofferraum", "Bagagliaio", "Bagageira", "后备箱"), live) {
+                confirmAndSend(activity, CompanionCloud.Order.TRUNK_OPEN, onRefresh)
+            },
+            "cable" to smallTile(NavIcon.Kind.PLUG, tr("Cable", "Cable", "Kabel", "Cavo", "Cabo"), live && !CompanionCloud.isT03(activity)) {
+                confirmAndSend(activity, CompanionCloud.Order.CABLE_UNLOCK, onRefresh)
+            },
+        ).filter { (k, _) -> !prefs.isRemoteActionHidden(k) }.map { it.second }
+        if (small.isNotEmpty()) {
+            val rowSmall = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = lp(activity, top = 10) }
+            small.forEachIndexed { i, v ->
+                rowSmall.addView(v, LinearLayout.LayoutParams(0, wrap, 1f).apply { if (i < small.size - 1) rightMargin = gap })
+            }
+            root.addView(rowSmall)
+        }
+
+        // What stops an order from going out, or the last one sent.
+        val lastOrder = CompanionCarOrders.lastOrder(activity)
+        val note = when {
+            busy -> tr("Enviando orden al coche…", "Sending command to the car…", "Sende Befehl ans Fahrzeug…", "Invio comando all'auto…", "A enviar comando…") to WARN
+            !cloudReady -> tr("Configura la cuenta Leapmotor abajo para enviar órdenes", "Set up your Leapmotor account below to send commands", "Richte unten dein Leapmotor-Konto ein", "Configura l'account Leapmotor sotto", "Configura a tua conta abaixo", "请在下方设置零跑账号以发送指令") to WARN
+            !canSend -> tr("Guarda el PIN del coche en ⚙️ Ajustes para enviar órdenes", "Save your vehicle PIN in ⚙️ Settings to send commands", "Speichere die Fahrzeug-PIN in ⚙️ Einstellungen", "Salva il PIN dell'auto in ⚙️ Impostazioni", "Guarda o PIN do carro em ⚙️ Definições", "请在 ⚙️ 设置中保存车辆 PIN 以发送指令") to WARN
+            lastOrder.isNotBlank() -> lastOrder to DIM
+            else -> null
+        }
+        if (note != null) {
+            root.addView(text(activity, note.first, 12.5f, note.second).apply { gravity = Gravity.CENTER; setPadding(0, dp(activity, 10), 0, 0) })
+        }
+
+        // Departure routine
+        val routine = DepartureRoutineStore.load(activity)
+        val strip = tile(onClick = { showDepartureRoutineDialog(activity, onRefresh) }).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = lp(activity, top = 10)
+            addView(icon(activity, NavIcon.Kind.CLOCK, ACCENT), LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)).apply { rightMargin = dp(activity, 12) })
+            val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            val hhmm = String.format(Locale.ROOT, "%02d:%02d", routine.hour, routine.minute)
+            col.addView(text(
+                activity,
+                if (routine.enabled) tr("Salida a las $hhmm", "Leaving at $hhmm", "Abfahrt um $hhmm", "Partenza alle $hhmm", "Saída às $hhmm", "$hhmm 出发")
+                else tr("Rutina de salida", "Departure routine", "Abfahrtsroutine", "Routine di partenza", "Rotina de saída", "出发计划"),
+                15f, TEXT, bold = true,
+            ))
+            col.addView(text(
+                activity,
+                tr("Te avisa 15 min antes para preclimatizar", "Reminds you 15 min before to pre-condition", "Erinnert 15 Min. vorher ans Vorklimatisieren", "Ti avvisa 15 min prima per preclimatizzare", "Avisa 15 min antes para pré-climatizar", "提前 15 分钟提醒你预调空调"),
+                12.5f, DIM,
+            ))
+            addView(col, LinearLayout.LayoutParams(0, wrap, 1f))
+            addView(text(
+                activity,
+                when {
+                    !routine.enabled -> tr("Activar", "Turn on", "Aktivieren", "Attiva", "Ativar", "开启")
+                    routine.weekdaysOnly -> tr("L–V", "Mon–Fri", "Mo–Fr", "Lun–Ven", "Seg–Sex", "周一至周五")
+                    else -> tr("Cada día", "Every day", "Täglich", "Ogni giorno", "Todos os dias", "每天")
+                },
+                12.5f, ACCENT, bold = true,
+            ).apply { setPadding(dp(activity, 8), 0, 0, 0) })
+        }
+        root.addView(strip)
+    }
+
+    /** Top of the Car tab in the list design: one sentence, then each thing of the car on its own line with its action. */
+    private fun buildListTop(
+        activity: Activity,
+        root: LinearLayout,
+        headerRow: View,
+        pipeline: View,
+        prefs: CompanionPrefs,
+        cd: CompanionCloud.CarData?,
+        unit: UnitTelemetry.Data?,
+        cloudReady: Boolean,
+        canSend: Boolean,
+        onRefresh: () -> Unit,
+        onOpenEnergy: (() -> Unit)?,
+    ) {
+        val soc = unit?.socPct?.takeUnless { it.isNaN() } ?: cd?.socPct?.takeUnless { it.isNaN() }
+        val range = unit?.rangeKm?.takeUnless { it.isNaN() } ?: cd?.rangeKm?.takeUnless { it.isNaN() }
+        val rangeText = range?.let { CompanionUnits.distText(it) }
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        val live = canSend && !busy
+        val dash = "—"
+
+        root.addView(headerRow)
+        root.addView(text(activity, statusSentence(cd, rangeText), 30f, TEXT, bold = true).apply {
+            setPadding(dp(activity, 2), dp(activity, 16), 0, dp(activity, 4))
+            setLineSpacing(0f, 1.05f)
+        })
+        root.addView(pipeline)
+
+        val list = card(activity).apply { setPadding(dp(activity, 16), dp(activity, 4), dp(activity, 12), dp(activity, 4)) }
+        var rows = 0
+        fun row(kind: NavIcon.Kind, title: String, value: String, action: String?, enabled: Boolean = true, onClick: (() -> Unit)? = null) {
+            if (rows++ > 0) list.addView(hairline(activity, top = 0, bottom = 0))
+            val r = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(activity, 12), 0, dp(activity, 12))
+            }
+            r.addView(icon(activity, kind, ACCENT), LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)).apply { rightMargin = dp(activity, 14) })
+            val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(text(activity, title, 15.5f, TEXT, bold = true))
+            if (value.isNotEmpty()) col.addView(text(activity, value, 13f, DIM))
+            r.addView(col, LinearLayout.LayoutParams(0, wrap, 1f))
+            if (action != null && onClick != null) {
+                r.addView(text(activity, action, 13.5f, ACCENT, bold = true).apply {
+                    gravity = Gravity.CENTER
+                    background = rounded(activity, CompanionLook.c.accentSoft, dp(activity, 18))
+                    setPadding(dp(activity, 14), dp(activity, 9), dp(activity, 14), dp(activity, 9))
+                    minWidth = dp(activity, 84)
+                    alpha = if (enabled) 1f else 0.45f
+                    isClickable = enabled
+                    setOnClickListener { if (enabled) onClick() }
+                })
+            }
+            list.addView(r)
+        }
+
+        val kw = cd?.chargePowerKw?.takeUnless { it.isNaN() || it <= 0.0 }
+        val chargeWord = when {
+            cd?.charging == true -> tr("cargando", "charging", "lädt", "in carica", "a carregar", "充电中") +
+                (kw?.let { String.format(Locale.getDefault(), " %.1f kW", it) } ?: "")
+            cd?.pluggedIn == true -> tr("enchufado", "plugged in", "eingesteckt", "collegata", "ligado à tomada", "已插枪")
+            else -> ""
+        }
+        row(
+            NavIcon.Kind.ENERGY,
+            tr("Batería", "Battery", "Batterie", "Batteria", "Bateria", "电池"),
+            listOf(soc?.let { "${it.roundToInt()} %" } ?: "$dash %", rangeText.orEmpty(), chargeWord).filter { it.isNotEmpty() }.joinToString(" · "),
+            tr("Cargas", "Charges", "Ladungen", "Ricariche", "Cargas", "充电"),
+            onClick = onOpenEnergy,
+        )
+
+        val temp = CompanionCarOrders.savedClimateTemp(activity)
+        val climateOn = cd?.climateActive == true
+        val inside = cd?.interiorTempC?.takeUnless { it.isNaN() }?.roundToInt()
+        row(
+            NavIcon.Kind.SNOW,
+            tr("Clima", "Climate", "Klima", "Clima", "Clima"),
+            listOf(
+                if (climateOn) tr("Encendido", "On", "An", "Acceso", "Ligado", "已开启") else "",
+                inside?.let { tr("$it °C dentro", "$it °C inside", "$it °C innen", "$it °C dentro", "$it °C dentro", "车内 $it °C") }.orEmpty(),
+                tr("se pone a $temp °C", "sets $temp °C", "stellt $temp °C ein", "imposta $temp °C", "põe a $temp °C", "设为 $temp °C"),
+            ).filter { it.isNotEmpty() }.joinToString(" · "),
+            if (climateOn) tr("Apagar", "Turn off", "Aus", "Spegni", "Desligar", "关闭") else tr("Encender", "Turn on", "An", "Accendi", "Ligar", "打开"),
+            live,
+        ) { sendOrder(activity, if (climateOn) CompanionCloud.Order.CLIMATE_OFF else CompanionCloud.Order.CLIMATE_ON, temp, onRefresh) }
+
+        when (cd?.locked) {
+            true -> row(NavIcon.Kind.LOCK, tr("Cierre", "Locks", "Verriegelung", "Chiusura", "Fecho", "车锁"), tr("Cerrado", "Locked", "Verriegelt", "Chiusa", "Fechado", "已上锁"),
+                tr("Abrir", "Unlock", "Öffnen", "Apri", "Abrir"), live) { confirmAndSend(activity, CompanionCloud.Order.UNLOCK, onRefresh) }
+            false -> row(NavIcon.Kind.UNLOCK, tr("Cierre", "Locks", "Verriegelung", "Chiusura", "Fecho", "车锁"), tr("Abierto", "Unlocked", "Entriegelt", "Aperta", "Aberto", "已解锁"),
+                tr("Cerrar", "Lock", "Schließen", "Chiudi", "Fechar"), live) { sendOrder(activity, CompanionCloud.Order.LOCK, 22, onRefresh) }
+            null -> row(NavIcon.Kind.LOCK, tr("Cierre", "Locks", "Verriegelung", "Chiusura", "Fecho", "车锁"), dash,
+                tr("Cerrar", "Lock", "Schließen", "Chiudi", "Fechar"), live) { sendOrder(activity, CompanionCloud.Order.LOCK, 22, onRefresh) }
+        }
+        row(
+            NavIcon.Kind.WINDOW,
+            tr("Ventanillas", "Windows", "Fenster", "Finestrini", "Vidros", "车窗"),
+            when (cd?.anyWindowOpen) {
+                true -> tr("Abiertas", "Open", "Offen", "Aperti", "Abertos", "已打开")
+                false -> tr("Cerradas", "Closed", "Geschlossen", "Chiusi", "Fechados", "已关闭")
+                null -> dash
+            },
+            tr("Mover", "Move", "Bewegen", "Muovi", "Mover", "移动"), live,
+        ) { showWindowsDialog(activity) { order, p -> confirmAndSend(activity, order, onRefresh, openPct = p) } }
+        if (!prefs.isRemoteActionHidden("trunk")) {
+            row(
+                NavIcon.Kind.TRUNK,
+                tr("Maletero", "Trunk", "Kofferraum", "Bagagliaio", "Bagageira", "后备箱"),
+                when (cd?.bootOpen) {
+                    true -> tr("Abierto", "Open", "Offen", "Aperto", "Aberta", "已解锁")
+                    false -> tr("Cerrado", "Closed", "Geschlossen", "Chiuso", "Fechada", "已上锁")
+                    null -> dash
+                },
+                tr("Abrir", "Open", "Öffnen", "Apri", "Abrir"), live,
+            ) { confirmAndSend(activity, CompanionCloud.Order.TRUNK_OPEN, onRefresh) }
+        }
+        if (!prefs.isRemoteActionHidden("defrost")) {
+            row(NavIcon.Kind.DEFROST, tr("Desempañar", "Defrost", "Entfrosten", "Sbrina", "Desembaciar"), "",
+                tr("Enviar", "Send", "Senden", "Invia", "Enviar"), live) { sendOrder(activity, CompanionCloud.Order.DEFROST, 22, onRefresh) }
+        }
+        if (!prefs.isRemoteActionHidden("cable") && !CompanionCloud.isT03(activity)) {
+            row(NavIcon.Kind.PLUG, tr("Cable de carga", "Charging cable", "Ladekabel", "Cavo di ricarica", "Cabo de carga", "充电枪"), "",
+                tr("Soltar", "Release", "Lösen", "Sblocca", "Soltar", "解锁"), live) { confirmAndSend(activity, CompanionCloud.Order.CABLE_UNLOCK, onRefresh) }
+        }
+        val routine = DepartureRoutineStore.load(activity)
+        row(
+            NavIcon.Kind.CLOCK,
+            tr("Rutina de salida", "Departure routine", "Abfahrtsroutine", "Routine di partenza", "Rotina de saída", "出发计划"),
+            if (routine.enabled) {
+                String.format(Locale.ROOT, "%02d:%02d", routine.hour, routine.minute) + " · " +
+                    if (routine.weekdaysOnly) tr("L–V", "Mon–Fri", "Mo–Fr", "Lun–Ven", "Seg–Sex", "周一至周五") else tr("cada día", "every day", "täglich", "ogni giorno", "todos os dias", "每天")
+            } else {
+                tr("Desactivada", "Off", "Aus", "Disattivata", "Desativada", "已关闭")
+            },
+            tr("Cambiar", "Change", "Ändern", "Cambia", "Alterar"),
+        ) { showDepartureRoutineDialog(activity, onRefresh) }
+        root.addView(list)
+
+        val lastOrder = CompanionCarOrders.lastOrder(activity)
+        val note = when {
+            busy -> tr("Enviando orden al coche…", "Sending command to the car…", "Sende Befehl ans Fahrzeug…", "Invio comando all'auto…", "A enviar comando…") to WARN
+            !cloudReady -> tr("Configura la cuenta Leapmotor abajo para enviar órdenes", "Set up your Leapmotor account below to send commands", "Richte unten dein Leapmotor-Konto ein", "Configura l'account Leapmotor sotto", "Configura a tua conta abaixo", "请在下方设置零跑账号以发送指令") to WARN
+            !canSend -> tr("Guarda el PIN del coche en ⚙️ Ajustes para enviar órdenes", "Save your vehicle PIN in ⚙️ Settings to send commands", "Speichere die Fahrzeug-PIN in ⚙️ Einstellungen", "Salva il PIN dell'auto in ⚙️ Impostazioni", "Guarda o PIN do carro em ⚙️ Definições", "请在 ⚙️ 设置中保存车辆 PIN 以发送指令") to WARN
+            lastOrder.isNotBlank() -> lastOrder to DIM
+            else -> null
+        }
+        if (note != null) {
+            root.addView(text(activity, note.first, 12.5f, note.second).apply { gravity = Gravity.CENTER; setPadding(0, dp(activity, 10), 0, 0) })
+        }
+    }
+
+    /** ⚙️ Ajustes › Aspecto: the theme (colours) and the design of the tabs. */
+    private fun lookCard(activity: Activity, onThemeChanged: () -> Unit, onRefresh: () -> Unit) = card(activity).apply {
+        addView(text(activity, tr("Aspecto", "Look", "Aussehen", "Aspetto", "Aspeto", "外观"), 17.5f, TEXT, bold = true))
+        addView(text(activity, tr("Tema", "Theme", "Design", "Tema", "Tema", "主题"), 12.5f, DIM).apply { setPadding(0, dp(activity, 6), 0, dp(activity, 6)) })
+        CompanionLook.ALL.chunked(2).forEachIndexed { r, pair ->
+            addView(LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                pair.forEachIndexed { i, p ->
+                    val selected = CompanionLook.c.id == p.id
+                    addView(
+                        LinearLayout(activity).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = rounded(activity, p.bg, dp(activity, 16), if (selected) ACCENT else OUTLINE)
+                            setPadding(dp(activity, 12), 0, dp(activity, 12), 0)
+                            isClickable = true
+                            contentDescription = CompanionLook.themeName(p)
+                            setOnClickListener {
+                                if (!selected) {
+                                    CompanionLook.setTheme(activity, p.id)
+                                    onThemeChanged()
+                                }
+                            }
+                            addView(View(activity).apply { background = rounded(activity, p.accent, dp(activity, 9)) },
+                                LinearLayout.LayoutParams(dp(activity, 18), dp(activity, 18)).apply { rightMargin = dp(activity, 10) })
+                            addView(TextView(activity).apply {
+                                text = CompanionLook.themeName(p) + if (selected) "  ✓" else ""
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                                setTextColor(p.text)
+                            })
+                        },
+                        LinearLayout.LayoutParams(0, dp(activity, 48), 1f).apply { if (i == 0) rightMargin = dp(activity, 8) },
+                    )
+                }
+            }, lp(activity, top = if (r == 0) 0 else 8))
+        }
+        addView(text(activity, tr("Diseño de las pestañas", "Design of the tabs", "Design der Seiten", "Design delle schede", "Design dos separadores", "标签页布局"), 12.5f, DIM).apply {
+            setPadding(0, dp(activity, 14), 0, dp(activity, 6))
+        })
+        CompanionLook.HOMES.chunked(2).forEachIndexed { r, pair ->
+            addView(LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                pair.forEachIndexed { i, h ->
+                    addView(pill(activity, CompanionLook.homeName(h), primary = CompanionLook.home == h) {
+                        CompanionLook.setHome(activity, h); onRefresh()
+                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i == 0) rightMargin = dp(activity, 8) })
+                }
+            }, lp(activity, top = if (r == 0) 0 else 8))
+        }
+        addView(text(
+            activity,
+            when (CompanionLook.home) {
+                CompanionLook.HOME_TILES -> tr("Una banda de color con lo importante y los mandos en baldosas.", "A colour band with what matters and the controls as tiles.", "Ein Farbband mit dem Wichtigsten und Kacheln für die Befehle.", "Una fascia colorata con l'essenziale e i comandi a riquadri.", "Uma faixa de cor com o essencial e os comandos em mosaico.", "彩色横条显示要点，控制按钮以磁贴排列。")
+                CompanionLook.HOME_REMOTE -> tr("El coche y sus botones lo primero.", "The car and its buttons first.", "Das Auto und seine Tasten zuerst.", "L'auto e i suoi pulsanti per primi.", "O carro e os seus botões primeiro.", "车辆和按钮优先显示。")
+                CompanionLook.HOME_LIST -> tr("Una frase y cada cosa en su línea, con su botón.", "One sentence and each thing on its own line, with its button.", "Ein Satz und jede Sache in einer Zeile, mit ihrer Taste.", "Una frase e ogni cosa sulla sua riga, con il suo pulsante.", "Uma frase e cada coisa na sua linha, com o seu botão.", "一句话总结，每项单独一行并带按钮。")
+                else -> tr("Las tarjetas de siempre.", "The usual cards.", "Die gewohnten Karten.", "Le schede di sempre.", "Os cartões de sempre.", "原来的卡片样式。")
+            },
+            12.5f, FAINT,
+        ).apply { setPadding(0, dp(activity, 8), 0, 0) })
+    }
+
     /** Botón redondo «⚙️» de las cabeceras (Coche y Conexión). */
     fun settingsButton(activity: Activity, onClick: () -> Unit): TextView = TextView(activity).apply {
         text = "⚙️"
@@ -342,7 +902,7 @@ object MyCarTab {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         background = rounded(activity, SURFACE_TOP, dp(activity, 20), OUTLINE)
         setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6))
-        contentDescription = tr("Ajustes", "Settings", "Einstellungen", "Impostazioni", "Definições")
+        contentDescription = tr("Ajustes", "Settings", "Einstellungen", "Impostazioni", "Definições", "设置")
         isClickable = true
         setOnClickListener { onClick() }
     }
@@ -351,8 +911,14 @@ object MyCarTab {
      * ⚙️ Ajustes a pantalla completa: tarifas, cuenta Leapmotor (PIN, coche, sesión), avisos al móvil, rutina de salida y
      * apoyar el proyecto. Antes estaban sueltos al final de Coche y repetidos en Viajes.
      */
-    fun showSettingsScreen(activity: Activity, onRefresh: () -> Unit, onOpenSupport: (() -> Unit)? = null) {
-        val d = android.app.Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
+    fun showSettingsScreen(
+        activity: Activity,
+        onRefresh: () -> Unit,
+        onOpenSupport: (() -> Unit)? = null,
+        onOpenConnect: (() -> Unit)? = null,
+        onSendApk: (() -> Unit)? = null,
+    ) {
+        val d = android.app.Dialog(activity, CompanionLook.dialogTheme())
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 24))
@@ -362,6 +928,21 @@ object MyCarTab {
             val refresh = {
                 onRefresh()
                 if (d.isShowing) fill()
+            }
+            // A new theme repaints everything: the settings close and the screen is built again with it.
+            content.addView(lookCard(activity, onThemeChanged = { d.dismiss(); activity.recreate() }, onRefresh = refresh))
+            if (onOpenConnect != null) {
+                content.addView(pill(activity, tr("Conexión con el coche", "Connection to the car", "Verbindung zum Fahrzeug", "Connessione con l'auto", "Ligação ao carro")) {
+                    d.dismiss()
+                    onOpenConnect()
+                }, lp(activity, top = 12))
+            }
+            // Sending an APK from the phone to update Unit in the car: in plain sight, not only inside Conexión.
+            if (onSendApk != null) {
+                content.addView(pill(activity, tr("📦 Enviar APK del móvil al coche (actualizar Unit)", "📦 Send APK from phone to the car (update Unit)", "📦 APK vom Handy ans Auto senden (Unit aktualisieren)", "📦 Invia APK dal telefono all'auto (aggiorna Unit)", "📦 Enviar APK do telemóvel para o carro (atualizar Unit)")) {
+                    d.dismiss()
+                    onSendApk()
+                }, lp(activity, top = 8))
             }
             content.addView(unitsCard(activity, refresh))
             content.addView(LeapCompanionHub.buildEnergyPricingCard(activity, refresh))
@@ -377,7 +958,7 @@ object MyCarTab {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(activity, 16), dp(activity, 14), dp(activity, 10), dp(activity, 6))
             addView(
-                text(activity, tr("⚙️ Ajustes", "⚙️ Settings", "⚙️ Einstellungen", "⚙️ Impostazioni", "⚙️ Definições"), 22f, TEXT, bold = true),
+                text(activity, tr("⚙️ Ajustes", "⚙️ Settings", "⚙️ Einstellungen", "⚙️ Impostazioni", "⚙️ Definições", "⚙️ 设置"), 22f, TEXT, bold = true),
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
             addView(TextView(activity).apply {
@@ -402,6 +983,7 @@ object MyCarTab {
         fill()
         d.setContentView(page)
         d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(BG))
+        CompanionLook.applyBars(d.window)
         d.setOnDismissListener { onRefresh() }
         d.show()
     }
@@ -537,7 +1119,7 @@ object MyCarTab {
                 spec = effectiveSpec,
                 currentSoc = soc,
                 currentRangeKm = range,
-                label = tr("Objetivo", "Target", "Ladeziel", "Target", "Alvo"),
+                label = tr("Objetivo", "Target", "Ladeziel", "Target", "Alvo", "目标"),
                 chipUnselectedBg = SURFACE_TOP,
                 topPadDp = 8,
                 bottomPadDp = 2,
@@ -565,7 +1147,7 @@ object MyCarTab {
         val isDriving = (speedVal != null && speedVal > 0.5) || (gearStr in setOf("D", "R"))
         val isCharging = unit?.charging == true || cd?.charging == true
         val statePair: Pair<String, Int> = when {
-            isCharging -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar") to OK
+            isCharging -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar", "充电中") to OK
             isDriving -> tr("En marcha", "Driving", "Fährt", "In marcia", "Em andamento") to ACCENT
             else -> tr("Aparcado", "Parked", "Geparkt", "Parcheggiata", "Estacionado") to OK
         }
@@ -689,8 +1271,8 @@ object MyCarTab {
         )
 
         val secPair = when (cd?.locked) {
-            true -> tr("Activa", "Active", "Aktiv", "Attiva", "Ativa") to OK
-            false -> tr("Abierta", "Unlocked", "Entriegelt", "Aperta", "Destrancada") to WARN
+            true -> tr("Activa", "Active", "Aktiv", "Attiva", "Ativa", "已开启") to OK
+            false -> tr("Abierta", "Unlocked", "Entriegelt", "Aperta", "Destrancada", "已解锁") to WARN
             null -> "—" to FAINT
         }
         addView(inlineInfoRow(activity, tr("🔒 Seguridad", "🔒 Security", "🔒 Sicherheit", "🔒 Sicurezza", "🔒 Segurança"), secPair.first, secPair.second).apply {
@@ -752,6 +1334,7 @@ object MyCarTab {
         canSend: Boolean,
         activeVin: String,
         onRefresh: () -> Unit,
+        withControls: Boolean = true,
     ): LinearLayout = card(activity).apply {
         setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 14))
 
@@ -908,9 +1491,9 @@ object MyCarTab {
                     Gravity.BOTTOM or Gravity.END,
                 )
                 val wheelTags = arrayOf(
-                    tr("DI", "FL", "VL", "AS", "DE"),
-                    tr("DD", "FR", "VR", "AD", "DD"),
-                    tr("TI", "RL", "HL", "PS", "TE"),
+                    tr("DI", "FL", "VL", "AS", "DE", "左前"),
+                    tr("DD", "FR", "VR", "AD", "DD", "右前"),
+                    tr("TI", "RL", "HL", "PS", "TE", "左后"),
                     tr("TD", "RR", "HR", "PD", "TD"),
                 )
                 for (i in 0..3) {
@@ -981,7 +1564,7 @@ object MyCarTab {
 
         // Estado centrado sobre los 4 botones
         val vehicleCaption = when {
-            unit?.charging == true || cd?.charging == true -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar")
+            unit?.charging == true || cd?.charging == true -> tr("Cargando", "Charging", "Lädt", "In carica", "A carregar", "充电中")
             // El último dato dice «en marcha» pero es viejo: el coche dejó de informar (sin cobertura o su módem parado).
             unit == null && cd != null && CompanionCloud.silentWhileOn(
                 cd.powerOn, cd.speedKmh, cd.carTimeMs, System.currentTimeMillis()) -> ago(cd.carTimeMs).let { t ->
@@ -998,6 +1581,7 @@ object MyCarTab {
         })
 
         // 3 Botones circulares principales: Cierre (un solo botón: rojo = cerrado, verde = abierto) · Maletero · Ventanillas
+        if (!withControls) return@apply
         val circlesRow = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1010,7 +1594,7 @@ object MyCarTab {
             activeGlow: Boolean = false,
             enabled: Boolean = true,
             glowColor: Int = OK,
-            glowFill: Int = 0xFF153624.toInt(),
+            glowFill: Int = CompanionLook.c.okSoft,
             onClick: () -> Unit,
         ): LinearLayout {
             val col = LinearLayout(activity).apply {
@@ -1080,15 +1664,15 @@ object MyCarTab {
         val lockButton = when (cd?.locked) {
             true -> circleBtn(
                 "🔒",
-                tr("Cerrado", "Locked", "Verriegelt", "Chiusa", "Fechado"),
+                tr("Cerrado", "Locked", "Verriegelt", "Chiusa", "Fechado", "已上锁"),
                 activeGlow = true,
                 enabled = canSend && !busy,
                 glowColor = BAD,
-                glowFill = 0xFF3A1820.toInt(),
+                glowFill = CompanionLook.c.badSoft,
             ) { sendWithConfirm(CompanionCloud.Order.UNLOCK) }
             false -> circleBtn(
                 "🔓",
-                tr("Abierto", "Unlocked", "Entriegelt", "Aperta", "Aberto"),
+                tr("Abierto", "Unlocked", "Entriegelt", "Aperta", "Aberto", "已解锁"),
                 activeGlow = true,
                 enabled = canSend && !busy,
             ) { sendOrder(activity, CompanionCloud.Order.LOCK, 22, onRefresh) }
@@ -1102,7 +1686,7 @@ object MyCarTab {
         circlesRow.addView(
             circleBtn(
                 "🚗",
-                if (trunkHidden) tr("Maletero*", "Trunk*", "Kofferr.*", "Bagag.*", "Bagag.*") else tr("Maletero", "Trunk", "Kofferraum", "Bagagliaio", "Bagageira"),
+                if (trunkHidden) tr("Maletero*", "Trunk*", "Kofferr.*", "Bagag.*", "Bagag.*") else tr("Maletero", "Trunk", "Kofferraum", "Bagagliaio", "Bagageira", "后备箱"),
                 enabled = canSend && !busy && !trunkHidden,
             ) {
                 sendWithConfirm(CompanionCloud.Order.TRUNK_OPEN)
@@ -1110,7 +1694,7 @@ object MyCarTab {
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
         circlesRow.addView(
-            circleBtn("🪟", tr("Ventanillas", "Windows", "Fenster", "Finestrini", "Vidros"), enabled = canSend && !busy) {
+            circleBtn("🪟", tr("Ventanillas", "Windows", "Fenster", "Finestrini", "Vidros", "车窗"), enabled = canSend && !busy) {
                 showWindowsDialog(activity) { order, pct -> sendWithConfirm(order, openPct = pct) }
             },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
@@ -1140,7 +1724,7 @@ object MyCarTab {
         val lastOrder = CompanionCarOrders.lastOrder(activity)
         val cmdStatus = when {
             busy -> tr("Enviando orden al coche…", "Sending command to the car…", "Sende Befehl ans Fahrzeug…", "Invio comando all'auto…", "A enviar comando…") to WARN
-            !cloudReady -> tr("Configura la cuenta Leapmotor abajo para enviar órdenes", "Set up your Leapmotor account below to send commands", "Richte unten dein Leapmotor-Konto ein", "Configura l'account Leapmotor sotto", "Configura a tua conta abaixo") to WARN
+            !cloudReady -> tr("Configura la cuenta Leapmotor abajo para enviar órdenes", "Set up your Leapmotor account below to send commands", "Richte unten dein Leapmotor-Konto ein", "Configura l'account Leapmotor sotto", "Configura a tua conta abaixo", "请在下方设置零跑账号以发送指令") to WARN
             !canSend -> tr("Guarda el PIN del coche abajo para enviar órdenes", "Save your vehicle PIN below to send commands", "Speichere unten die Fahrzeug-PIN", "Salva il PIN dell'auto sotto", "Guarda o PIN do carro abaixo") to WARN
             lastOrder.isNotBlank() -> lastOrder to DIM
             else -> tr("Listo para un comando nuevo", "Ready for a new command", "Bereit für einen neuen Befehl", "Pronto per un nuovo comando", "Pronto para um novo comando") to OK
@@ -1708,7 +2292,7 @@ object MyCarTab {
                     val rowBtn = LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        background = rounded(activity, if (isCurrent) 0xFF0E2C30.toInt() else SURFACE_TOP, dp(activity, 14), if (isCurrent) ACCENT else OUTLINE)
+                        background = rounded(activity, if (isCurrent) CompanionLook.c.accentSoft else SURFACE_TOP, dp(activity, 14), if (isCurrent) ACCENT else OUTLINE)
                         setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12))
                         setOnClickListener {
                             d.dismiss()
@@ -2680,7 +3264,7 @@ object MyCarTab {
 
                 val routine = DepartureRoutineStore.load(activity)
                 val routineStateText = if (routine.enabled) {
-                    val days = if (routine.weekdaysOnly) tr("L–V", "Mon–Fri", "Mo–Fr", "Lun–Ven", "Seg–Sex") else tr("Todos los días", "Every day", "Täglich", "Tutti i giorni", "Todos os dias")
+                    val days = if (routine.weekdaysOnly) tr("L–V", "Mon–Fri", "Mo–Fr", "Lun–Ven", "Seg–Sex", "周一至周五") else tr("Todos los días", "Every day", "Täglich", "Tutti i giorni", "Todos os dias")
                     String.format(Locale.getDefault(), "%s · %02d:%02d", days, routine.hour, routine.minute)
                 } else {
                     tr("Desactivada ›", "Off ›", "Aus ›", "Disattiva ›", "Desativada ›")
@@ -3363,7 +3947,7 @@ object MyCarTab {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
-                background = rounded(activity, if (active) 0xFF0E2C30.toInt() else SURFACE_TOP, dp(activity, 12), if (active) ACCENT else OUTLINE)
+                background = rounded(activity, if (active) CompanionLook.c.accentSoft else SURFACE_TOP, dp(activity, 12), if (active) ACCENT else OUTLINE)
                 setOnClickListener {
                     prefs.vehicleProfileId = id
                     if (id.isNotBlank()) {
@@ -3548,7 +4132,7 @@ object MyCarTab {
             thumb = thumbDrawable
             thumbOffset = thumbSize / 2
             progressTintList = ColorStateList.valueOf(OK)
-            progressBackgroundTintList = ColorStateList.valueOf(0xFF2D3C4E.toInt())
+            progressBackgroundTintList = ColorStateList.valueOf(CompanionLook.c.outline)
             setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6))
             setOnTouchListener { v, event ->
                 when (event.actionMasked) {

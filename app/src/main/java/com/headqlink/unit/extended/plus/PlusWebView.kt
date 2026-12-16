@@ -63,6 +63,7 @@ class PlusWebView(
     private val urlInput: EditText
     private val adBlockPill: TextView
     private lateinit var desktopBtn: TextView
+    private lateinit var textZoomBtn: TextView
     private lateinit var ytQualityBtn: TextView
     private val exitFullscreenPill: TextView
     private val progressBar: ProgressBar
@@ -86,6 +87,7 @@ class PlusWebView(
     var onReturnedHome: (() -> Unit)? = null
     private var desktopMode = prefs.getBoolean(KEY_DESKTOP, false)
     private var ytQuality = prefs.getInt(KEY_YT_QUALITY, 0)
+    private var textZoom = WebTextZoom.valid(prefs.getInt(KEY_TEXT_ZOOM, 100))
     private var pageFullscreen = false
     private var customVideoView: View? = null
     private var customVideoCallback: WebChromeClient.CustomViewCallback? = null
@@ -183,6 +185,18 @@ class PlusWebView(
         }
         toolbar.addView(desktopBtn, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
 
+        // #109: bigger letters on the page (ABRP's cards); the page's own zoom only enlarges its map.
+        textZoomBtn = pillBtn(WebTextZoom.label(textZoom), accent = textZoom != 100) {
+            textZoom = WebTextZoom.next(textZoom)
+            prefs.edit().putInt(KEY_TEXT_ZOOM, textZoom).apply()
+            webView?.settings?.textZoom = textZoom
+            alt?.setTextZoom(textZoom)
+            if (useAlt && !showingHome) alt?.reload()
+            textZoomBtn.text = WebTextZoom.label(textZoom)
+            stylePill(textZoomBtn, textZoom != 100)
+        }
+        toolbar.addView(textZoomBtn, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
+
         altFactory?.let { f ->
             useAlt = prefs.getBoolean(KEY_ALT_ENGINE, false)
             if (useAlt) {
@@ -247,6 +261,7 @@ class PlusWebView(
             }
         }
         if (!showingHome) {
+            PanelMediaFocus.set(PLAYER, true)
             if (useAlt) {
                 alt?.setActive(true)
             } else {
@@ -258,6 +273,7 @@ class PlusWebView(
     }
 
     fun onHidden() {
+        PanelMediaFocus.set(PLAYER, false)
         exitFullscreen()
         geo?.setActive(false)
         webView?.onPause()
@@ -280,6 +296,7 @@ class PlusWebView(
     fun destroy() {
         exitFullscreen()
         destroyed = true
+        PanelMediaFocus.set(PLAYER, false)
         com.headqlink.unit.extended.WebViewTimers.set("web", false, null)
         alt?.let { e ->
             alt = null
@@ -508,6 +525,7 @@ class PlusWebView(
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
+            settings.textZoom = this@PlusWebView.textZoom
             settings.setSupportZoom(true)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
@@ -661,6 +679,7 @@ class PlusWebView(
     private fun openUrl(url: String) {
         if (destroyed) return
         showingHome = false
+        PanelMediaFocus.set(PLAYER, true)
         homeGridScroll.visibility = View.GONE
         if (useAlt) {
             val e = ensureAlt()
@@ -694,6 +713,7 @@ class PlusWebView(
         exitFullscreen()
         refreshContinueCard()
         showingHome = true
+        PanelMediaFocus.set(PLAYER, false)
         resumePage = null
         com.headqlink.unit.extended.ExtendedLayoutMemory.webPage = null
         geo?.setActive(false)
@@ -746,6 +766,7 @@ class PlusWebView(
             .getOrNull() ?: return null
         alt = e
         e.setDesktop(desktopMode)
+        e.setTextZoom(textZoom)
         contentHost.addView(e.view, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         return e
     }
@@ -928,11 +949,13 @@ class PlusWebView(
 
     private companion object {
         const val PREFS = "qu_plus_web"
+        const val PLAYER = "web"
         const val KEY_LAST_URL = "last_url"
         const val KEY_FAV_HIDDEN = "fav_hidden"
         const val KEY_FAV_CUSTOM = "fav_custom"
         const val KEY_DESKTOP = "desktop_mode"
         const val KEY_YT_QUALITY = "yt_quality"
+        const val KEY_TEXT_ZOOM = "text_zoom"
         const val KEY_ALT_ENGINE = "alt_engine"
     }
 }

@@ -1041,6 +1041,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("auto-connect-last-session", true)
         set(value) { prefs.edit().putBoolean("auto-connect-last-session", value).apply() }
 
+    /** #192: off, wireless Android Auto waits for Connect instead of starting with the car or the phone. */
+    var autoConnectWireless: Boolean
+        get() = prefs.getBoolean("qu-auto-connect-wireless", true)
+        set(value) { prefs.edit().putBoolean("qu-auto-connect-wireless", value).apply() }
+
     var autoConnectSingleUsbDevice: Boolean
         get() = prefs.getBoolean("auto-connect-single-usb", true)
         set(value) { prefs.edit().putBoolean("auto-connect-single-usb", value).apply() }

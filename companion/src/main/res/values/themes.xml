@@ -7,6 +7,16 @@
         <item name="android:colorAccent">@color/q_accent</item>
         <item name="android:textColorPrimary">@color/q_text</item>
     </style>
+    <style name="CompanionThemeLight" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/q_bg_light</item>
+        <item name="android:statusBarColor">@color/q_bg_light</item>
+        <item name="android:navigationBarColor">@color/q_bg_light</item>
+        <item name="android:colorAccent">@color/q_accent_light</item>
+        <item name="android:textColorPrimary">@color/q_text_light</item>
+    </style>
+    <color name="q_bg_light">#FFF4F6FA</color>
+    <color name="q_accent_light">#FF1F4FE0</color>
+    <color name="q_text_light">#FF0F1720</color>
     <color name="q_bg">#FF0A0E14</color>
     <color name="q_accent">#FF00E5C7</color>
     <color name="q_text">#FFEAF2F7</color>
