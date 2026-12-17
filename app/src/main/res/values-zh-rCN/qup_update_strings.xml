@@ -47,4 +47,5 @@
     <string name="qup_cancel">取消</string>
     <string name="qup_badge">⬆ 新版本 %1$s</string>
     <string name="qup_read">阅读</string>
+    <string name="qup_badge_linked">已关联</string>
 </resources>

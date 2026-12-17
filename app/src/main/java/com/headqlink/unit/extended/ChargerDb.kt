@@ -9,7 +9,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 
 /**
- * Lista interna de estaciones de carga de Europa (datos de OpenStreetMap, ODbL,
+ * Lista interna de estaciones de carga de Europa, más Malasia, Singapur y Brunéi (datos de OpenStreetMap, ODbL,
  * © colaboradores de OpenStreetMap), sacada en el PC con tools/extract_chargers.py.
  *
  * Es el respaldo cuando los servidores públicos de Overpass no contestan, lo que pasa casi
@@ -119,7 +119,7 @@ object ChargerDb {
         // Las mismas redes que el planificador pide a Overpass, más las grandes de Europa: en
         // OSM muchas estaciones no tienen el enchufe apuntado.
         "ionity|tesla|zunder|iberdrola|wenea|repsol|endesa|fastned|powerdot|moeve|cepsa|allego|shell|\\bbp\\b|aral|" +
-            "acciona|total|electra|atlante|galp|enbw|ewe go|ewiva|free to x|be charge",
+            "acciona|total|electra|atlante|galp|enbw|ewe go|ewiva|free to x|be charge|dc handal|tnb electron",
         RegexOption.IGNORE_CASE,
     )
 

@@ -4197,6 +4197,26 @@ object MyCarTab {
             })
         }
         box.addView(presetRow)
+        // Foro #197: people expected this to change the car's own charge limit. It can't (the cloud
+        // has no command for it): say so where the setting is.
+        box.addView(
+            text(
+                activity,
+                tr(
+                    "Solo para los cálculos y avisos de esta app. El límite de carga del coche se cambia en el coche o en la app de Leapmotor.",
+                    "Only for this app's estimates and alerts. The car's own charge limit is set in the car or in the Leapmotor app.",
+                    "Nur für Schätzungen und Hinweise dieser App. Das Ladelimit des Autos stellst du im Auto oder in der Leapmotor-App ein.",
+                    "Solo per stime e avvisi di questa app. Il limite di ricarica dell'auto si imposta nell'auto o nell'app Leapmotor.",
+                    "Só para as estimativas e avisos desta app. O limite de carga do carro define-se no carro ou na app da Leapmotor.",
+                    "仅用于本应用的估算和提醒。车辆本身的充电上限请在车机或零跑 App 中设置。",
+                ),
+                10.5f,
+                DIM,
+            ),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(activity, 6)
+            },
+        )
         updateHeaderAndChips(selectedPct)
         return box
     }

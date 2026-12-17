@@ -69,6 +69,9 @@ object ChargerPreferences {
         NetworkDef("ewiva", "Ewiva", 0xFF00B2A9.toInt(), 0.55, listOf("ewiva")),
         NetworkDef("enbw", "EnBW", 0xFF000099.toInt(), 0.59, listOf("enbw")),
         NetworkDef("aral", "Aral pulse", 0xFF0064AA.toInt(), 0.59, listOf("aral")),
+        // 16/12/2026: Malaysia (forum #181). Prices are rough euro equivalents; the user can edit them.
+        NetworkDef("tnbelectron", "TNB Electron", 0xFF0057B8.toInt(), 0.30, listOf("tnb electron", "tnbelectron", "tnb")),
+        NetworkDef("dchandal", "DC Handal", 0xFFF5A623.toInt(), 0.30, listOf("dc handal", "dchandal")),
     )
 
     data class StationMark(

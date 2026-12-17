@@ -419,4 +419,7 @@
     <string name="qu_set_wifi_cushion">Reserva de música por Wi‑Fi</string>
     <string name="qu_set_wifi_cushion_hint">Segundos de música guardados de reserva no Android Auto sem fios. Mais = menos cortes; menos = a música responde mais cedo (pausa, saltar, voz do navegador). Auto deixa 2 s.</string>
     <string name="qu_set_wifi_cushion_auto">Auto</string>
+    <string name="qu_set_free_space">Libertar espaço</string>
+    <string name="qu_set_free_space_desc">Apaga a cache: páginas web, capas, guia de TV e transferências de atualizações. Definições, fotos, emparelhamentos, viagens e registos ficam.</string>
+    <string name="qu_set_free_space_done">Libertados %1$s</string>
 </resources>

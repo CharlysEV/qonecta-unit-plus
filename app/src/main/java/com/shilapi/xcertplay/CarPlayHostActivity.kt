@@ -3012,7 +3012,11 @@ class CarPlayHostActivity : ComponentActivity() {
             if (appSettings?.clusterMapEnabled == true &&
                 com.andrerinas.openheadunit.cluster.ClusterMapController.hasClusterDisplay(this)
             ) {
-                appendLog("CarPlay instrument cluster display enabled (720x720 on Display 2)")
+                val clusterSafe = com.shilapi.xcertplay.airplay.CarPlayClusterSafeArea.forMarker(
+                    appSettings.clusterMarkerX,
+                    appSettings.clusterMarkerY,
+                )
+                appendLog("CarPlay instrument cluster display enabled (720x720 on Display 2) safeArea=$clusterSafe")
                 AirPlayDisplayConfig(
                     widthPixels = 720,
                     heightPixels = 720,
@@ -3020,7 +3024,7 @@ class CarPlayHostActivity : ComponentActivity() {
                     heightPhysicalMm = 109,
                     fps = 30,
                     features = 0,
-                    safeArea = com.shilapi.xcertplay.airplay.AirPlayInsets(top = 144, bottom = 72, left = 0, right = 0),
+                    safeArea = clusterSafe,
                     safeAreaDrawOutside = true,
                     initialUrl = "maps:/car/instrumentcluster/map",
                 )

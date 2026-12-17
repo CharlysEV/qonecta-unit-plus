@@ -2159,6 +2159,10 @@ class QonectaSettingsFragment : Fragment() {
     // -------------------------------------------------------------------------
     // TAB 4: ADVANCED & DIAGNOSTICS
     // -------------------------------------------------------------------------
+    /** Tamaño de la caché ya medido (null: hay que medirlo) para «Liberar espacio». */
+    private var cacheSizeText: String? = null
+    private var cacheSizing = false
+
     private fun buildAdvancedTab(root: LinearLayout) {
         addCard(root, getString(R.string.qu_set_sec_diag_tools)) { card ->
             card.addView(TextView(requireContext()).apply {
@@ -2236,6 +2240,43 @@ class QonectaSettingsFragment : Fragment() {
             ) {
                 runCatching { importBackupLauncher.launch(SettingsBackupManager.IMPORT_MIME_TYPES) }
                     .onFailure { Toast.makeText(requireContext(), R.string.diagnostic_file_picker_unavailable, Toast.LENGTH_LONG).show() }
+            }
+            addDivider(card)
+            // «Liberar espacio» (#200): solo la caché; el tamaño se mide fuera del hilo principal.
+            val sizeNow = cacheSizeText
+            if (sizeNow == null && !cacheSizing) {
+                cacheSizing = true
+                val dir = requireContext().cacheDir
+                Thread {
+                    val text = com.headqlink.unit.storage.CacheCleaner.human(com.headqlink.unit.storage.CacheCleaner.sizeBytes(dir))
+                    activity?.runOnUiThread {
+                        cacheSizing = false
+                        cacheSizeText = text
+                        if (isAdded) renderActiveTab(preserveScroll = true)
+                    }
+                }.start()
+            }
+            addActionRow(
+                card,
+                title = getString(R.string.qu_set_free_space),
+                subtitle = getString(R.string.qu_set_free_space_desc),
+                valueText = sizeNow ?: "…",
+            ) {
+                val dir = requireContext().cacheDir
+                val app = requireContext().applicationContext
+                Thread {
+                    val freed = com.headqlink.unit.storage.CacheCleaner.clear(dir)
+                    com.andrerinas.openheadunit.utils.AppLog.i("Liberar espacio: ${com.headqlink.unit.storage.CacheCleaner.human(freed)} de caché")
+                    activity?.runOnUiThread {
+                        Toast.makeText(
+                            app,
+                            app.getString(R.string.qu_set_free_space_done, com.headqlink.unit.storage.CacheCleaner.human(freed)),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        cacheSizeText = null
+                        if (isAdded) renderActiveTab(preserveScroll = true)
+                    }
+                }.start()
             }
             addDivider(card)
             card.addView(

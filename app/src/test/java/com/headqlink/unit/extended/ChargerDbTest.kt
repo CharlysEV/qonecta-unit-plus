@@ -39,6 +39,13 @@ class ChargerDbTest {
     }
 
     @Test
+    fun findsFastChargersInMalaysiaAndSingapore() {
+        // Foro #181: fuera de Europa la Guía se quedaba vacía cuando OpenStreetMap no contesta.
+        assertTrue("Kuala Lumpur", near(3.1390, 101.6869, 25.0) >= 3)
+        assertTrue("Singapur", near(1.3521, 103.8198, 25.0) >= 1)
+    }
+
+    @Test
     fun outputIsReadableByTheOverpassParser() {
         val json = ChargerDb.overpassJsonAround(listOf(EvRouteEngine.GeoPoint(40.4168, -3.7038)), 15.0, dcOnly = true)
         val route = listOf(EvRouteEngine.GeoPoint(40.40, -3.75), EvRouteEngine.GeoPoint(40.45, -3.65))

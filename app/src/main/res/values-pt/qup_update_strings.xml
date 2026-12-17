@@ -47,4 +47,5 @@
     <string name="qup_cancel">Cancelar</string>
     <string name="qup_badge">⬆ Nova versão %1$s</string>
     <string name="qup_read">Ler</string>
+    <string name="qup_badge_linked">Associado</string>
 </resources>

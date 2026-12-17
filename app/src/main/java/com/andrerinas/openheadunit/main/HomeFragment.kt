@@ -677,7 +677,7 @@ class HomeFragment : Fragment() {
         }
     }
 
-    /** Version pill: shows a pending Unit update (tap to get it) or the usual version + support dialog. */
+    /** Version pill: shows a pending Unit update, or the version; either way a tap checks qonecta.app for updates. */
     private fun bindVersionBadge(root: View) {
         val badge = root.findViewById<TextView>(R.id.home_version_badge) ?: return
         val pending = com.headqlink.unit.update.UnitUpdateClient.pendingVersion(requireContext())
@@ -690,10 +690,17 @@ class HomeFragment : Fragment() {
                 }
             }
         } else {
-            badge.text = "v${BuildConfig.VERSION_NAME} · AA + CarPlay"
+            // Whether the car is linked to a qonecta.app account (and so updates itself), at a glance.
+            val linked = com.headqlink.unit.update.UnitUpdateClient.isLinked(requireContext())
+            badge.text = "v${BuildConfig.VERSION_NAME} · " +
+                if (linked) "✓ " + getString(R.string.qup_badge_linked) else "🔗 " + getString(R.string.qup_link_btn)
+            // Tapping the version looks for a new one right now (linking the car first if it isn't); supporting the
+            // project stays on the ☕ button and in Settings.
             badge.setOnClickListener {
                 activeDialog?.dismiss()
-                activeDialog = SupportDonationsDialog.show(requireContext())
+                activeDialog = com.headqlink.unit.update.UnitUpdateDialogs.showUpdate(requireActivity()) {
+                    if (isAdded) view?.let { bindVersionBadge(it) }
+                }
             }
         }
     }

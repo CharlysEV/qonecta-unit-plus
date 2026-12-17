@@ -421,4 +421,7 @@
     <string name="qu_set_wifi_cushion">Colchón de la música por Wi‑Fi</string>
     <string name="qu_set_wifi_cushion_hint">Segundos de música guardados de reserva en Android Auto inalámbrico. Más = menos cortes; menos = la música responde antes (pausa, saltar, voz del navegador). Auto deja 2 s.</string>
     <string name="qu_set_wifi_cushion_auto">Auto</string>
+    <string name="qu_set_free_space">Liberar espacio</string>
+    <string name="qu_set_free_space_desc">Borra la caché: páginas web, carátulas, guía de TV y descargas de actualizaciones. Los ajustes, fotos, emparejamientos, viajes y registros se quedan.</string>
+    <string name="qu_set_free_space_done">Liberados %1$s</string>
 </resources>

@@ -421,4 +421,7 @@
     <string name="qu_set_wifi_cushion">Wi‑Fi 音乐缓冲</string>
     <string name="qu_set_wifi_cushion_hint">无线 Android Auto 预留的音乐秒数。越多越不易断音；越少音乐响应越快（暂停、切歌、导航语音）。自动为 2 秒。</string>
     <string name="qu_set_wifi_cushion_auto">自动</string>
+    <string name="qu_set_free_space">释放空间</string>
+    <string name="qu_set_free_space_desc">清除缓存：网页、专辑封面、电视节目指南和更新下载。设置、照片、配对、行程和日志都会保留。</string>
+    <string name="qu_set_free_space_done">已释放 %1$s</string>
 </resources>

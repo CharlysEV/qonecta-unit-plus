@@ -37,6 +37,9 @@ import java.util.Locale
  * - Mientras WebGL carga (o si WebView/WebGL falla), permanece visible [CarTopSilhouetteView].
  * - Nunca bloquea el montaje por el stub `tx 45 screenOn=false` del AutoSDK EU del C10.
  */
+/** Tyre label size for a card [heightDp] tall: 13 sp up to ~290 dp, then growing to 22 sp at ~490 dp and above. */
+internal fun tyreTextSp(heightDp: Float): Float = (heightDp * 0.045f).coerceIn(13f, 22f)
+
 class Car3dHostView(
     context: Context,
     private val settings: Settings,
@@ -141,6 +144,24 @@ class Car3dHostView(
         val hasPicture = photoView.drawable != null
         photoLayer.visibility = if (hasPicture) View.VISIBLE else View.GONE
         fallbackView.visibility = if (hasPicture) View.INVISIBLE else View.VISIBLE
+    }
+
+    /**
+     * Tyre pressures over the photo scale with the card: 13 sp in a small card, up to 22 sp in the big «Estado» card of
+     * the 14" screen, where 13 sp looked tiny (17/12). The photo leaves room for them above and below.
+     */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (h <= 0 || h == oldh) return
+        val d = resources.displayMetrics.density
+        val sp = tyreTextSp(h / d)
+        val top = (sp * 2f + 4f)
+        val bottom = (sp * 2f + 12f)
+        tyreViews.forEach { it.textSize = sp }
+        (photoView.layoutParams as? LayoutParams)?.let { lp ->
+            lp.setMargins((8 * d).toInt(), (top * d).toInt(), (8 * d).toInt(), (bottom * d).toInt())
+            post { photoView.layoutParams = lp }
+        }
     }
 
     private fun paintPhotoTyres(cloud: CompanionBridgeHost.CloudEnrichSnapshot?) {

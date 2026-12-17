@@ -841,6 +841,8 @@ class PlusTvView(
                 urlStr = url,
                 timeoutMs = 15_000,
                 maxBytes = MAX_M3U_BYTES,
+                // IPTV panels (get.php?...type=m3u_plus) build the list on request and often take 20-40 s to answer.
+                readTimeoutMs = 60_000,
                 onLine = onLine,
             )
         }
@@ -848,7 +850,12 @@ class PlusTvView(
             return M3uParseResult(
                 channels = emptyList(),
                 truncated = false,
-                errorMsg = if (localFile != null) context.getString(R.string.qy_tv_read_failed) else context.getString(R.string.qy_tv_url_failed),
+                errorMsg = if (localFile != null) {
+                    context.getString(R.string.qy_tv_read_failed)
+                } else {
+                    val why = com.headqlink.unit.bridgehost.UnitHttpBridge.lastStreamError
+                    context.getString(R.string.qy_tv_url_failed) + (if (why != null) " ($why)" else "")
+                },
             )
         }
         if (isJson == true) {

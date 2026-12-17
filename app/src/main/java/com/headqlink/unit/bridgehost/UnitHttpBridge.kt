@@ -213,13 +213,20 @@ object UnitHttpBridge {
      * Descarga línea a línea con límite seguro de bytes para evitar OutOfMemoryError en listas M3U grandes.
      * Devuelve `true` si pudo abrir el flujo (aunque el callback corte antes del final).
      */
+    /** Why the last [streamLines] failed ("HTTP 403", "SocketTimeoutException"...), never the URL: lists carry passwords. */
+    @Volatile
+    var lastStreamError: String? = null
+        private set
+
     fun streamLines(
         urlStr: String,
         headers: Map<String, String> = emptyMap(),
         timeoutMs: Int = 15_000,
         maxBytes: Long = MAX_BODY_BYTES,
+        readTimeoutMs: Int = timeoutMs,
         onLine: (String) -> Boolean,
     ): Boolean {
+        lastStreamError = null
         val proxyReady = CompanionBridgeHost.canProxyHttp
         val directLikely = hasValidatedDirectInternet()
         if (!directLikely && proxyReady) {
@@ -239,7 +246,7 @@ object UnitHttpBridge {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
                 connectTimeout = timeoutMs
-                readTimeout = timeoutMs
+                readTimeout = readTimeoutMs
                 setRequestProperty("User-Agent", DEFAULT_USER_AGENT)
                 setRequestProperty("Accept", "application/json, text/plain, */*")
                 setRequestProperty("Accept-Encoding", "gzip")
@@ -247,6 +254,7 @@ object UnitHttpBridge {
             }
             val code = conn.responseCode
             if (code !in 200..299) {
+                lastStreamError = "HTTP $code"
                 false
             } else {
                 val raw = conn.inputStream
@@ -263,7 +271,8 @@ object UnitHttpBridge {
                 }
                 true
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            lastStreamError = e::class.java.simpleName
             false
         } finally {
             conn?.disconnect()

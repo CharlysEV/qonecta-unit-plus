@@ -419,4 +419,7 @@
     <string name="qu_set_wifi_cushion">Riserva musica via Wi‑Fi</string>
     <string name="qu_set_wifi_cushion_hint">Secondi di musica tenuti di riserva con Android Auto wireless. Di più = meno interruzioni; di meno = la musica risponde prima (pausa, salto, voce del navigatore). Auto lascia 2 s.</string>
     <string name="qu_set_wifi_cushion_auto">Auto</string>
+    <string name="qu_set_free_space">Libera spazio</string>
+    <string name="qu_set_free_space_desc">Cancella la cache: pagine web, copertine, guida TV e download degli aggiornamenti. Impostazioni, foto, abbinamenti, viaggi e log restano.</string>
+    <string name="qu_set_free_space_done">Liberati %1$s</string>
 </resources>
