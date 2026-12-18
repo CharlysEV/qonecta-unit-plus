@@ -37,6 +37,16 @@ class StreamingUserAgentTest {
     }
 
     @Test
+    fun netflixAndPrimeVideoOpenAsAComputerInTheNormalBrowser() {
+        assertTrue(StreamingUserAgent.wantsDesktop("https://www.netflix.com/es/login"))
+        assertTrue(StreamingUserAgent.wantsDesktop("https://netflix.com/watch/80100172"))
+        assertTrue(StreamingUserAgent.wantsDesktop("https://www.primevideo.com/"))
+        assertFalse(StreamingUserAgent.wantsDesktop("https://netflix.com.evil.example/"))
+        assertFalse(StreamingUserAgent.wantsDesktop("https://www.youtube.com/"))
+        assertFalse(StreamingUserAgent.wantsDesktop(null))
+    }
+
+    @Test
     fun linksToAppsFollowTheirWebPageOrNothing() {
         assertEquals(
             "https://www.primevideo.com/detail/0ABC",

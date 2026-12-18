@@ -20,6 +20,17 @@ object StreamingUserAgent {
     }
 
     /**
+     * Pages the normal browser must open as a computer browser even with the 🖥 button off: Prime Video (#144) and
+     * Netflix (#201 — with a phone's identity it refuses to play, M7701-1003; as a computer it signs in and plays).
+     */
+    fun wantsDesktop(url: String?): Boolean = isPrimeVideo(url) || isNetflix(url)
+
+    fun isNetflix(url: String?): Boolean {
+        val host = hostOf(url) ?: return false
+        return host == "netflix.com" || host.endsWith(".netflix.com")
+    }
+
+    /**
      * Prime Video (#144): with a phone browser's identity, opening a film sends you to «get the app» and the browser is
      * left on a blank page. As a computer browser the site keeps playing in the page. primevideo.com, and the
      * Prime Video part of the Amazon shops (amazon.es/gp/video/…).

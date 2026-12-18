@@ -632,7 +632,7 @@ class PlusWebView(
                         return true
                     }
                     if (!request.isForMainFrame) return false
-                    val wantDesktop = StreamingUserAgent.isPrimeVideo(url)
+                    val wantDesktop = StreamingUserAgent.wantsDesktop(url)
                     if (wantDesktop != siteDesktop) {
                         siteDesktop = wantDesktop
                         applyUserAgent()
@@ -704,7 +704,7 @@ class PlusWebView(
         geo?.setActive(true)
         com.headqlink.unit.extended.WebViewTimers.set("web", true, w)
         urlInput.setText(url)
-        siteDesktop = StreamingUserAgent.isPrimeVideo(url)
+        siteDesktop = StreamingUserAgent.wantsDesktop(url)
         applyUserAgent()
         w.loadUrl(url)
     }
@@ -881,7 +881,7 @@ class PlusWebView(
         return host == "youtu.be" || host.endsWith("youtube.com")
     }
 
-    /** The page asks for a computer browser even with the 🖥 button off (Prime Video, #144). */
+    /** The page asks for a computer browser even with the 🖥 button off (Prime Video #144, Netflix #201). */
     private var siteDesktop = false
 
     private fun applyUserAgent() {

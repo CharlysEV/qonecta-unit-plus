@@ -3595,6 +3595,7 @@ object MyCarTab {
             .put("boot", cd?.bootOpen == true)
             .put("color", paintHex)
             .put("hint", "")
+            .put("light", CompanionLook.c.light)
         wv.evaluateJavascript("if(window.update)update($payload);", null)
     }
 

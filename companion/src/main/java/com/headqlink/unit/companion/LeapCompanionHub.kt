@@ -393,6 +393,7 @@ object LeapCompanionHub {
             .put("doors", doorsArr)
             .put("boot", st.bootOpen)
             .put("color", st.paintHex)
+            .put("light", CompanionLook.c.light)
             .put(
                 "hint",
                 tr(
