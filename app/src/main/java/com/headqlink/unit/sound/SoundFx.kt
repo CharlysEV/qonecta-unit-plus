@@ -52,8 +52,15 @@ object SoundFx {
 
     // ---- settings --------------------------------------------------------------------------
 
+    /**
+     * Only in the lab builds for now (19/12): turning it on lowered the volume from 200 % to 100 % in the car, and it
+     * stays out of the public versions until it is proven there. Off here also means off for anyone who turned it on
+     * in a lab and then installed a public version.
+     */
+    val available: Boolean get() = com.andrerinas.openheadunit.BuildConfig.CAR_LAB
+
     var enabled: Boolean
-        get() = prefs?.getBoolean(KEY_ENABLED, false) ?: false
+        get() = available && (prefs?.getBoolean(KEY_ENABLED, false) ?: false)
         set(value) { prefs?.edit()?.putBoolean(KEY_ENABLED, value)?.apply(); apply() }
 
     var preset: SoundFxTuning.Preset

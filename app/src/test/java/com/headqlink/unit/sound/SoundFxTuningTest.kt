@@ -2,6 +2,7 @@ package com.headqlink.unit.sound
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,5 +51,12 @@ class SoundFxTuningTest {
         assertEquals(1000, t.bass); assertEquals(0, t.wide); assertEquals(SoundFxTuning.LOUD_MAX_MB, t.loudMb)
         assertEquals(SoundFxTuning.Preset.ROAD, SoundFxTuning.Preset.of("nope"))
         assertEquals(SoundFxTuning.Preset.ROAD, SoundFxTuning.Preset.of(null))
+    }
+
+    /** 19/12: public builds have no sound improvements until they are proven in the car (labs keep them). */
+    @Test
+    fun soundImprovementsStayOutOfPublicBuilds() {
+        assertEquals(com.andrerinas.openheadunit.BuildConfig.CAR_LAB, SoundFx.available)
+        if (!com.andrerinas.openheadunit.BuildConfig.CAR_LAB) assertFalse(SoundFx.enabled)
     }
 }
