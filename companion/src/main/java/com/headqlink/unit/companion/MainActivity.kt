@@ -1503,6 +1503,7 @@ class MainActivity : Activity() {
             LangOption("it", "🇮🇹 Italiano", !isAuto && cur == CompanionI18n.Lang.IT),
             LangOption("pt", "🇵🇹 Português", !isAuto && cur == CompanionI18n.Lang.PT),
             LangOption("zh", "🇨🇳 简体中文", !isAuto && cur == CompanionI18n.Lang.ZH),
+            LangOption("fr", "🇫🇷 Français", !isAuto && cur == CompanionI18n.Lang.FR),
         )
 
         var dialogRef: AlertDialog? = null

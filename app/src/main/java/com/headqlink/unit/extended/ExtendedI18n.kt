@@ -6,7 +6,8 @@ import java.util.Locale
 
 /**
  * Helper compacto de traducción multilingüe para Qonecta Unit+ (EV Navigation y vistas programáticas).
- * Soporta español (`es`), alemán (`de`), italiano (`it`), portugués (`pt`) e inglés (`en` / resto).
+ * Soporta español (`es`), alemán (`de`), italiano (`it`), portugués (`pt`), chino (`zh`), francés (`fr`, por
+ * catálogo: [ExtendedFrStrings]) e inglés (`en` / resto).
  */
 object ExtendedI18n {
 
@@ -49,6 +50,7 @@ object ExtendedI18n {
         "it" -> it
         "pt" -> pt
         "zh" -> zh
+        "fr" -> ExtendedFrStrings.translate(es) ?: en
         else -> en
     }
 }
