@@ -101,6 +101,8 @@ class PlusTvView(
     private var shownChannels: List<TvChannel> = emptyList()
     private var epgGuide: PlusEpgEngine.Guide? = null
     private var activeCategory: String = "ALL"
+    /** Channel-name search (#203): a world list has thousands of channels and hundreds of groups. */
+    private var searchQuery: String = ""
     private var activeChannel: TvChannel? = null
 
     /** A channel is open: the panel keeps this view through a change of theme (#189). */
@@ -882,7 +884,23 @@ class PlusTvView(
         for (ch in allChannels) {
             if (ch.category.isNotBlank()) cats.add(ch.category)
         }
-        for (cat in cats.take(9)) {
+        // 🔍 first: with a big list, searching by name is how a channel is found (#203).
+        val searchLabel = if (searchQuery.isBlank()) "🔍" else "🔍 $searchQuery  ✕"
+        categoryRow.addView(pillBtn(searchLabel, accent = searchQuery.isNotBlank()) {
+            if (searchQuery.isNotBlank()) {
+                searchQuery = ""
+                applyFilter(activeCategory)
+                rebuildCategoryPills()
+            } else {
+                showChannelSearchDialog(context) { q ->
+                    searchQuery = q.trim()
+                    applyFilter("ALL")
+                    rebuildCategoryPills()
+                }
+            }
+        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(8) })
+        // Every group gets its pill (the row scrolls); before #203 only the first 8 were reachable.
+        for (cat in cats.take(MAX_CATEGORY_PILLS)) {
             val label = if (cat == "ALL") context.getString(R.string.qu_plus_all) else cat
             val pill = pillBtn(label, accent = cat == activeCategory) {
                 applyFilter(cat)
@@ -896,7 +914,8 @@ class PlusTvView(
 
     private fun applyFilter(cat: String) {
         activeCategory = cat
-        shownChannels = if (cat == "ALL") allChannels else allChannels.filter { it.category == cat }
+        val byCat = if (cat == "ALL") allChannels else allChannels.filter { it.category == cat }
+        shownChannels = filterByName(byCat, searchQuery)
         adapter.notifyDataSetChanged()
     }
 
@@ -1009,8 +1028,105 @@ class PlusTvView(
     companion object {
         private const val OVERLAY_AUTO_HIDE_MS = 4000L
         const val TDTCHANNELS_TV_JSON = "https://www.tdtchannels.com/lists/tv.json"
-        const val MAX_M3U_CHANNELS = 3000
-        const val MAX_M3U_BYTES = 12L * 1024L * 1024L
+        // #203: world IPTV lists carry well over 3000 channels; the list view is a RecyclerView, so 20000 is cheap.
+        const val MAX_M3U_CHANNELS = 20000
+        const val MAX_M3U_BYTES = 32L * 1024L * 1024L
+        const val MAX_CATEGORY_PILLS = 400
+
+        private fun fold(s: String): String =
+            java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{Mn}+"), "")
+                .lowercase(java.util.Locale.ROOT)
+
+        /** Channels whose name holds every word of [query], ignoring case and accents. Blank query: all. */
+        fun filterByName(channels: List<TvChannel>, query: String): List<TvChannel> {
+            val words = fold(query).split(' ').filter { it.isNotBlank() }
+            if (words.isEmpty()) return channels
+            return channels.filter { ch -> val n = fold(ch.name); words.all { n.contains(it) } }
+        }
+
+        /** Small search box for the channel list (#203). */
+        fun showChannelSearchDialog(context: Context, onSearch: (String) -> Unit) {
+            val sf = PanelScale.factor(context)
+            fun px(v: Int): Int = (v * sf).roundToInt()
+            val box = LinearLayout(context).apply {
+                orientation = VERTICAL
+                setPadding(px(22), px(20), px(22), px(18))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = PanelLook.corner(px(20).toFloat())
+                    setColor(PanelFormat.SURFACE)
+                    setStroke(px(1).coerceAtLeast(1), PanelFormat.OUTLINE)
+                }
+            }
+            box.addView(TextView(context).apply {
+                text = context.getString(R.string.qy_tv_search_title)
+                setTextColor(PanelFormat.TEXT)
+                setScaledTextSize(sf, 19f)
+                typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+            })
+            var dlgRef: AlertDialog? = null
+            val input = EditText(context).apply {
+                hint = context.getString(R.string.qy_tv_search_hint)
+                setTextColor(PanelFormat.TEXT)
+                setHintTextColor(PanelFormat.FAINT)
+                setScaledTextSize(sf, 16f)
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_TEXT
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                setPadding(px(14), px(12), px(14), px(12))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = PanelLook.corner(px(12).toFloat())
+                    setColor(PanelFormat.BG)
+                    setStroke(px(1).coerceAtLeast(1), PanelFormat.ACCENT)
+                }
+                setOnEditorActionListener { v, _, _ ->
+                    dlgRef?.dismiss()
+                    onSearch(v.text.toString())
+                    true
+                }
+            }
+            box.addView(input, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = px(12); bottomMargin = px(12) })
+            fun btn(label: String, primary: Boolean, onClick: () -> Unit) = TextView(context).apply {
+                text = label
+                gravity = Gravity.CENTER
+                setTextColor(if (primary) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
+                setScaledTextSize(sf, 15f)
+                setPadding(px(14), px(11), px(14), px(11))
+                isClickable = true
+                isFocusable = true
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = PanelLook.corner(px(12).toFloat())
+                    if (primary) setColor(PanelFormat.TAB_ACTIVE_BG) else {
+                        setColor(PanelFormat.SURFACE_HI)
+                        setStroke(px(1).coerceAtLeast(1), PanelFormat.OUTLINE)
+                    }
+                }
+                setOnClickListener { onClick() }
+            }
+            val row = LinearLayout(context).apply { orientation = HORIZONTAL }
+            row.addView(btn(context.getString(android.R.string.cancel), false) { dlgRef?.dismiss() },
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = px(8) })
+            row.addView(btn("🔍", true) { dlgRef?.dismiss(); onSearch(input.text.toString()) },
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            box.addView(row)
+            val dlg = AlertDialog.Builder(context).setView(box).create()
+            dlgRef = dlg
+            dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dlg.window?.clearFlags(
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
+            )
+            dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            dlg.setOnShowListener {
+                input.requestFocus()
+                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+            dlg.show()
+        }
 
         private val NON_PLAYABLE_FORMATS = setOf(
             "web", "html", "webpage", "youtube", "twitch", "iframe", "embed", "dailymotion",

@@ -413,6 +413,15 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean(KEY_EXPERIMENTAL_CAR_MIC, false)
         set(value) { prefs.edit().putBoolean(KEY_EXPERIMENTAL_CAR_MIC, value).apply() }
 
+    /**
+     * CarPlay uses the car's microphone for calls unless the user turns it off. Kept apart from
+     * [experimentalCarMicEnabled] (Android Auto), which stays off by default: in CarPlay the
+     * iPhone expects the head unit to capture the voice, so without it callers may not hear you.
+     */
+    var carPlayCarMicEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CARPLAY_CAR_MIC, true)
+        set(value) { prefs.edit().putBoolean(KEY_CARPLAY_CAR_MIC, value).apply() }
+
     // Ancho del panel en % de la pantalla: 30, acotado entre 20 y 40 (ExtendedLayout). Sin interfaz en la v1.
     var extendedPanelPercent: Int
         get() = prefs.getInt(KEY_EXTENDED_PANEL_PERCENT, 30).coerceIn(20, 40)
@@ -1527,6 +1536,7 @@ class Settings(private val context: Context) {
         const val KEY_PANEL_DEMO = "qu-panel-demo"
         const val KEY_KARAOKE_SYNC_OFFSET_MS = "qu-plus-karaoke-fine-offset-ms"
         const val KEY_EXPERIMENTAL_CAR_MIC = "qu-experimental-car-mic"
+        const val KEY_CARPLAY_CAR_MIC = "qu-carplay-car-mic"
         const val DEFAULT_KARAOKE_SYNC_OFFSET_MS = 0L
         /** Densidad de AA por defecto en la unidad (la de Qonecta+ en el C10). 0 = la de la unidad. */
         const val DEFAULT_DPI_PIXEL_DENSITY = 200

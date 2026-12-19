@@ -42,6 +42,7 @@
     <string name="qup_saved">✅ Verificada e guardada em %1$s. Abre a pasta e toca no ficheiro para a instalar.</string>
     <string name="qup_open_folder">Abrir pasta</string>
     <string name="qup_download_failed">A transferência falhou (%1$s).</string>
+    <string name="qup_need_wifi">As atualizações só se transferem por Wi-Fi, para não gastar os dados do carro. Liga o carro ao hotspot do telemóvel e tenta outra vez. Esta tem cerca de %1$d MB.</string>
     <string name="qup_retry">Tentar de novo</string>
     <string name="qup_close">Fechar</string>
     <string name="qup_cancel">Cancelar</string>

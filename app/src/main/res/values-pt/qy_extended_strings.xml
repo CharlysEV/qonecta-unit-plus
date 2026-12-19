@@ -239,4 +239,10 @@
     <string name="qy_web_loc_allow">Permitir</string>
     <string name="qy_web_loc_deny">Não permitir</string>
     <string name="qy_web_loc_no_perm">O Qonecta Unit não tem permissão de localização. Ativa-a nas definições Android do carro.</string>
+    <string name="qy_tv_search_title">Procurar canal</string>
+    <string name="qy_tv_search_hint">Nome do canal</string>
+    <string name="qy_web_err_title">Não foi possível abrir %1$s.</string>
+    <string name="qy_web_err_network">A página não respondeu a tempo ou não há ligação. Normalmente são os dados móveis do carro: tenta de novo daqui a pouco.</string>
+    <string name="qy_web_err_other">Não foi possível carregar a página.</string>
+    <string name="qy_web_err_retry">Tentar de novo</string>
 </resources>

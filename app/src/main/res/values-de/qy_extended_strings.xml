@@ -239,4 +239,10 @@
     <string name="qy_web_loc_allow">Erlauben</string>
     <string name="qy_web_loc_deny">Nicht erlauben</string>
     <string name="qy_web_loc_no_perm">Qonecta Unit hat keine Standortberechtigung. Schalte sie in den Android-Einstellungen des Autos ein.</string>
+    <string name="qy_tv_search_title">Sender suchen</string>
+    <string name="qy_tv_search_hint">Sendername</string>
+    <string name="qy_web_err_title">%1$s konnte nicht geöffnet werden.</string>
+    <string name="qy_web_err_network">Die Seite hat nicht rechtzeitig geantwortet oder es gibt keine Verbindung. Meist liegt es an den mobilen Daten des Autos: gleich noch einmal versuchen.</string>
+    <string name="qy_web_err_other">Die Seite konnte nicht geladen werden.</string>
+    <string name="qy_web_err_retry">Erneut versuchen</string>
 </resources>

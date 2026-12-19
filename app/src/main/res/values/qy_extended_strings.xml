@@ -239,4 +239,10 @@
     <string name="qy_web_loc_allow">Allow</string>
     <string name="qy_web_loc_deny">Don\'t allow</string>
     <string name="qy_web_loc_no_perm">Qonecta Unit has no location permission. Turn it on in the car\'s Android settings.</string>
+    <string name="qy_tv_search_title">Search channel</string>
+    <string name="qy_tv_search_hint">Channel name</string>
+    <string name="qy_web_err_title">Couldn\'t open %1$s.</string>
+    <string name="qy_web_err_network">The page didn\'t answer in time or there\'s no connection. It\'s usually the car\'s mobile data: try again in a moment.</string>
+    <string name="qy_web_err_other">The page couldn\'t load.</string>
+    <string name="qy_web_err_retry">Try again</string>
 </resources>

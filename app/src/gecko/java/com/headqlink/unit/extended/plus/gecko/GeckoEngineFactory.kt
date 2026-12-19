@@ -1,6 +1,8 @@
 package com.headqlink.unit.extended.plus.gecko
 
 import android.content.Context
+import com.andrerinas.openheadunit.R
+import android.text.TextUtils
 import android.graphics.Color
 import android.net.Uri
 import android.os.SystemClock
@@ -88,10 +90,7 @@ private class GeckoEngine(context: Context, private val host: AltWebEngine.Host)
                     "PlusWeb[gecko]: page ${hostOf(uri)} failed: category=${error.category} code=${error.code}" +
                         " after ${elapsedMs()} ms (${routeTag()})",
                 )
-                val html = "<html><body style='background:#0A0E14;color:#DDE3EA;font:28px sans-serif;padding:48px'>" +
-                    "<p>No se ha podido abrir <b>${hostOf(uri)}</b>.</p>" +
-                    "<p style='color:#8894A3'>Motor Firefox · error ${error.category}/${error.code}</p></body></html>"
-                return GeckoResult.fromValue("data:text/html;charset=utf-8," + Uri.encode(html))
+                return GeckoResult.fromValue("data:text/html;charset=utf-8," + Uri.encode(errorPage(uri, error)))
             }
         }
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
@@ -209,6 +208,30 @@ private class GeckoEngine(context: Context, private val host: AltWebEngine.Host)
     private fun routeTag(): String = if (PhoneInternetRoute.isActive) "via=phone-gateway" else "via=car"
 
     /** Host only, never the full address: the report must not carry what was browsed. */
+    /**
+     * The page shown when a site does not load: in the app's language (it was always Spanish, #204),
+     * with the likely reason and a link to try again. Network errors (category 3: no answer in time,
+     * no connection, refused…) are almost always the car's mobile data, not Qonecta.
+     */
+    private fun errorPage(uri: String?, error: WebRequestError): String {
+        val ctx = geckoView.context
+        val host = TextUtils.htmlEncode(hostOf(uri))
+        val reason = ctx.getString(
+            if (error.category == WebRequestError.ERROR_CATEGORY_NETWORK) R.string.qy_web_err_network
+            else R.string.qy_web_err_other,
+        )
+        val retry = uri?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let {
+            "<p><a href='${TextUtils.htmlEncode(it)}' style='display:inline-block;margin-top:16px;padding:14px 28px;" +
+                "border-radius:28px;background:#00E5C7;color:#0A0E14;text-decoration:none;font-weight:bold'>" +
+                "${TextUtils.htmlEncode(ctx.getString(R.string.qy_web_err_retry))}</a></p>"
+        }.orEmpty()
+        return "<html><body style='background:#0A0E14;color:#DDE3EA;font:28px sans-serif;padding:48px'>" +
+            "<p>${ctx.getString(R.string.qy_web_err_title, "<b>$host</b>")}</p>" +
+            "<p style='color:#B8C2CC'>${TextUtils.htmlEncode(reason)}</p>" + retry +
+            "<p style='color:#8894A3;font-size:20px;margin-top:32px'>Firefox · error ${error.category}/${error.code}</p>" +
+            "</body></html>"
+    }
+
     private fun hostOf(url: String?): String =
         runCatching { Uri.parse(url.orEmpty()).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "?"
 

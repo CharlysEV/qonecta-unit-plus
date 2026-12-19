@@ -138,4 +138,25 @@ class PlusTvPlaylistParserTest {
 
         assertTrue(PlusTvView.parseJsonPlaylist("{broken json").isEmpty())
     }
+
+    @Test
+    fun aWorldListWithMoreThan3000ChannelsLoadsWholeAndCanBeSearched() {
+        val m3u = buildString {
+            append("#EXTM3U\n")
+            repeat(5000) { i ->
+                append("#EXTINF:-1 group-title=\"G${i % 300}\",Canal $i\n")
+                append("http://panel.example/live/$i.ts\n")
+            }
+            append("#EXTINF:-1 group-title=\"Italia\",Rai 1 HD\nhttp://panel.example/live/rai1.ts\n")
+            append("#EXTINF:-1 group-title=\"España\",Telemadrid Internacional\nhttp://panel.example/live/tm.ts\n")
+        }
+        val list = PlusTvView.parseM3uPlaylist(m3u)
+        assertEquals(5002, list.size)
+        assertTrue(PlusTvView.MAX_M3U_CHANNELS >= 20000)
+
+        assertEquals(listOf("Rai 1 HD"), PlusTvView.filterByName(list, "rai 1").map { it.name })
+        assertEquals(listOf("Telemadrid Internacional"), PlusTvView.filterByName(list, "TELEMADRÍD inter").map { it.name })
+        assertEquals(list.size, PlusTvView.filterByName(list, "  ").size)
+        assertTrue(PlusTvView.filterByName(list, "nada parecido").isEmpty())
+    }
 }

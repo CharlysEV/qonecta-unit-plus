@@ -276,6 +276,16 @@ class ExtendedProjectionHost(
             contentDescription = context.getString(R.string.qu_plus_rail_show)
             isClickable = true
             setOnClickListener { startRailPeek() }
+            // Opens on touch-down: the tab is narrow and flush with the screen edge, and a finger that slid
+            // off it before lifting cancelled the click, so it took many taps to bring the bar back.
+            setOnTouchListener { v, ev ->
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                    AppLog.i("[QU-Unit+] rail handle touched")
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                    v.performClick()
+                }
+                true
+            }
         }
         container.addView(handle, FrameLayout.LayoutParams(0, 0, railGravity() or Gravity.CENTER_VERTICAL))
         railHandle = handle
@@ -951,8 +961,9 @@ class ExtendedProjectionHost(
             return
         }
         val sf = PanelScale.factor(context)
-        val w = (26 * sf).roundToInt()
-        val h = (104 * sf).roundToInt()
+        // Wide and tall enough to hit at the first try while driving (it was 26 x 104).
+        val w = (40 * sf).roundToInt()
+        val h = (150 * sf).roundToInt()
         val grav = (if (g.railOnRight) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
         val lp = handle.layoutParams as FrameLayout.LayoutParams
         if (lp.width != w || lp.height != h || lp.gravity != grav) {

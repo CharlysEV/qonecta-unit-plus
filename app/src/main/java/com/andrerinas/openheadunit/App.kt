@@ -58,6 +58,7 @@ class App : Application() {
             return
         }
         com.andrerinas.openheadunit.utils.CrashRecorder.install(this)
+        com.headqlink.unit.sound.SoundFx.init(this)
         com.headqlink.unit.look.QFonts.init(this)
 
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)

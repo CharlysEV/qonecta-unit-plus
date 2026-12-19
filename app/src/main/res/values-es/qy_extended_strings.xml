@@ -239,4 +239,10 @@
     <string name="qy_web_loc_allow">Permitir</string>
     <string name="qy_web_loc_deny">No permitir</string>
     <string name="qy_web_loc_no_perm">Qonecta Unit no tiene permiso de ubicación. Actívalo en los ajustes de Android del coche.</string>
+    <string name="qy_tv_search_title">Buscar canal</string>
+    <string name="qy_tv_search_hint">Nombre del canal</string>
+    <string name="qy_web_err_title">No se ha podido abrir %1$s.</string>
+    <string name="qy_web_err_network">La página no ha respondido a tiempo o no hay conexión. Suele ser la cobertura de datos del coche: vuelve a intentarlo en un momento.</string>
+    <string name="qy_web_err_other">La página no se ha podido cargar.</string>
+    <string name="qy_web_err_retry">Reintentar</string>
 </resources>

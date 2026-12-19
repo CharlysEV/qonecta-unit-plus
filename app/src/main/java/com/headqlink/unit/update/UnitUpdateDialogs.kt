@@ -345,6 +345,11 @@ object UnitUpdateDialogs {
                         sh.setPrimary(activity.s(R.string.qup_retry)) { runDownload(rel) }
                     }
                     UnitUpdateClient.Download.Relink -> relink()
+                    UnitUpdateClient.Download.NeedsWifi -> {
+                        val mb = ((rel.sizeBytes + 999_999L) / 1_000_000L).coerceAtLeast(1L)
+                        sh.status.text = activity.s(R.string.qup_need_wifi, mb)
+                        sh.setPrimary(activity.s(R.string.qup_retry)) { runDownload(rel) }
+                    }
                     is UnitUpdateClient.Download.Failed -> {
                         sh.status.text = activity.s(R.string.qup_download_failed, result.detail)
                         sh.setPrimary(activity.s(R.string.qup_retry)) { runDownload(rel) }

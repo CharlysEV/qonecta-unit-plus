@@ -27,6 +27,22 @@ class UnitUpdateClientTest {
         assertEquals("unit_plus", UnitUpdateClient.updateEdition("0.6.100-extended", firefox = false))
         assertEquals("unit_plus_firefox", UnitUpdateClient.updateEdition("0.6.100-extended", firefox = true))
         assertEquals("core", UnitUpdateClient.updateEdition("1.1.16-core", firefox = true))
+        assertEquals("unit_plus_lab", UnitUpdateClient.updateEdition("0.6.138-extended-lab", firefox = false))
+        assertEquals("unit_plus_lab_firefox", UnitUpdateClient.updateEdition("0.6.138-extended-lab", firefox = true))
+    }
+
+    @Test
+    fun downloadsOnlyThroughAWifiWithInternet() {
+        val car = UpdateNetwork.Candidate(wifi = false, internet = true, validated = true) // eth0: the car's own data
+        val carHotspot = UpdateNetwork.Candidate(wifi = true, internet = false, validated = false) // Wi-Fi for AA/CarPlay
+        val phone = UpdateNetwork.Candidate(wifi = true, internet = true, validated = true)
+        val phoneUnchecked = UpdateNetwork.Candidate(wifi = true, internet = true, validated = false)
+        assertEquals(null, UpdateNetwork.pick(listOf(car)))
+        assertEquals(null, UpdateNetwork.pick(listOf(car, carHotspot)))
+        assertEquals(2, UpdateNetwork.pick(listOf(car, carHotspot, phone)))
+        assertEquals(2, UpdateNetwork.pick(listOf(phoneUnchecked, car, phone)))
+        assertEquals(0, UpdateNetwork.pick(listOf(phoneUnchecked, car)))
+        assertEquals(null, UpdateNetwork.pick(emptyList()))
     }
 
     @Test

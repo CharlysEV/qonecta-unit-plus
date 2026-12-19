@@ -42,6 +42,7 @@
     <string name="qup_saved">✅ Verificada y guardada en %1$s. Abre la carpeta y toca el archivo para instalarla.</string>
     <string name="qup_open_folder">Abrir carpeta</string>
     <string name="qup_download_failed">La descarga ha fallado (%1$s).</string>
+    <string name="qup_need_wifi">Las actualizaciones solo se descargan por Wi-Fi, para no gastar los datos del coche. Conecta el coche al Wi-Fi compartido de tu móvil y vuelve a intentarlo. Esta pesa unos %1$d MB.</string>
     <string name="qup_retry">Reintentar</string>
     <string name="qup_close">Cerrar</string>
     <string name="qup_cancel">Cancelar</string>

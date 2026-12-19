@@ -239,4 +239,10 @@
     <string name="qy_web_loc_allow">允许</string>
     <string name="qy_web_loc_deny">不允许</string>
     <string name="qy_web_loc_no_perm">Qonecta Unit 没有位置权限。请在车机的 Android 设置中开启。</string>
+    <string name="qy_tv_search_title">搜索频道</string>
+    <string name="qy_tv_search_hint">频道名称</string>
+    <string name="qy_web_err_title">无法打开 %1$s。</string>
+    <string name="qy_web_err_network">网页未及时响应或没有网络连接。通常是车辆的移动数据问题：请稍后重试。</string>
+    <string name="qy_web_err_other">网页无法加载。</string>
+    <string name="qy_web_err_retry">重试</string>
 </resources>

@@ -86,6 +86,8 @@ object UnitUpdateClient {
         data class Saved(val where: String, val fileName: String) : Download()
         data object ShaMismatch : Download()
         data object Relink : Download()
+        /** No Wi-Fi with internet: updates are never downloaded over the car's own data. */
+        data object NeedsWifi : Download()
         data class Failed(val detail: String) : Download()
     }
 
@@ -136,7 +138,12 @@ object UnitUpdateClient {
     fun updateEdition(
         versionName: String = BuildConfig.VERSION_NAME,
         firefox: Boolean = com.headqlink.unit.extended.plus.AltWebEngine.factory() != null,
-    ): String = edition(versionName).let { if (it == "unit_plus" && firefox) "unit_plus_firefox" else it }
+    ): String = edition(versionName).let { base ->
+        if (base != "unit_plus") return@let base
+        // Lab builds («…-lab») follow the private lab channel: newest lab or public build, only for admin accounts.
+        val lab = if (versionName.endsWith("-lab", ignoreCase = true)) "_lab" else ""
+        base + lab + if (firefox) "_firefox" else ""
+    }
 
     /** "v0.6.60-extended" → [0, 6, 60]. */
     internal fun versionParts(v: String): List<Int> =
@@ -281,13 +288,14 @@ object UnitUpdateClient {
         if (!Regex("^[0-9a-f]{64}$").matches(expectedSha)) return Download.Failed("no sha256")
         if (!rel.downloadEndpoint.startsWith("/api/")) return Download.Failed("bad endpoint")
 
+        val wifi = UpdateNetwork.wifiNetwork(app) ?: return Download.NeedsWifi
         val fileName = safeFileName(rel)
         val dir = File(app.cacheDir, "unit_ota").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val part = File(dir, "$fileName.part")
         var conn: HttpURLConnection? = null
         return try {
-            conn = open("GET", BASE_URL + rel.downloadEndpoint, token)
+            conn = open("GET", BASE_URL + rel.downloadEndpoint, token, wifi)
             var code = conn.responseCode
             if (code == 401) {
                 forget(app)
@@ -298,7 +306,7 @@ object UnitUpdateClient {
                 conn.disconnect()
                 val next = URL(URL(BASE_URL + rel.downloadEndpoint), location)
                 if (next.protocol != "https") return Download.Failed("insecure redirect")
-                conn = (next.openConnection() as HttpURLConnection).apply {
+                conn = (wifi.openConnection(next) as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
@@ -354,8 +362,8 @@ object UnitUpdateClient {
 
     private fun userAgent() = "QonectaUnit/${BuildConfig.VERSION_NAME}"
 
-    private fun open(method: String, url: String, token: String?): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun open(method: String, url: String, token: String?, network: android.net.Network? = null): HttpURLConnection =
+        ((network?.openConnection(URL(url)) ?: URL(url).openConnection()) as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS

@@ -42,6 +42,7 @@
     <string name="qup_saved">✅ Verified and saved to %1$s. Open the folder and tap the file to install it.</string>
     <string name="qup_open_folder">Open folder</string>
     <string name="qup_download_failed">The download failed (%1$s).</string>
+    <string name="qup_need_wifi">Updates are only downloaded over Wi-Fi so they don\'t use the car\'s data. Connect the car to your phone\'s shared Wi-Fi (hotspot) and try again. This update is about %1$d MB.</string>
     <string name="qup_retry">Retry</string>
     <string name="qup_close">Close</string>
     <string name="qup_cancel">Cancel</string>

@@ -42,6 +42,7 @@
     <string name="qup_saved">✅ Verificata e salvata in %1$s. Apri la cartella e tocca il file per installarla.</string>
     <string name="qup_open_folder">Apri cartella</string>
     <string name="qup_download_failed">Il download non è riuscito (%1$s).</string>
+    <string name="qup_need_wifi">Gli aggiornamenti si scaricano solo via Wi-Fi, per non consumare i dati dell\'auto. Collega l\'auto all\'hotspot del telefono e riprova. Questo pesa circa %1$d MB.</string>
     <string name="qup_retry">Riprova</string>
     <string name="qup_close">Chiudi</string>
     <string name="qup_cancel">Annulla</string>

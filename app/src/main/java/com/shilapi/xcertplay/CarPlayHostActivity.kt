@@ -239,6 +239,7 @@ class CarPlayHostActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             microphoneAvailable = granted
             microphonePermissionResolved = true
+            awaitingMicrophonePermission = false
             appendLog(if (granted) "Microphone permission granted" else "Microphone permission denied")
             requestStartupPrerequisites()
         }
@@ -405,6 +406,7 @@ class CarPlayHostActivity : ComponentActivity() {
     private var locationPermissionAvailable = false
     private var microphoneAvailable = false
     private var microphonePermissionResolved = false
+    private var awaitingMicrophonePermission = false
     private var wirelessEnabled = false
     private var mfiTarget = MfiTarget.USB_CH341
     private var mfiI2cPath = AirPlayPersistence.DEFAULT_MFI_I2C_PATH
@@ -574,9 +576,12 @@ class CarPlayHostActivity : ComponentActivity() {
                 "transport=${if (wirelessEnabled) "wireless" else "wired"}",
         )
         val reusedBackgroundSession = if (simulateIphone) false else adoptBackgroundSession()
-        // Experimental lab mic: only active if user toggled it ON in Audio settings AND granted RECORD_AUDIO.
-        microphoneAvailable = isExperimentalCarMicActive()
-        microphonePermissionResolved = true
+        // Car mic for CarPlay calls: on by default (Audio settings › CarPlay switch). Without it the
+        // iPhone may send the call to the car but nobody hears the driver. If RECORD_AUDIO is still
+        // missing, requestStartupPrerequisites() asks for it once before CarPlay starts.
+        microphoneAvailable = isCarPlayMicActive()
+        microphonePermissionResolved =
+            microphoneAvailable || !wantsCarPlayMic() || simulateIphone || reusedBackgroundSession
         if (simulateIphone) {
             vpnReady = true
             wirelessPermissionsReady = true
@@ -633,6 +638,10 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun requestStartupPrerequisites() {
+        if (!microphonePermissionResolved) {
+            requestMicrophonePermission()
+            return
+        }
         if (locationReportingEnabled && !locationPermissionAvailable) {
             requestLocationPermission()
             return
@@ -642,6 +651,12 @@ class CarPlayHostActivity : ComponentActivity() {
         } else {
             requestVpnConsent()
         }
+    }
+
+    private fun requestMicrophonePermission() {
+        if (awaitingMicrophonePermission) return
+        awaitingMicrophonePermission = true
+        microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     private fun requestLocationPermission() {
@@ -3240,9 +3255,13 @@ class CarPlayHostActivity : ComponentActivity() {
         )
     }
 
-    private fun isExperimentalCarMicActive(): Boolean =
+    private fun wantsCarPlayMic(): Boolean =
+        runCatching { com.andrerinas.openheadunit.utils.Settings(this).carPlayCarMicEnabled }
+            .getOrDefault(true)
+
+    private fun isCarPlayMicActive(): Boolean =
         runCatching {
-            com.andrerinas.openheadunit.utils.Settings(this).experimentalCarMicEnabled &&
+            wantsCarPlayMic() &&
                 androidx.core.content.ContextCompat.checkSelfPermission(
                     this,
                     Manifest.permission.RECORD_AUDIO,
