@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -86,7 +88,8 @@ class PlusGuideView(
         }
         header.addView(
             TextView(context).apply {
-                text = "🧭 ${context.getString(R.string.qu_plus_guide_title)}"
+                text = InterfaceStyle.label("🧭 ${context.getString(R.string.qu_plus_guide_title)}")
+            if (PanelLook.interfaceStyle) InterfaceStyle.leading(this, "guide", u(20), PanelFormat.ACCENT)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 22f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -146,7 +149,8 @@ class PlusGuideView(
         }
         pvpcTop.addView(
             TextView(context).apply {
-                text = "⚡ ${context.getString(R.string.qu_plus_pvpc_title)}"
+                text = InterfaceStyle.label("⚡ ${context.getString(R.string.qu_plus_pvpc_title)}")
+            if (PanelLook.interfaceStyle) InterfaceStyle.leading(this, "bolt", u(20), PanelFormat.ACCENT)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 17.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -233,7 +237,8 @@ class PlusGuideView(
         }
         rightCard.addView(
             TextView(context).apply {
-                text = "🔌 ${context.getString(R.string.qu_plus_nearby_chargers)}"
+                text = InterfaceStyle.label("🔌 ${context.getString(R.string.qu_plus_nearby_chargers)}")
+            if (PanelLook.interfaceStyle) InterfaceStyle.leading(this, "plug", u(20), PanelFormat.ACCENT)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 17.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -267,7 +272,8 @@ class PlusGuideView(
         // Incidencias de tráfico DGT en vivo (DATEX II 3.7 España)
         rightScrollCol.addView(
             TextView(context).apply {
-                text = "🚦 ${context.getString(R.string.qu_plus_dgt_title)}"
+                text = InterfaceStyle.label("🚦 ${context.getString(R.string.qu_plus_dgt_title)}")
+            if (PanelLook.interfaceStyle) InterfaceStyle.leading(this, "route", u(20), PanelFormat.ACCENT)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 16.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -483,7 +489,7 @@ class PlusGuideView(
         for ((kw, label) in options) {
             val active = minPowerFilterKw == kw
             val pill = TextView(context).apply {
-                text = label
+                text = InterfaceStyle.label(label)
                 setTextColor(if (active) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.DIM)
                 setScaledTextSize(sf, 13f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)

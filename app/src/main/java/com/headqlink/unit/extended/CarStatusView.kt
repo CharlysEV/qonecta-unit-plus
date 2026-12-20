@@ -56,7 +56,7 @@ class CarStatusView(
     private val dataSourceView: TextView
     private val dataNoteView: TextView
 
-    private var compactMode = false
+    private var columns = 0
     private var lastSnapshot: SafeLeapBatteryProbe.VehicleSnapshot? = null
 
     init {
@@ -74,7 +74,7 @@ class CarStatusView(
 
         // Columna 1: BATERÍA
         col1Card = createCard(context.getString(R.string.qu_battery).uppercase(Locale.getDefault()))
-        batteryRing = BatteryRingView(context)
+        batteryRing = BatteryRingView(context).apply { minimumHeight = u(244) }
         col1Card.addView(batteryRing, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
             topMargin = u(4)
             bottomMargin = u(6)
@@ -91,9 +91,8 @@ class CarStatusView(
             setScaledTextSize(sf, 17.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = "⚡ ${context.getString(R.string.qu_ext_charging_unplugged)}"
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
+        if (PanelLook.interfaceStyle) InterfaceStyle.leading(chargingStatusView, "bolt", u(20), PanelFormat.ACCENT)
         col1Card.addView(chargingStatusView)
 
         col1Card.addView(createFieldLabel(context.getString(R.string.qu_ext_in_battery)), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -105,9 +104,8 @@ class CarStatusView(
             setScaledTextSize(sf, 19.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = PanelFormat.NONE
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
+        kwhValueView.fontFeatureSettings = "tnum"
         col1Card.addView(kwhValueView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             topMargin = u(2)
         })
@@ -117,8 +115,6 @@ class CarStatusView(
             setScaledTextSize(sf, 15f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             visibility = View.GONE
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         col1Card.addView(fuelRowView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             topMargin = u(6)
@@ -128,8 +124,6 @@ class CarStatusView(
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 14.5f)
             text = ""
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         col1Card.addView(batteryExtTempView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             topMargin = u(4)
@@ -138,7 +132,9 @@ class CarStatusView(
         // Columna 2: ESTADO DEL COCHE (C10 3D)
         col2Card = createCard(context.getString(R.string.qu_ext_car_status_title).uppercase(Locale.getDefault()))
 
-        car3dHost = Car3dHostView(context, settings)
+        col1Card.instrumentCard(sf, true)
+        col2Card.instrumentCard(sf, true)
+        car3dHost = Car3dHostView(context, settings).apply { minimumHeight = u(244) }
         col2Card.addView(car3dHost, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
             topMargin = u(2)
             bottomMargin = u(8)
@@ -172,15 +168,11 @@ class CarStatusView(
             setScaledTextSize(sf, 14.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = "${context.getString(R.string.qu_ext_cabin)}: ${PanelFormat.NONE}"
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         silhouetteExtView = TextView(context).apply {
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 14f)
             text = "${context.getString(R.string.qu_ext_exterior)}: ${PanelFormat.NONE}"
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         // The cabin already has its own line in the «Coche» card: here only the outside temperature.
         silhouetteCabinView.visibility = View.GONE
@@ -193,8 +185,6 @@ class CarStatusView(
             setTextColor(PanelFormat.FAINT)
             setScaledTextSize(sf, 12f)
             text = context.getString(R.string.qu_ext_phase1_note)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
         }
         col2Card.addView(silhouetteNoteView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             topMargin = u(5)
@@ -210,8 +200,6 @@ class CarStatusView(
             setScaledTextSize(sf, 19.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = "Leapmotor C10"
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         carCard.addView(carModelView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(2) })
 
@@ -221,8 +209,6 @@ class CarStatusView(
             setScaledTextSize(sf, 18.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = PanelFormat.NONE
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         carCard.addView(carNowView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(2) })
 
@@ -232,8 +218,6 @@ class CarStatusView(
             setScaledTextSize(sf, 17.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = PanelFormat.NONE
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         carCard.addView(carCabinView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(2) })
 
@@ -242,8 +226,6 @@ class CarStatusView(
             setScaledTextSize(sf, 14.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = ""
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         carCard.addView(carDriveModeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(8) })
 
@@ -264,8 +246,6 @@ class CarStatusView(
             setScaledTextSize(sf, 16.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = PanelFormat.NONE
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         dataCard.addView(dataProbesView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(2) })
 
@@ -275,8 +255,6 @@ class CarStatusView(
             setScaledTextSize(sf, 16f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = context.getString(R.string.qu_ext_source_autosdk)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         dataCard.addView(dataSourceView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(2) })
 
@@ -284,8 +262,6 @@ class CarStatusView(
             setTextColor(PanelFormat.FAINT)
             setScaledTextSize(sf, 12f)
             text = context.getString(R.string.qu_ext_readonly_footer)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
         }
         dataCard.addView(dataNoteView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(8) })
 
@@ -301,26 +277,16 @@ class CarStatusView(
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    fun setCompactMode(compact: Boolean) {
-        if (compactMode == compact) return
-        compactMode = compact
-        if (compact) {
-            layoutHost.orientation = VERTICAL
-            topPairRow.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(370)).apply { bottomMargin = u(12) }
-            col3.orientation = HORIZONTAL
-            col3.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-            carCard.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = u(10) }
-            dataCard.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
-            silhouetteNoteView.visibility = View.GONE
-        } else {
-            layoutHost.orientation = HORIZONTAL
-            topPairRow.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 2.12f).apply { marginEnd = u(12) }
-            col3.orientation = VERTICAL
-            col3.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 0.88f)
-            carCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.05f).apply { bottomMargin = u(12) }
-            dataCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.0f)
-            silhouetteNoteView.visibility = View.VISIBLE
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val next = CockpitPolicy.columns(
+            (MeasureSpec.getSize(widthMeasureSpec) / sf).toInt(),
+            (MeasureSpec.getSize(heightMeasureSpec) / sf).toInt(),
+        )
+        if (columns != next) {
+            columns = next
+            arrangeInstruments(layoutHost, topPairRow, col3, columns, sf, true)
         }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun resume3d() = car3dHost.resume3d()
@@ -342,6 +308,7 @@ class CarStatusView(
             else -> res.getString(R.string.qu_ext_status_connecting)
         }
         batteryRing.setData(
+            parked = CockpitPolicy.parked(snap.speedKmh, snap.gearCode),
             soc = snap.socPct,
             rangeKm = snap.evRangeKm,
             // German capitalises nouns, so keep "Reichweite" as written.
@@ -358,7 +325,7 @@ class CarStatusView(
             0 -> "⚡ ${res.getString(R.string.qu_ext_charging_unplugged)}"
             else -> "⚡ ${PanelFormat.NONE}"
         }
-        setTextIfChanged(chargingStatusView, chargeLabel)
+        setTextIfChanged(chargingStatusView, InterfaceStyle.label(chargeLabel))
         chargingStatusView.setTextColor(if (isCharging) PanelFormat.ACCENT else PanelFormat.TEXT)
 
         val kwhLine = if (!snap.usableBatteryKwh.isNaN() && !snap.nominalBatteryKwh.isNaN()) {
@@ -403,7 +370,7 @@ class CarStatusView(
         setTextIfChanged(batteryExtTempView, extLine)
 
         // Nunca bloquear el coche 3D por `snap.screenOn`: en el C10 EU AutoSDK tx 45 devuelve false siempre.
-        car3dHost.updateState(isMoving = snap.isMoving, isCharging = isCharging)
+        car3dHost.updateState(parked = CockpitPolicy.parked(snap.speedKmh, snap.gearCode), isMoving = snap.isMoving, isCharging = isCharging)
         setTextIfChanged(gearPillView, "${res.getString(R.string.qu_ext_gear)} · ${snap.gearCode}")
         gearPillView.setTextColor(if (snap.gearCode != PanelFormat.NONE) PanelFormat.ACCENT else PanelFormat.DIM)
 
@@ -544,12 +511,7 @@ class CarStatusView(
     private fun createCard(title: String): LinearLayout = LinearLayout(context).apply {
         orientation = VERTICAL
         setPadding(u(16), u(12), u(16), u(12))
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = PanelLook.corner(u(20).toFloat())
-            setColor(PanelFormat.SURFACE)
-            setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-        }
+        instrumentCard(sf, false)
         addView(TextView(context).apply {
             text = title
             setTextColor(PanelFormat.FAINT)

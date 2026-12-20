@@ -176,13 +176,45 @@ class AudioTrackWrapper(
         }
     }
 
+    /** Our own «Mejoras de sonido» on the Android Auto music, 16-bit only. */
+    private val soundDsp: com.headqlink.unit.sound.SoundDsp? =
+        if (channelId == Channel.ID_AUD && bitDepth == 16 && channelCount in 1..2) {
+            com.headqlink.unit.sound.SoundDsp(sampleRateInHz, channelCount)
+        } else {
+            null
+        }
+    private var soundDspVersion = -1
+    private var soundDspOn = false
+
+    /** Re-reads the style when the settings changed; true when the improvements are on. */
+    private fun syncSoundDsp(dsp: com.headqlink.unit.sound.SoundDsp): Boolean {
+        val v = com.headqlink.unit.sound.SoundFx.version
+        if (v != soundDspVersion) {
+            soundDspVersion = v
+            val tune = com.headqlink.unit.sound.SoundFx.tuneOrNull()
+            dsp.configure(tune)
+            soundDspOn = tune != null
+        }
+        return soundDspOn
+    }
+
+    /** Volume above 100 %: a look-ahead limiter, not a per-sample knee (that hissed at 300 %, 20/12). */
+    private val volumeLimiter: PeakLimiter? =
+        if (bitDepth == 16 && channelCount in 1..2) PeakLimiter(sampleRateInHz, channelCount) else null
+
     private fun applyGain(buffer: ByteArray, size: Int) {
         if (currentGain <= 1.0f) return
+        // Lab only until it is heard in the car; public builds keep the proven knee (max 200 %).
+        val limiter = if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) volumeLimiter else null
+        if (limiter != null) {
+            limiter.process(buffer, 0, size, currentGain.toDouble())
+            return
+        }
         for (i in 0 until size - 1 step 2) {
             val low = buffer[i].toInt() and 0xFF
             val high = buffer[i + 1].toInt() // High byte handles sign
             val sample = (high shl 8) or low
-            val clippedS = (sample * currentGain).toInt().coerceIn(-98304, 98304); val modifiedSample = when { clippedS > 22528 -> 22528 + ((clippedS - 22528) * 10239) / ((clippedS - 22528) + 20478); clippedS < -22528 -> -(22528 + ((-clippedS - 22528) * 10239) / ((-clippedS - 22528) + 20478)); else -> clippedS }
+            val clippedS = (sample * currentGain).toInt().coerceIn(-163840, 163840); val modifiedSample = when { clippedS > 22528 -> 22528 + ((clippedS - 22528) * 10239) / ((clippedS - 22528) + 20478); clippedS < -22528 -> -(22528 + ((-clippedS - 22528) * 10239) / ((-clippedS - 22528) + 20478)); else -> clippedS }
             buffer[i] = (modifiedSample and 0xFF).toByte()
             buffer[i + 1] = (modifiedSample shr 8).toByte()
         }
@@ -350,7 +382,13 @@ class AudioTrackWrapper(
             mixer.feed(channelId, buffer, 0, size)
             framesWritten += size / bytesPerFrame
         } else {
-            applyGain(buffer, size)
+            val dsp = soundDsp
+            if (dsp != null && syncSoundDsp(dsp)) {
+                // «Mejoras de sonido»: our own DSP, with the driver's volume and one smooth limiter.
+                dsp.process(buffer, 0, size, currentGain.coerceAtLeast(1.0f))
+            } else {
+                applyGain(buffer, size)
+            }
             val track = audioTrack
             val result = track?.write(buffer, 0, size) ?: 0
             if (result > 0) {

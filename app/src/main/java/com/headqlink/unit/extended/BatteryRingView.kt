@@ -30,7 +30,7 @@ class BatteryRingView(context: Context) : View(context) {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-    private val big = textPaint(LIGHT, PanelFormat.TEXT)
+    private val big = textPaint(Typeface.MONOSPACE, PanelFormat.TEXT)
     private val bigUnit = textPaint(MEDIUM, PanelFormat.DIM)
     private val km = textPaint(MEDIUM, PanelFormat.TEXT)
     private val kmUnit = textPaint(MEDIUM, PanelFormat.DIM)
@@ -57,12 +57,28 @@ class BatteryRingView(context: Context) : View(context) {
         isFocusableInTouchMode = false
     }
 
-    fun setData(soc: Double, rangeKm: Double, rangeLabel: String, ageText: String, ageColor: Int) {
+    private val finish = DialFinish()
+    private val motion = InstrumentMotion(this)
+    private var entering = true
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) {
+            entering = true
+            motion.finish()
+        }
+    }
+
+    fun setData(parked: Boolean, soc: Double, rangeKm: Double, rangeLabel: String, ageText: String, ageColor: Int) {
         val f = PanelFormat.ringFraction(soc)
         val col = PanelFormat.levelColor(soc)
         val p = PanelFormat.number(soc)
         val k = PanelFormat.number(rangeKm)
-        if (f == fraction && col == arc.color && p == pctText && k == kmText &&
+        val enabled = motionEnabled()
+        val before = motion.position
+        motion.move(f, entering, parked, enabled)
+        entering = !isShown
+        if (before == motion.position && f == fraction && col == arc.color && p == pctText && k == kmText &&
             rangeLabel == this.rangeLabel && ageText == this.ageText && ageColor == age.color
         ) {
             return
@@ -85,33 +101,34 @@ class BatteryRingView(context: Context) : View(context) {
 
         val dim = min(w, h)
         val stroke = (dim * 0.072f).coerceIn(18f, 44f)
-        val belowReserve = dim * 0.14f
-        val rad = min(w * 0.42f, (h - stroke - belowReserve) * 0.47f)
+        age.textSize = (dim * .056f).coerceIn(20f, 35f)
+        age.fit(ageText, w * .95f)
+        val outer = min(w * .47f, (h - age.textSize * 1.95f) * .49f)
+        val rad = outer - stroke * .83f
         if (rad <= stroke) return
-
-        val blockH = stroke + 2f * rad + belowReserve * 0.85f
-        val top = max(0f, (h - blockH) / 2f)
         val cx = w / 2f
-        val cy = top + stroke * 0.6f + rad
+        val cy = h - age.textSize * 1.95f - outer
+        finish.base(canvas, cx, cy, outer)
         oval.set(cx - rad, cy - rad, cx + rad, cy + rad)
 
         track.strokeWidth = stroke
         arc.strokeWidth = stroke
         arcGlow.strokeWidth = stroke * 1.55f
         canvas.drawArc(oval, START, SWEEP, false, track)
-        if (fraction > 0.002f) {
-            canvas.drawArc(oval, START, SWEEP * fraction, false, arcGlow)
-            canvas.drawArc(oval, START, SWEEP * fraction, false, arc)
+        if (motion.position > 0.002f) {
+            canvas.drawArc(oval, START, SWEEP * motion.position, false, arcGlow)
+            canvas.drawArc(oval, START, SWEEP * motion.position, false, arc)
         }
 
-        drawNumber(canvas, pctText, "%", cx, cy + rad * 0.16f, rad * 0.68f, big, bigUnit)
+        finish.reflect(canvas, cx, cy)
+        drawNumber(canvas, pctText, "%", cx, cy + rad * 0.16f, rad * 0.57f, big, bigUnit)
         drawNumber(canvas, kmText, "km", cx, cy + rad * 0.56f, rad * 0.27f, km, kmUnit)
 
         label.textSize = (rad * 0.145f).coerceAtLeast(18f)
+        label.fit(rangeLabel, rad * 1.23f)
         canvas.drawText(rangeLabel, cx, cy + rad * 0.90f, label)
 
-        age.textSize = (rad * 0.16f).coerceAtLeast(20f)
-        canvas.drawText(ageText, cx, cy + rad * 1.13f, age)
+        canvas.drawText(ageText, cx, h - age.textSize * .32f, age)
     }
 
     private fun drawNumber(
@@ -126,6 +143,7 @@ class BatteryRingView(context: Context) : View(context) {
     ) {
         vp.textSize = sizePx
         up.textSize = (sizePx * 0.36f).coerceAtLeast(18f)
+        vp.fit(value, sizePx * 2.25f)
         val vw = vp.measureText(value)
         val gap = sizePx * 0.10f
         val uw = up.measureText(unit)

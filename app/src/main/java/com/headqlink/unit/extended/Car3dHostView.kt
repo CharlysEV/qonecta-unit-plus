@@ -102,7 +102,10 @@ class Car3dHostView(
         refreshMode()
     }
 
-    fun updateState(isMoving: Boolean, isCharging: Boolean) {
+    private var parked = false
+
+    fun updateState(parked: Boolean, isMoving: Boolean, isCharging: Boolean) {
+        this.parked = parked
         accentGlow = isMoving
         charging = isCharging
         fallbackView.accentGlow = isMoving
@@ -118,7 +121,7 @@ class Car3dHostView(
         if (destroyed) return
         val st = CarPhotoStore.state(context)
         val family = CarPhotoStore.familyFor(st.modelKey, profileFamily)
-        if (!CarPhotoStore.usePhoto(family, settings.carPhotoOnC10, st.own)) {
+        if (!CarPhotoStore.usePhoto(family, settings.carPhotoOnC10, st.own, settings.carOwnPhotoOffOnC10)) {
             if (photoMode) {
                 photoMode = false
                 shownPhotoKey = ""
@@ -217,10 +220,9 @@ class Car3dHostView(
 
     fun pause3d() {
         paused = true
-        webView?.let { w ->
-            runCatching { w.onPause() }
-        }
         WebViewTimers.set("car3d", false, webView)
+        unmountWebView()
+        if (!photoMode) fallbackView.visibility = View.VISIBLE
     }
 
     fun destroy3d() {
@@ -265,7 +267,7 @@ class Car3dHostView(
                     allowUniversalAccessFromFileURLs = true
                     domStorageEnabled = true
                 }
-                addJavascriptInterface(Bridge3d(), "HQL")
+                addJavascriptInterface(Bridge3d(this), "HQL")
                 webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                         val uri = request?.url ?: return null
@@ -335,6 +337,7 @@ class Car3dHostView(
                 })
                 put("boot", cloud?.boot ?: false)
                 // The labels were styled for the dark panel only: white text vanished on the day theme.
+                put("motion", CockpitPolicy.effects(parked, motionEnabled(), !paused))
                 put("light", !PanelFormat.isNight)
                 if (cloud != null && cloud.hasTyres) {
                     put("showTyres", true)
@@ -375,15 +378,15 @@ class Car3dHostView(
         }
     }
 
-    private inner class Bridge3d {
+    private inner class Bridge3d(private val owner: WebView) {
         @JavascriptInterface
         fun ready() {
             post {
-                if (destroyed || photoMode) return@post
+                if (destroyed || photoMode || owner !== webView) return@post
                 ready3d = true
                 lastSentJson = ""
                 pushStateTo3d(force = true)
-                webView?.animate()?.alpha(1f)?.setDuration(220L)?.start()
+                owner.alpha = 1f
                 fallbackView.visibility = View.INVISIBLE
                 if (paused) webView?.let { runCatching { it.onPause() } }
             }
@@ -406,6 +409,7 @@ class Car3dHostView(
         @JavascriptInterface
         fun failed(why: String) {
             post {
+                if (owner !== webView) return@post
                 AppLog.w("[QU-3D] WebGL fallback triggered: $why")
                 failed3d = true
                 ready3d = false

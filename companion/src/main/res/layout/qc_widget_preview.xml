@@ -8,37 +8,12 @@
     android:clipToOutline="true"
     android:orientation="vertical"
     android:paddingStart="12dp"
-    android:paddingTop="10dp"
+    android:paddingTop="7dp"
     android:paddingEnd="12dp"
-    android:paddingBottom="12dp"
+    android:paddingBottom="8dp"
     tools:targetApi="31">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/qc_logo" />
-
-        <TextView
-            style="@style/QC.Widget.Label"
-            android:layout_width="0dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
-            android:text="Qonecta Companion"
-            android:textColor="@color/qc_text_dim"
-            android:textSize="11sp" />
-
-        <TextView
-            style="@style/QC.Widget.Chip"
-            android:text="82% · 365 km" />
-    </LinearLayout>
+    <include layout="@layout/qc_widget_header" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -51,12 +26,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:minWidth="80dp"
+            android:minWidth="64dp"
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/qc_w_power_live" />
 
@@ -70,7 +45,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -81,11 +56,11 @@
 
             <TextView
                 style="@style/QC.Widget.Detail"
-                android:text="Bluetooth · 82% · 365 km" />
+                android:text="Bluetooth" />
 
             <TextView
                 style="@style/QC.Widget.Detail"
-                android:text="Bat HV 19 °C · Cerrado"
+                android:text="Batería · 19 °C"
                 android:textColor="@color/qc_accent" />
         </LinearLayout>
     </LinearLayout>

@@ -53,6 +53,7 @@
     <string name="qy_tv_ready">%1$s 个 TDT 频道已就绪</string>
     <string name="qy_tv_read_failed">无法读取文件</string>
     <string name="qy_tv_url_failed">无法下载该 URL</string>
+    <string name="qy_tv_account_refused">提供商不接受此账户（%1$s）</string>
     <string name="qy_tv_json_empty">JSON 中没有有效的 HTTP/M3U8 频道</string>
     <string name="qy_tv_m3u_empty">M3U 中没有有效频道</string>
     <string name="qy_tv_url_help">M3U/M3U8 或 JSON 列表网址。默认:TDTChannels 西班牙(%1$s)。</string>

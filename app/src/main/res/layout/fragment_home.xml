@@ -26,6 +26,7 @@
             <ImageView
                 android:layout_width="54dp"
                 android:layout_height="54dp"
+                android:id="@+id/brisa_logo"
                 android:src="@drawable/hql_logo"
                 android:importantForAccessibility="no" />
 

@@ -57,6 +57,10 @@ class DriverSideRailView(
     private val contentCol: LinearLayout
     private val navListCol: LinearLayout
 
+    /** «Qonecta Interface» gives the rows more air; it goes back to the usual height when the tabs do not fit. */
+    private var roomyRows = true
+    private var brisaInset = 0
+
     private val navRows = LinkedHashMap<Tab, NavItemRow>()
     private val splitRow: NavItemRow
     private val swapRow: NavItemRow
@@ -277,6 +281,20 @@ class DriverSideRailView(
         refreshFooterBadge()
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // The last tab must never fall below the fold (it did with the exit button on a short screen).
+        val window = (navListCol.parent as? View)?.height ?: return
+        if (PanelLook.brisa && window > 0 && navListCol.height > window && brisaInset < u(7)) {
+            val excess = navListCol.height - window
+            brisaInset += (excess / (2 * navListCol.childCount.coerceAtLeast(1)) + 1)
+            post { applyVisualState() }
+        } else if (roomyRows && PanelLook.interfaceStyle && window > 0 && navListCol.height > window) {
+            roomyRows = false
+            post { applyVisualState() }
+        }
+    }
+
     override fun onDetachedFromWindow() {
         PlusPhoneBatteryBus.removeListener(phoneBatteryListener)
         if (phoneBatteryReceiverRegistered) {
@@ -361,6 +379,10 @@ class DriverSideRailView(
         val sideChanged = rightSide != panelRight
         panelRight = rightSide
         currentTab = tab
+        if (isExpanded != expanded || this.splitActive != splitActive) {
+            roomyRows = true
+            brisaInset = 0
+        }
         isExpanded = expanded
         this.splitSupported = splitSupported
         this.splitActive = splitActive
@@ -412,7 +434,7 @@ class DriverSideRailView(
         val locale = Locale.getDefault()
         val phonePct = PlusPhoneBatteryBus.effectiveLevelPct()
         val phonePart = if (phonePct != null) "$phonePct%" else PanelFormat.NONE
-        val phoneIcon = if (phonePct != null && PlusPhoneBatteryBus.isCharging()) "⚡" else "📱"
+        val phoneIcon = if (phonePct != null && PlusPhoneBatteryBus.isCharging()) "⚡" else if (PanelLook.interfaceStyle) "" else "📱"
 
         val rawExt = snap?.effectiveExteriorTempC ?: Double.NaN
         val effectiveExt = if (!rawExt.isNaN()) rawExt else com.headqlink.unit.extended.plus.PlusWeatherBus.latestTempC
@@ -424,6 +446,11 @@ class DriverSideRailView(
             isExpanded -> "$phoneIcon $phonePart"
             extPart != null -> "$phoneIcon$phonePart\n$extPart"
             else -> "$phoneIcon$phonePart"
+        }
+        if (PanelLook.interfaceStyle) {
+            footerBadge.setCompoundDrawablesWithIntrinsicBounds(
+                if (isExpanded && phoneIcon.isEmpty()) R.drawable.ql_phone else 0, 0, 0, 0)
+            footerBadge.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(effectiveDimColor)
         }
         if (footerBadge.text?.toString() != badgeText) {
             footerBadge.text = badgeText
@@ -517,7 +544,8 @@ class DriverSideRailView(
             root.gravity = if (expanded) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
             val padStart = if (expanded) u(10) else u(4)
             val padEnd = if (expanded) u(10) else u(4)
-            val padV = u(5)
+            val padV = if (PanelLook.brisa) (u(7) - brisaInset).coerceAtLeast(0)
+                else u(if (PanelLook.interfaceStyle && roomyRows) 7 else 5)
             root.setPadding(padStart, padV, padEnd, padV)
 
             val iconSize = if (expanded) u(28).coerceIn(36, 52) else u(30).coerceIn(40, 56)
@@ -529,7 +557,8 @@ class DriverSideRailView(
             }
 
             textView.visibility = if (expanded) View.VISIBLE else View.GONE
-            textView.setTextColor(if (selected) effectiveTextColor else effectiveDimColor)
+            textView.setTextColor(if (selected && PanelLook.interfaceStyle && customRailAccentColor == null && effectiveDarkSurface == PanelFormat.isNight)
+                PanelFormat.ACCENT else if (selected) effectiveTextColor else effectiveDimColor)
             textView.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
 
             root.background = if (selected) {

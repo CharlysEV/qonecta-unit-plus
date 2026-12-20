@@ -74,7 +74,7 @@ class CarChargesTabView(
         // Columna izquierda: tarjeta de curva de carga
         leftCol = LinearLayout(context).apply {
             orientation = VERTICAL
-            background = cardBg()
+            instrumentCard(sf, true)
             setPadding(u(18), u(14), u(18), u(14))
         }
 
@@ -88,8 +88,6 @@ class CarChargesTabView(
                 setTextColor(PanelFormat.FAINT)
                 setScaledTextSize(sf, 13.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             },
             LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
         )
@@ -122,7 +120,8 @@ class CarChargesTabView(
 
         // Selector táctil de variante Leapmotor (Auto · C10 · B10 · B05 · B03X)
         val variantScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
         }
         val variantRow = LinearLayout(context).apply {
@@ -162,8 +161,6 @@ class CarChargesTabView(
             setTextColor(PanelFormat.TEXT)
             setScaledTextSize(sf, 21f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         leftCol.addView(headlineTv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             topMargin = u(6)
@@ -173,7 +170,7 @@ class CarChargesTabView(
             text = context.getString(R.string.qu_plus_charge_ref_sub)
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 14f)
-            maxLines = 1
+            maxLines = if (PanelLook.interfaceStyle) 2 else 1
             ellipsize = TextUtils.TruncateAt.END
         }
         leftCol.addView(subMetricsTv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -186,8 +183,6 @@ class CarChargesTabView(
             setScaledTextSize(sf, 12.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             setPadding(u(10), u(5), u(10), u(5))
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = PanelLook.corner(u(10).toFloat())
@@ -202,6 +197,7 @@ class CarChargesTabView(
         updateSpecsStrip()
 
         curveChart = ChargeCurveChartView(context).apply {
+            minimumHeight = u(185)
             setCurve(emptyList(), isDc = true, vehicleProfile = currentProfile)
         }
         leftCol.addView(curveChart, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -210,7 +206,7 @@ class CarChargesTabView(
         // Columna derecha: historial de sesiones
         rightCard = LinearLayout(context).apply {
             orientation = VERTICAL
-            background = cardBg()
+            instrumentCard(sf, false)
             setPadding(u(16), u(14), u(16), u(14))
         }
         rightCard.addView(
@@ -245,12 +241,17 @@ class CarChargesTabView(
         addView(outerScroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
-    fun setCompactMode(compact: Boolean) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setCompactMode(MeasureSpec.getSize(widthMeasureSpec) < u(860))
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun setCompactMode(compact: Boolean) {
         if (compactMode == compact) return
         compactMode = compact
         if (compact) {
             mainRow.orientation = VERTICAL
-            leftCol.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(340)).apply { bottomMargin = u(10) }
+            leftCol.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(10) }
             rightCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         } else {
             mainRow.orientation = HORIZONTAL
@@ -260,6 +261,7 @@ class CarChargesTabView(
     }
 
     fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
+        curveChart.updateEntry(CockpitPolicy.parked(snap.speedKmh, snap.gearCode))
         lastSnapshot = snap
         currentProfile = ChargeLogEngine.resolveProfile(settings.c10Variant, snap.nominalBatteryKwh, snap.isReev)
         applyVariantChipStyles()
@@ -406,6 +408,11 @@ class CarChargesTabView(
         val loc = Locale.getDefault()
         historyListCol.removeAllViews()
         if (st.history.isEmpty()) {
+            if (PanelLook.interfaceStyle) {
+                historyListCol.addView(View(context).apply {
+                    background = InterfaceBackdrop(context, R.drawable.qc_energy, u(15).toFloat(), 225)
+                }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, u(160)))
+            }
             totalsTv.text = context.getString(R.string.qu_plus_charge_empty_sub)
             historyListCol.addView(
                 TextView(context).apply {
@@ -435,12 +442,8 @@ class CarChargesTabView(
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(u(12), u(10), u(12), u(10))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = PanelLook.corner(u(14).toFloat())
-                    setColor(if (active) PanelTheme.activeRowBg() else PanelFormat.SURFACE_HI)
-                    setStroke(u(1).coerceAtLeast(1), if (active) PanelFormat.ACCENT else PanelFormat.OUTLINE)
-                }
+                cockpitSurface(sf, if (active) PanelTheme.activeRowBg() else PanelFormat.SURFACE_HI)
+                if (active) (background as GradientDrawable).setStroke(u(2), PanelFormat.ACCENT)
                 isClickable = true
                 setOnClickListener {
                     selectedSessionId = s.id
@@ -475,8 +478,6 @@ class CarChargesTabView(
                     setTextColor(PanelFormat.TEXT)
                     setScaledTextSize(sf, 15.5f)
                     typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
                 },
             )
             mid.addView(
@@ -484,8 +485,6 @@ class CarChargesTabView(
                     text = String.format(loc, "%s · %d min · Pico %.0f kW", dateFmt.format(Date(s.endTimeMs)), s.durationMin, s.peakKw)
                     setTextColor(PanelFormat.DIM)
                     setScaledTextSize(sf, 13f)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
                 },
             )
             row.addView(mid, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(8) })
@@ -502,12 +501,7 @@ class CarChargesTabView(
         }
     }
 
-    private fun cardBg(): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = PanelLook.corner(u(18).toFloat())
-        setColor(PanelFormat.SURFACE)
-        setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-    }
+
 
     private fun u(v: Int): Int = (v * sf).roundToInt()
 }

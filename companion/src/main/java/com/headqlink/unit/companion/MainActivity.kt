@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             weightSum = 4f
             background = GradientDrawable().apply {
-                setColor(SURFACE)
+                setColor(if (CompanionLook.isBrisa) androidx.core.graphics.ColorUtils.setAlphaComponent(SURFACE, 238) else SURFACE)
             }
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
@@ -263,6 +263,13 @@ class MainActivity : Activity() {
             if (decoded.ips.isNotEmpty()) {
                 prefs.carIps = (decoded.ips + prefs.carIps).distinct()
             }
+            // QR de OTRO coche (p. ej. un B10 tras haber usado un C10): olvidar la dirección Bluetooth del coche
+            // anterior, o el puente seguiría llamando al coche viejo. Se vuelve a buscar abajo por el nombre del QR.
+            if (CompanionPairing.isOtherCar(prefs.carBtName, decoded.btName, prefs.carKeyPin, decoded.carKey)) {
+                android.util.Log.i("BridgeService", "QR of another car: forgetting the previous car's Bluetooth address")
+                prefs.carBtAddress = null
+                prefs.carBtName = decoded.btName.ifBlank { null }
+            }
             if (decoded.btMac.isNotBlank() && prefs.carBtAddress.isNullOrBlank()) {
                 prefs.carBtAddress = decoded.btMac
             }
@@ -374,18 +381,22 @@ class MainActivity : Activity() {
         )
         tabs.forEach { (idx, icon, label) ->
             val selected = activeTab == idx || (idx == TAB_TRIPS && activeTab == TAB_ROUTE)
-            val color = if (selected) ON_ACCENT else DIM
+            val color = if (selected) ACCENT else FAINT
             val tabBtn = TextView(this).apply {
                 text = label
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
                 setTextColor(color)
-                setCompoundDrawablesWithIntrinsicBounds(null, NavIcon(icon, color, dp(22)), null, null)
+                setCompoundDrawablesWithIntrinsicBounds(null, NavIcon(icon, color, dp(24)), null, null)
                 compoundDrawablePadding = dp(2)
-                background = if (selected) rounded(ACCENT, dp(18)) else rounded(Color.TRANSPARENT, dp(18))
+                background = if (selected) GradientDrawable().apply {
+                    setColor(CompanionLook.c.accentSoft)
+                    cornerRadius = dp(20).toFloat()
+                } else null
                 setPadding(dp(2), dp(7), dp(2), dp(6))
+                applyActionFeedback()
                 contentDescription = label
                 isClickable = true
                 setOnClickListener {
@@ -396,6 +407,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            tabBtn.isSelected = selected
             bottomBar.addView(tabBtn, LinearLayout.LayoutParams(0, dp(56), 1f).apply {
                 leftMargin = dp(3)
                 rightMargin = dp(3)
@@ -404,37 +416,11 @@ class MainActivity : Activity() {
     }
 
     /** «Viajes | Planificar ruta» at the top of the Trips tab: the route planner used to be a tab of its own. */
-    private fun tripsSwitcher(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        background = rounded(SURFACE, dp(18), OUTLINE)
-        setPadding(dp(4), dp(4), dp(4), dp(4))
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(12)
-        }
-        listOf(
-            TAB_TRIPS to tr("Viajes", "Trips", "Fahrten", "Viaggi", "Viagens"),
-            TAB_ROUTE to tr("Planificar ruta", "Plan a route", "Route planen", "Pianifica percorso", "Planear rota", "规划路线"),
-        ).forEach { (idx, label) ->
-            val selected = activeTab == idx
-            addView(TextView(this@MainActivity).apply {
-                text = label
-                gravity = Gravity.CENTER
-                maxLines = 1
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(if (selected) ON_ACCENT else DIM)
-                background = rounded(if (selected) ACCENT else Color.TRANSPARENT, dp(14))
-                isClickable = true
-                setOnClickListener {
-                    if (activeTab != idx) {
-                        activeTab = idx
-                        render()
-                        scrollView.scrollTo(0, 0)
-                    }
-                }
-            }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        }
-    }
+    private fun tripsSwitcher() = LookViews.sections(this,
+        listOf(tr("Viajes", "Trips", "Fahrten", "Viaggi", "Viagens"),
+            tr("Planificar ruta", "Plan a route", "Route planen", "Pianifica percorso", "Planear rota", "规划路线")),
+        if (activeTab == TAB_TRIPS) 0 else 1
+    ) { openTab(if (it == 0) TAB_TRIPS else TAB_ROUTE) }
 
     /** The Connection screen has no tab of its own any more: a way back at its top. */
     private fun backToCarRow(): View = TextView(this).apply {
@@ -449,6 +435,7 @@ class MainActivity : Activity() {
     }
 
     private fun openTab(tab: Int) {
+        if (tab == TAB_CONNECT) connectionPage = 0
         activeTab = tab
         render()
         scrollView.scrollTo(0, 0)
@@ -496,6 +483,9 @@ class MainActivity : Activity() {
         }.getOrDefault("C10")
         renderBottomNav()
         root.removeAllViews()
+        val garage = activeTab == TAB_CAR && CompanionLook.home == CompanionLook.HOME_CLASSIC
+        root.clipToPadding = !garage
+        root.setPadding(dp(16), if (garage) 0 else dp(12), dp(16), dp(24))
         when (activeTab) {
             TAB_CAR -> {
                 MyCarTab.build(
@@ -567,7 +557,7 @@ class MainActivity : Activity() {
         val detail = statusDetailView ?: return false
         if (!title.isAttachedToWindow) return false
         val (t, c) = bridgeStatusTitle(s)
-        title.text = t
+        title.text = LookViews.caption(t)
         title.setTextColor(c)
         val m = bridgeMeta(s)
         meta.text = m
@@ -622,6 +612,8 @@ class MainActivity : Activity() {
         }
     }
 
+    private var connectionPage = 0
+
     private fun renderConnectTab() {
         val s = BridgeState.current
         val appVer = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "0.2.10"
@@ -642,7 +634,8 @@ class MainActivity : Activity() {
         )
         headerRow.addView(
             TextView(this).apply {
-                text = "🎮"
+                contentDescription = tr("Mando", "Gamepad", "Gamepad", "Controller", "Comando", "手柄")
+                setCompoundDrawablesWithIntrinsicBounds(NavIcon(NavIcon.Kind.PAD,ACCENT,dp(22)),null,null,null)
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -660,7 +653,7 @@ class MainActivity : Activity() {
         )
         headerRow.addView(
             TextView(this).apply {
-                text = "${lg.flag} ${lg.badge}"
+                text = lg.badge
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -677,13 +670,24 @@ class MainActivity : Activity() {
         // ⚙️ Ajustes (tarifas, cuenta, avisos y apoyar): el mismo botón que en Coche.
         headerRow.addView(MyCarTab.settingsButton(this) { MyCarTab.showSettingsScreen(this, { render() }, { showSupportDialog() }, onSendApk = { launchOtaApkPicker() }) })
         root.addView(headerRow)
+        val tabs = LookViews.sections(this, listOf(
+            tr("Enlace","Link","Kopplung","Link","Ligação","连接"),
+            tr("Actualizar","Updates","Updates","Aggiorna","Atualizar","更新"),
+            tr("Más","More","Mehr","Altro","Mais","更多"),
+        ), connectionPage) { index ->
+            connectionPage = index
+            render()
+            scrollView.scrollTo(0,0)
+        }
+        root.addView(tabs, LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(16) })
 
         // ======================================================================================
         // TARJETA 1 · TU COCHE (ESTADO · TRANSPORTE · VINCULACIÓN)
         // ======================================================================================
         root.addView(card().apply {
+            visibility = if (connectionPage == 0) View.VISIBLE else View.GONE
             val (statusTitle, statusColor) = bridgeStatusTitle(s)
-            addView(text(statusTitle, 18.5f, statusColor, bold = true).also { statusTitleView = it })
+            addView(text(LookViews.caption(statusTitle), 20f, statusColor, bold = true).also { statusTitleView = it })
 
             val meta = bridgeMeta(s)
             // Siempre está (oculta si no hay nada): al buscar el coche se cambia sin repintar la pestaña (#122).
@@ -1021,6 +1025,7 @@ class MainActivity : Activity() {
         // TARJETA 1B · ACTUALIZAR QONECTA UNIT EN EL COCHE (OTA 1 TOQUE)
         // ======================================================================================
         root.addView(card().apply {
+            visibility = if (connectionPage == 1) View.VISIBLE else View.GONE
             addView(text(
                 tr(
                     "🚀 Actualizar Qonecta Unit (en el coche)",
@@ -1113,6 +1118,7 @@ class MainActivity : Activity() {
         // TARJETA 1C · ACTUALIZACIONES DE QONECTA COMPANION (MÓVIL · OTA DESDE qonecta.app)
         // ======================================================================================
         root.addView(card().apply {
+            visibility = if (connectionPage == 1) View.VISIBLE else View.GONE
             addView(text(
                 tr(
                     "📲 Actualizaciones de Qonecta Companion",
@@ -1201,6 +1207,7 @@ class MainActivity : Activity() {
         // TARJETA 2 · WIDGET DE PANTALLA DE INICIO (COMO QONECTA+)
         // ======================================================================================
         root.addView(card().apply {
+            visibility = if (connectionPage == 2) View.VISIBLE else View.GONE
             addView(text(
                 tr("📱 Widget en tu pantalla de inicio", "📱 Home Screen Widget", "📱 Startbildschirm-Widget", "📱 Widget per la schermata Home", "📱 Widget no ecrã inicial"),
                 16.5f, ACCENT, bold = true,
@@ -1227,6 +1234,7 @@ class MainActivity : Activity() {
         // TARJETA 3 · SOPORTE, LOGS Y COMUNIDAD (qonecta.app)
         // ======================================================================================
         root.addView(card().apply {
+            visibility = if (connectionPage == 2) View.VISIBLE else View.GONE
             addView(text(
                 tr("📋 Soporte, Logs y Comunidad", "📋 Support, Logs & Community", "📋 Support, Logs & Community", "📋 Supporto, Log e Community", "📋 Suporte, Logs e Comunidade"),
                 16.5f, TEXT, bold = true,
@@ -2123,10 +2131,10 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun text(s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = CompanionUnits.cur(s)
+        text = LookViews.caption(CompanionUnits.cur(s))
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
     private fun rounded(fill: Int, radius: Int, stroke: Int = Color.TRANSPARENT) = GradientDrawable().apply {
@@ -2137,7 +2145,7 @@ class MainActivity : Activity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(SURFACE, dp(20), OUTLINE)
+        background = LookViews.panel(this@MainActivity)
         setPadding(dp(18), dp(16), dp(18), dp(16))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(12)
@@ -2145,12 +2153,13 @@ class MainActivity : Activity() {
     }
 
     private fun pill(label: String, primary: Boolean = false, onClick: () -> Unit) = TextView(this).apply {
-        text = CompanionUnits.cur(label)
+        text = LookViews.caption(CompanionUnits.cur(label))
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(if (primary) ON_ACCENT else TEXT)
-        background = if (primary) rounded(ACCENT, dp(26)) else rounded(SURFACE_TOP, dp(26), OUTLINE)
+        background = if (primary) rounded(ACCENT, dp(15)) else rounded(SURFACE_TOP, dp(15))
+        applyActionFeedback()
         setPadding(dp(16), dp(12), dp(16), dp(12))
         isClickable = true
         setOnClickListener { onClick() }
@@ -2581,12 +2590,17 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(18), dp(22), dp(16))
-            background = rounded(SURFACE, dp(20), WARN)
+            background = rounded(SURFACE, dp(24))
         }
-        box.addView(text("⚠️ " + legalDisclaimerTitle(), 17.5f, WARN, bold = true))
+        box.addView(text("QONECTA  /  COMPANION", 11f, ACCENT, true).apply {
+            letterSpacing = 0.12f
+            setPadding(0, 0, 0, dp(10))
+        })
+        box.addView(text(legalDisclaimerTitle(), 20f, TEXT, bold = true))
         val bodyScroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = true
-            addView(text(legalDisclaimerBody(), 13.5f, TEXT).apply {
+            addView(text(legalDisclaimerBody(), 14f, DIM).apply {
+                setLineSpacing(0f, 1.18f)
                 setPadding(0, dp(10), 0, dp(12))
             })
         }

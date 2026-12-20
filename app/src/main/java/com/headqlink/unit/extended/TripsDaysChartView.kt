@@ -48,12 +48,35 @@ class TripsDaysChartView(context: Context) : View(context) {
         color = PanelFormat.DIM
         textAlign = Paint.Align.CENTER
     }
+    private val reveal = InstrumentMotion(this)
+    private var pendingEntry = true
+
+    internal fun updateEntry(parked: Boolean) {
+        val allowed = CockpitPolicy.effects(parked, motionEnabled(), isShown)
+        if (pendingEntry || !allowed) {
+            val old = reveal.position
+            reveal.move(1f, pendingEntry, parked, allowed)
+            pendingEntry = !isShown
+            if (old != reveal.position) invalidate()
+        }
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) {
+            pendingEntry = true
+            reveal.finish()
+        }
+    }
+    private var maxLabel = "10 km"
+    private val cap = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55ffffff }
     private val barRect = RectF()
     private var daily = FloatArray(14)
 
     fun setDailyKm(values: FloatArray) {
         if (values.size == daily.size && values.indices.all { daily[it] == values[it] }) return
         daily = values.copyOf()
+        maxLabel = "${maxOf(10f, daily.maxOrNull() ?: 0f).toInt()} km"
         invalidate()
     }
 
@@ -88,7 +111,7 @@ class TripsDaysChartView(context: Context) : View(context) {
             val cx = padH + (i + 0.5f) * slotW
             val v = daily[i].coerceAtLeast(0f)
             val bh = if (v > 0.1f) max(8f * sf, (v / maxKm) * (gh - 4f)) else 5f * sf
-            barRect.set(cx - barW * 0.5f, baseY - bh, cx + barW * 0.5f, baseY)
+            barRect.set(cx - barW * 0.5f, baseY - bh * reveal.position, cx + barW * 0.5f, baseY)
             val p = when {
                 v <= 0.1f -> emptyBarPaint
                 i == n - 1 -> todayBarPaint
@@ -96,6 +119,10 @@ class TripsDaysChartView(context: Context) : View(context) {
                 else -> prevBarPaint
             }
             canvas.drawRoundRect(barRect, cr, cr, p)
+            if (barRect.height() > 4f * sf && v > .1f) {
+                barRect.bottom = barRect.top + 2.5f * sf
+                canvas.drawRoundRect(barRect, cr, cr, cap)
+            }
         }
 
         labelPaint.textAlign = Paint.Align.LEFT
@@ -103,6 +130,6 @@ class TripsDaysChartView(context: Context) : View(context) {
         labelPaint.textAlign = Paint.Align.CENTER
         canvas.drawText("-7d", padH + gw * 0.5f, h - 4f, labelPaint)
         labelPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("${maxKm.toInt()} km", padH + gw, lblSize, labelPaint)
+        canvas.drawText(maxLabel, padH + gw, lblSize, labelPaint)
     }
 }

@@ -38,4 +38,12 @@ class CarPhotoStoreTest {
         assertTrue(CarPhotoStore.usePhoto("c10", photoOnC10 = false, own = true))
         assertTrue(CarPhotoStore.usePhoto("t03", photoOnC10 = false, own = true))
     }
+
+    @Test
+    fun turningThePhotoOffInTheCarBringsBackThe3d() {
+        // #209: foto propia puesta y el interruptor apagado en el coche: el C10 vuelve al 3D; los demás modelos, foto.
+        assertFalse(CarPhotoStore.usePhoto("c10", photoOnC10 = false, own = true, ownOffOnC10 = true))
+        assertTrue(CarPhotoStore.usePhoto("c10", photoOnC10 = true, own = true, ownOffOnC10 = false))
+        assertTrue(CarPhotoStore.usePhoto("b10", photoOnC10 = false, own = true, ownOffOnC10 = true))
+    }
 }

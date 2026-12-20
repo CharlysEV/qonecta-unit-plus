@@ -157,6 +157,7 @@ object OwnCarPhoto {
                     p.useOwnCarPhoto = true
                     p.preferCloudCarPhoto = true
                     BridgeService.pushCarPictureNow(app)
+                    com.headqlink.unit.companion.widget.CompanionWidgetUpdater.poke(app)
                 } else {
                     Toast.makeText(
                         activity,
@@ -175,6 +176,7 @@ object OwnCarPhoto {
         cache = null
         CompanionPrefs(ctx).useOwnCarPhoto = false
         BridgeService.pushCarPictureNow(ctx)
+        com.headqlink.unit.companion.widget.CompanionWidgetUpdater.poke(ctx)
         onRefresh()
     }
 

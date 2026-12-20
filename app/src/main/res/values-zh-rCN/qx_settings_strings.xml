@@ -118,7 +118,7 @@
     <string name="qx_look_header">🎨 个性化</string>
     <string name="qx_look_sub">颜色、背景、大小、卡片、Night Panel 和氛围。立即应用于整个 Qonecta。</string>
     <string name="qx_accent_card">强调色</string>
-    <string name="qx_accent_card_desc">8 种 Qonecta+ 配色,或用彩虹条选择任意颜色。</string>
+    <string name="qx_accent_card_desc">%1$d 种 Qonecta+ 配色,或用彩虹条选择任意颜色。</string>
     <string name="qx_free_accent_set">🌈 自由强调色(已选)</string>
     <string name="qx_free_accent">🌈 自由强调色(滑动后松开):</string>
     <string name="qx_bg_card">背景</string>

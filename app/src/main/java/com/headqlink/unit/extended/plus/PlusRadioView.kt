@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -95,7 +97,7 @@ class PlusRadioView(
         )
         for ((code, label) in filters) {
             val pill = TextView(context).apply {
-                text = label
+                text = InterfaceStyle.label(label)
                 setScaledTextSize(sf, 15.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
                 setPadding(u(16), u(9), u(16), u(9))
@@ -134,7 +136,8 @@ class PlusRadioView(
         searchBox.addView(searchInput, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         searchBox.addView(
             TextView(context).apply {
-                text = "🔍"
+                if (PanelLook.interfaceStyle) InterfaceStyle.leading(this, "search", u(21), PanelFormat.DIM)
+                else text = "🔍"
                 setScaledTextSize(sf, 18f)
                 setPadding(u(8), u(2), u(4), u(2))
                 isClickable = true
@@ -218,11 +221,11 @@ class PlusRadioView(
                         st.isPlaying -> "● ${context.getString(R.string.qu_plus_live_on_air)} · ${st.station.bitrateKbps} kbps"
                         else -> context.getString(R.string.qu_plus_paused)
                     }
-                    playPauseBtn.text = if (st.isPlaying) "⏸" else "▶"
+                    controlSymbol(playPauseBtn, if (st.isPlaying) "⏸" else "▶")
                 } else {
                     nowTitleTv.text = context.getString(R.string.qu_plus_radio_nothing)
                     nowSubTv.text = context.getString(R.string.qu_plus_radio_bg_hint)
-                    playPauseBtn.text = "▶"
+                    controlSymbol(playPauseBtn, "▶")
                 }
                 adapter.notifyDataSetChanged()
             }
@@ -344,8 +347,31 @@ class PlusRadioView(
         favUrls = PlusRadioController.loadFavorites(settings).map { it.url }.toSet()
     }
 
+    private fun controlSymbol(button: TextView, symbol: String) {
+        if (!PanelLook.interfaceStyle) {
+            button.text = symbol
+            return
+        }
+        val id = when (symbol) {
+            "⏮" -> "previous"
+            "⏭" -> "next"
+            "⏸" -> "pause"
+            "⏹" -> "stop"
+            else -> "play"
+        }
+        val description = if (com.headqlink.unit.extended.ExtendedI18n.currentLang(context) != "es") id else when (id) {
+            "previous" -> "Anterior"
+            "next" -> "Siguiente"
+            "pause" -> "Pausa"
+            "stop" -> "Detener"
+            else -> "Reproducir"
+        }
+        InterfaceStyle.symbol(button, id, u(22), PanelFormat.TEXT, description)
+        button.setPadding((u(44) - u(22)) / 2, 0, 0, 0)
+    }
+
     private fun controlBtn(symbol: String, onClick: () -> Unit): TextView = TextView(context).apply {
-        text = symbol
+        controlSymbol(this, symbol)
         setTextColor(PanelFormat.TEXT)
         setScaledTextSize(sf, 20f)
         gravity = Gravity.CENTER
@@ -439,10 +465,15 @@ class PlusRadioView(
             holder.star.text = if (isFav) "★" else "☆"
             holder.star.setTextColor(if (isFav) PanelFormat.AMBER else PanelFormat.FAINT)
 
+            val loader = Glide.with(holder.logo)
+            val fallback = if (PanelLook.interfaceStyle) android.graphics.drawable.InsetDrawable(
+                InterfaceStyle.icon("radio", PanelFormat.DIM), u(10)
+            ) else null
             if (st.favicon.startsWith("http")) {
-                Glide.with(holder.logo).load(st.favicon).centerCrop().into(holder.logo)
+                loader.load(st.favicon).placeholder(fallback).error(fallback).centerCrop().into(holder.logo)
             } else {
-                holder.logo.setImageDrawable(null)
+                loader.clear(holder.logo)
+                holder.logo.setImageDrawable(fallback)
             }
 
             holder.root.setOnClickListener {

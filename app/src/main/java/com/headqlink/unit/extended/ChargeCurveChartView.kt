@@ -23,6 +23,29 @@ import kotlin.math.roundToInt
  */
 class ChargeCurveChartView(context: Context) : View(context) {
 
+    private val reveal = InstrumentMotion(this)
+    private var pendingEntry = true
+
+    internal fun updateEntry(parked: Boolean) {
+        val allowed = CockpitPolicy.effects(parked, motionEnabled(), isShown)
+        if (pendingEntry || !allowed) {
+            val old = reveal.position
+            reveal.move(1f, pendingEntry, parked, allowed)
+            pendingEntry = !isShown
+            if (old != reveal.position) invalidate()
+        }
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) {
+            pendingEntry = true
+            reveal.finish()
+        }
+    }
+    private val plot = android.graphics.Picture()
+    private var dirty = true
+    private val clip = android.graphics.Rect()
     private val sf = PanelScale.factor(context)
     private var sessionCurve: List<ChargeLogEngine.CurvePoint> = emptyList()
     private var showRefDcCurve: Boolean = true
@@ -72,14 +95,38 @@ class ChargeCurveChartView(context: Context) : View(context) {
         isDc: Boolean,
         vehicleProfile: ChargeLogEngine.VehicleChargeProfile = profile,
     ) {
-        sessionCurve = points.sortedBy { it.socPct }
+        val sorted = points.sortedBy { it.socPct }
+        if (sorted == sessionCurve && showRefDcCurve == (isDc || points.isEmpty()) && profile == vehicleProfile) return
+        sessionCurve = sorted
         showRefDcCurve = isDc || points.isEmpty()
         profile = vehicleProfile
+        dirty = true
         invalidate()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        dirty = true
+        val tint = PanelFormat.ACCENT and 0xffffff
+        refFillPaint.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), tint or 0x38000000, tint, Shader.TileMode.CLAMP)
+        fillPaint.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), tint or 0x69000000, tint, Shader.TileMode.CLAMP)
+    }
+
     override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
+        if (width <= 0 || height <= 0) return
+        if (dirty) {
+            drawPlot(plot.beginRecording(width, height))
+            plot.endRecording()
+            dirty = false
+        }
+        val start = 70f * sf
+        clip.set(0, 0, (start + (width - start) * reveal.position).toInt(), height)
+        canvas.save()
+        canvas.clipRect(clip)
+        canvas.drawPicture(plot)
+        canvas.restore()
+    }
+
+    private fun drawPlot(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
@@ -91,7 +138,7 @@ class ChargeCurveChartView(context: Context) : View(context) {
         labelPaint.color = PanelFormat.FAINT
 
         val padL = 70f * sf
-        val padR = 16f * sf
+        val padR = 23f * sf
         val padT = 22f * sf
         val padB = 26f * sf
         val cw = max(1f, w - padL - padR)
@@ -141,12 +188,6 @@ class ChargeCurveChartView(context: Context) : View(context) {
             }
             fillPath.lineTo(xForSoc(profile.refCurve.last().socPct), padT + ch)
             fillPath.close()
-            refFillPaint.shader = LinearGradient(
-                0f, padT, 0f, padT + ch,
-                if (sessionCurve.isEmpty()) 0x2600E5C7 else 0x1000E5C7,
-                0x0200E5C7,
-                Shader.TileMode.CLAMP,
-            )
             canvas.drawPath(fillPath, refFillPaint)
             refPaint.alpha = if (sessionCurve.isEmpty()) 210 else 130
             canvas.drawPath(path, refPaint)
@@ -157,12 +198,14 @@ class ChargeCurveChartView(context: Context) : View(context) {
                 val ax = xForSoc(apex.socPct)
                 val ay = yForKw(apex.powerKw)
                 val txt = context.getString(R.string.qw_peak_ref, profile.peakKw.roundToInt(), profile.voltageV, profile.charge30to80Min)
+                peakPaint.textSize = 12.5f * sf
+                peakPaint.fit(txt, cw - 20f * sf)
                 val tw = peakPaint.measureText(txt) + 18f * sf
                 val th = 22f * sf
                 val cx = if (cw < tw + 8f) padL + cw * 0.5f else ax.coerceIn(padL + tw * 0.5f + 4f, padL + cw - tw * 0.5f - 4f)
                 val py = (ay - th - 6f * sf).coerceAtLeast(2f * sf)
                 pillRect.set(cx - tw * 0.5f, py, cx + tw * 0.5f, py + th)
-                pillPaint.color = 0xDD11202B.toInt()
+                pillPaint.color = PanelFormat.SURFACE_HI
                 canvas.drawRoundRect(pillRect, th * 0.45f, th * 0.45f, pillPaint)
                 peakPaint.color = PanelFormat.ACCENT
                 canvas.drawText(txt, cx, py + th * 0.72f, peakPaint)
@@ -187,8 +230,6 @@ class ChargeCurveChartView(context: Context) : View(context) {
             }
             fillPath.lineTo(xForSoc(sessionCurve.last().socPct), padT + ch)
             fillPath.close()
-            val topAlpha = if (PanelFormat.isNight) 0x5500E5C7 else 0x4400897B
-            fillPaint.shader = LinearGradient(0f, padT, 0f, padT + ch, topAlpha, 0x0400E5C7, Shader.TileMode.CLAMP)
             canvas.drawPath(fillPath, fillPaint)
             canvas.drawPath(path, linePaint)
             for (pt in sessionCurve) {

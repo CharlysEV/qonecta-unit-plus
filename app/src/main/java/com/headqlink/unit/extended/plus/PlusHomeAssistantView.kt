@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -109,10 +111,15 @@ class PlusHomeAssistantView(
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        if (PanelLook.interfaceStyle) {
+            topBar.setPadding(u(20), u(17), u(20), u(17))
+            topBar.background = com.headqlink.unit.extended.InterfaceBackdrop(
+                context, R.drawable.qc_home, u(18).toFloat(), 150)
+        }
         val titleCol = LinearLayout(context).apply { orientation = VERTICAL }
         titleCol.addView(
             TextView(context).apply {
-                text = "🏠 Home Assistant"
+                text = InterfaceStyle.label("🏠 Home Assistant")
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 21f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -226,7 +233,7 @@ class PlusHomeAssistantView(
             lovelaceWebView?.onPause()
             lovelaceWebView?.visibility = View.GONE
             tilesScroll.visibility = View.VISIBLE
-            modeToggleBtn.text = "🌐 Lovelace"
+            modeToggleBtn.text = InterfaceStyle.label("🌐 Lovelace")
         }
     }
 
@@ -325,12 +332,22 @@ class PlusHomeAssistantView(
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = PanelLook.corner(u(18).toFloat())
                     setColor(if (active) com.headqlink.unit.extended.PanelTheme.activeRowBg() else PanelFormat.SURFACE)
-                    setStroke(u(if (active) 2 else 1).coerceAtLeast(1), if (active) PanelFormat.ACCENT else PanelFormat.OUTLINE)
+                    if (!PanelLook.interfaceStyle) setStroke(u(if (active) 2 else 1).coerceAtLeast(1), if (active) PanelFormat.ACCENT else PanelFormat.OUTLINE)
                 }
                 setOnClickListener { onTapEntity(e) }
             }
             card.addView(
-                TextView(context).apply {
+                if (PanelLook.interfaceStyle) android.widget.ImageView(context).apply {
+                    val glyph = when (e.domain) {
+                        "light", "cover", "lock", "climate" -> e.domain
+                        "sensor" -> "chart"
+                        "switch", "input_boolean" -> if (e.icon() == "🔌") "plug" else "bolt"
+                        "scene", "script", "button" -> "scene"
+                        else -> "home"
+                    }
+                    setImageDrawable(InterfaceStyle.icon(glyph, if (active) PanelFormat.ACCENT else PanelFormat.DIM))
+                    layoutParams = LayoutParams(u(28), u(28))
+                } else TextView(context).apply {
                     text = e.icon()
                     setScaledTextSize(sf, 26f)
                 },
@@ -346,7 +363,21 @@ class PlusHomeAssistantView(
                 },
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(6) },
             )
-            val stateLabel = if (e.unit.isNotBlank()) "${e.state} ${e.unit}" else e.state.uppercase()
+            val stateLabel = when {
+                e.unit.isNotBlank() -> "${e.state} ${e.unit}"
+                PanelLook.interfaceStyle && com.headqlink.unit.extended.ExtendedI18n.currentLang(context) == "es" -> when (e.state) {
+                    "closed" -> "Cerrado"
+                    "open" -> "Abierto"
+                    "locked" -> "Bloqueada"
+                    "unlocked" -> "Desbloqueada"
+                    "on" -> "Encendido"
+                    "off" -> "Apagado"
+                    "unavailable" -> "Sin conexión"
+                    "listo" -> "Listo"
+                    else -> e.state
+                }
+                else -> e.state.uppercase()
+            }
             card.addView(
                 TextView(context).apply {
                     text = stateLabel
@@ -367,7 +398,7 @@ class PlusHomeAssistantView(
     }
 
     private fun pillBtn(label: String, accent: Boolean, onClick: () -> Unit): TextView = TextView(context).apply {
-        text = label
+        text = InterfaceStyle.label(label)
         setTextColor(if (accent) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
         setScaledTextSize(sf, 14.5f)
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)

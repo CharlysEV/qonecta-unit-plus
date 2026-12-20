@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import com.andrerinas.openheadunit.R
 import android.annotation.SuppressLint
 import android.content.Context
@@ -70,7 +72,7 @@ class PlusKaraokeView(
         val shortSide = min(dm.widthPixels, dm.heightPixels)
         val base = if (shortSide >= 1000) (shortSide / 900f).coerceIn(1.25f, 2.2f) else dm.density
         PanelLook.ensureLoaded(context)
-        base * PanelLook.uiScale
+        base * PanelLook.uiScale * if (PanelLook.interfaceStyle && dm.widthPixels >= 2000) 1.15f else 1f
     }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -172,7 +174,10 @@ class PlusKaraokeView(
             }
         }
         micFrame.addView(
-            TextView(context).apply {
+            if (PanelLook.interfaceStyle) android.widget.ImageView(context).apply {
+                setImageDrawable(InterfaceStyle.icon("karaoke", PanelFormat.TAB_ACTIVE_TEXT))
+                setPadding(dp(13), dp(10), dp(13), dp(16))
+            } else TextView(context).apply {
                 text = "🎤"
                 setTextSp(30f)
                 gravity = Gravity.CENTER
@@ -632,8 +637,8 @@ class PlusKaraokeView(
 
     private fun setPlayLabels(paused: Boolean) {
         val label = if (paused) context.getString(R.string.qy_kar_sing) else context.getString(R.string.qy_kar_pause)
-        playPauseBtn.text = label
-        fsPlayBtn.text = label
+        playPauseBtn.text = InterfaceStyle.label(label)
+        fsPlayBtn.text = InterfaceStyle.label(label)
         equalizer.setPlaying(!paused)
     }
 
@@ -996,7 +1001,7 @@ class PlusKaraokeView(
         }
         return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, PanelFormat.SURFACE)).apply {
             cornerRadius = PanelLook.corner(radius)
-            if (w > 0) setStroke(w, strokeColor)
+            if (w > 0) setStroke(w, if (PanelLook.interfaceStyle) PanelFormat.OUTLINE else strokeColor)
         }
     }
 
@@ -1016,7 +1021,7 @@ class PlusKaraokeView(
 
     private fun pillButton(label: String, active: Boolean, textSp: Float, padHdp: Int, onClick: () -> Unit): TextView =
         TextView(context).apply {
-            text = label
+            text = InterfaceStyle.label(label)
             setTextSp(textSp)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER

@@ -619,6 +619,13 @@ class PlusFeaturesTest {
         assertEquals(b05ProMax, ChargeLogEngine.resolveProfile("b05_promax", 81.9, false))
         assertEquals(b10Pro, ChargeLogEngine.resolveProfile("b10_pro", 81.9, false))
         assertEquals(b10ProMax, ChargeLogEngine.resolveProfile("b10_promax", 81.9, false))
+        // #206: the European B10 with the 56.2 kWh pack, chosen by hand.
+        val b10Life = ChargeLogEngine.resolveProfile("b10_life", 81.9, false)
+        assertEquals(ChargeLogEngine.PROFILE_B10_LIFE, b10Life)
+        assertEquals(56.2, b10Life.nominalKwh, 0.01)
+        assertEquals(361, b10Life.wltpRangeKm)
+        assertEquals("B10", b10Life.modelFamily)
+        assertTrue(ChargeLogEngine.ALL_PROFILES.contains(b10Life))
 
         val estB05 = EvRouteEngine.estimateEvEnergy(
             distanceKm = 300.0, durationMin = 180.0, climbM = 400.0, descentM = 300.0,

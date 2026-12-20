@@ -214,11 +214,11 @@ class CarRouteTabView(
         routeCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(u(18), u(12), u(18), u(14))
-            background = cardBg(PanelFormat.SURFACE)
+            instrumentCard(sf, true)
         }
 
         // 0. Selector prioritario de navegador: Maps o Waze (primero antes de guiar o elegir paradas)
-        navAppBar = LinearLayout(context).apply {
+        navAppBar = RouteRow(context, false).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -274,7 +274,7 @@ class CarRouteTabView(
         routeCard.addView(navAppBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) })
 
         // 1A. Barra superior en reposo: Casa, Trabajo, Recientes | Mapa + Buscar destino
-        idleHeaderRow = LinearLayout(context).apply {
+        idleHeaderRow = RouteRow(context, false).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -324,7 +324,7 @@ class CarRouteTabView(
         destCol.addView(destTitleTv)
         activeHeaderRow.addView(destCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(10) })
 
-        activeButtonsRow = LinearLayout(context).apply {
+        activeButtonsRow = RouteRow(context, false).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -346,7 +346,7 @@ class CarRouteTabView(
         routeCard.addView(activeHeaderRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // 2. Fila de 4 fichas KPI estilo Qonecta+ (Falta · Llegada · Energía · Consumo)
-        kpiRow = LinearLayout(context).apply {
+        kpiRow = RouteRow(context, true).apply {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
         }
@@ -415,7 +415,10 @@ class CarRouteTabView(
             gravity = Gravity.CENTER
             setPadding(u(20), u(8), u(20), u(12))
         }
-        emptyStageCol.addView(RouteRoadArtworkView(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val road = if (PanelLook.interfaceStyle) View(context).apply {
+            background = InterfaceBackdrop(context, R.drawable.qc_route, u(16).toFloat(), 226)
+        } else RouteRoadArtworkView(context)
+        emptyStageCol.addView(road, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         emptyTitleTv = TextView(context).apply {
             text = tr("¿A dónde vas?", "Where to?", "Wohin geht es?", "Dove vai?", "Para onde vais?")
             setTextColor(PanelFormat.TEXT)
@@ -448,11 +451,7 @@ class CarRouteTabView(
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             setPadding(u(34), u(13), u(34), u(13))
             isClickable = true
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(26).toFloat())
-                setColor(PanelFormat.TAB_ACTIVE_BG)
-            }
+            cockpitSurface(sf, PanelFormat.TAB_ACTIVE_BG, 26)
             setOnClickListener { openSearchOverlay(SearchMode.DEST) }
         }
         emptyStageCol.addView(emptyCtaBtn)
@@ -672,7 +671,7 @@ class CarRouteTabView(
             routeCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
             centerStage.layoutParams = LinearLayout.LayoutParams(full, u(300)).apply { topMargin = u(6) }
             rightCol.layoutParams = LinearLayout.LayoutParams(full, wrap)
-            weatherCard.visibility = View.GONE
+            weatherCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
             batteryCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
             chargersCard.layoutParams = LinearLayout.LayoutParams(full, wrap)
             chargersScroll().layoutParams = LinearLayout.LayoutParams(full, wrap)
@@ -695,7 +694,7 @@ class CarRouteTabView(
             routeCard.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.85f).apply { marginEnd = u(12) }
             centerStage.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = u(6) }
             rightCol.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f)
-            weatherCard.visibility = View.VISIBLE
+            weatherCard.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, .56f).apply { bottomMargin = u(10) }
             batteryCard.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.98f).apply { bottomMargin = u(10) }
             chargersCard.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.26f)
             chargersScroll().layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -922,17 +921,21 @@ class CarRouteTabView(
         kpiRow.visibility = if (hasPlan) View.VISIBLE else View.GONE
         explainRow.visibility = if (hasPlan) View.VISIBLE else View.GONE
 
-        idleMapTogglePill.text = if (showMapMode) {
+        idleMapTogglePill.text = InterfaceStyle.label(if (showMapMode) {
             tr("🛣️ Inicio", "🛣️ Home", "🛣️ Start", "🛣️ Inizio", "🛣️ Início")
         } else {
             tr("🗺️ Mapa", "🗺️ Map", "🗺️ Karte", "🗺️ Mappa", "🗺️ Mapa")
-        }
-        activeViewTogglePill.text = if (showMapMode) {
+        })
+        activeViewTogglePill.text = InterfaceStyle.label(if (showMapMode) {
             tr("📈 Perfil", "📈 Profile", "📈 Profil", "📈 Profilo", "📈 Perfil")
         } else {
             tr("🗺️ Mapa", "🗺️ Map", "🗺️ Karte", "🗺️ Mappa", "🗺️ Mapa")
-        }
+        })
 
+        if (PanelLook.interfaceStyle) {
+            InterfaceStyle.leading(idleMapTogglePill, if (showMapMode) "route" else "trips", u(16), PanelFormat.ACCENT)
+            InterfaceStyle.leading(activeViewTogglePill, if (showMapMode) "chart" else "trips", u(16), PanelFormat.ACCENT)
+        }
         if (showMapMode) {
             ensureMapWebView()
             emptyStageCol.visibility = View.GONE
@@ -2920,16 +2923,21 @@ class CarRouteTabView(
     private fun refreshQuickPills() {
         val hasHome = loadTaggedPlace(SearchMode.HOME) != null
         val hasWork = loadTaggedPlace(SearchMode.WORK) != null
-        homePill.text = if (hasHome) {
+        if (PanelLook.interfaceStyle) {
+            InterfaceStyle.leading(homePill, "home", u(16), PanelFormat.ACCENT)
+            InterfaceStyle.leading(workPill, "work", u(16), PanelFormat.ACCENT)
+            InterfaceStyle.leading(savedPill, "star", u(16), PanelFormat.ACCENT)
+        }
+        homePill.text = InterfaceStyle.label(if (hasHome) {
             tr("🏠 Casa", "🏠 Home", "🏠 Zuhause", "🏠 Casa", "🏠 Casa")
         } else {
             tr("🏠 Fijar Casa", "🏠 Set Home", "🏠 Zuhause festlegen", "🏠 Imposta Casa", "🏠 Definir Casa")
-        }
-        workPill.text = if (hasWork) {
+        })
+        workPill.text = InterfaceStyle.label(if (hasWork) {
             tr("🏢 Trabajo", "🏢 Work", "🏢 Arbeit", "🏢 Lavoro", "🏢 Trabalho")
         } else {
             tr("🏢 Fijar Trabajo", "🏢 Set Work", "🏢 Arbeit festlegen", "🏢 Imposta Lavoro", "🏢 Definir Trabalho")
-        }
+        })
     }
 
     // ==================== PLANIFICACIÓN EV ====================
@@ -3310,7 +3318,7 @@ class CarRouteTabView(
     private fun createSectionCard(title: String): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(u(15), u(11), u(15), u(11))
-        background = cardBg(PanelFormat.SURFACE)
+        instrumentCard(sf, false)
         addView(TextView(context).apply {
             text = title
             setTextColor(PanelFormat.FAINT)
@@ -3324,15 +3332,10 @@ class CarRouteTabView(
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(u(12), u(8), u(12), u(8))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(14).toFloat())
-                setColor(PanelFormat.SURFACE_HI)
-                setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-            }
+            cockpitSurface(sf, PanelFormat.SURFACE_HI, 14)
         }
         box.addView(TextView(context).apply {
-            text = label
+            text = InterfaceStyle.label(label)
             setTextColor(PanelFormat.FAINT)
             setScaledTextSize(sf, 10.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -3343,9 +3346,8 @@ class CarRouteTabView(
             text = PanelFormat.NONE
             setTextColor(PanelFormat.TEXT)
             setScaledTextSize(sf, 19f)
+            fontFeatureSettings = "tnum"
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         val subTv = TextView(context).apply {
             text = ""
@@ -3362,7 +3364,7 @@ class CarRouteTabView(
 
     private fun filterChip(label: String, active: Boolean, onClick: () -> Unit): TextView {
         return TextView(context).apply {
-            text = label
+            text = InterfaceStyle.label(label)
             setScaledTextSize(sf, 12.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             setPadding(u(11), u(5), u(11), u(5))
@@ -3388,31 +3390,68 @@ class CarRouteTabView(
 
     private fun pillButton(label: String, accent: Boolean, compact: Boolean = false, onClick: () -> Unit): TextView {
         return TextView(context).apply {
-            text = label
+            text = InterfaceStyle.label(label)
             setTextColor(if (accent) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
             setScaledTextSize(sf, if (compact) 13.5f else 14.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             setPadding(u(if (compact) 12 else 15), u(if (compact) 6 else 8), u(if (compact) 12 else 15), u(if (compact) 6 else 8))
             isClickable = true
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(18).toFloat())
-                if (accent) {
-                    setColor(PanelFormat.TAB_ACTIVE_BG)
-                } else {
-                    setColor(PanelFormat.SURFACE_HI)
-                    setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-                }
-            }
+            cockpitSurface(sf, if (accent) PanelFormat.TAB_ACTIVE_BG else PanelFormat.SURFACE_HI, 18)
             setOnClickListener { onClick() }
         }
     }
 
-    private fun cardBg(fillColor: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
+    private fun cardBg(fillColor: Int): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(PanelFormat.SURFACE_TOP, fillColor, fillColor),
+    ).apply {
         cornerRadius = PanelLook.corner(u(18).toFloat())
-        setColor(fillColor)
         setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
+    }
+
+    /** Conserva el reparto por pesos en ancho completo. En estrecho agrupa los botones por líneas. */
+    private inner class RouteRow(context: Context, private val metrics: Boolean) : LinearLayout(context) {
+        private var wrapRows = false
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            wrapRows = compactMode && width in 1 until u(680)
+            if (!wrapRows) return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            val gap = u(6)
+            val itemWidth = if (metrics) ((width - gap) / 2).coerceAtLeast(1) else width
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child.visibility == GONE) continue
+                child.measure(MeasureSpec.makeMeasureSpec(itemWidth, if (metrics) MeasureSpec.EXACTLY else MeasureSpec.AT_MOST),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            }
+            setMeasuredDimension(width, lines(width, false))
+        }
+
+        private fun lines(width: Int, place: Boolean): Int {
+            val gap = u(6)
+            var x = 0
+            var y = 0
+            var height = 0
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child.visibility == GONE || child.measuredWidth == 0) continue
+                val w = child.measuredWidth
+                if (x + w > width && x > 0) {
+                    x = 0
+                    y += height + gap
+                    height = 0
+                }
+                if (place) child.layout(x, y, x + w, y + child.measuredHeight)
+                height = maxOf(height, child.measuredHeight)
+                x += w + gap
+            }
+            return y + height
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            if (wrapRows) lines(r - l, true) else super.onLayout(changed, l, t, r, b)
+        }
     }
 
     private fun weatherCodeLabel(code: Int): String = when {

@@ -79,10 +79,10 @@ class HomeCarCardView @JvmOverloads constructor(
     fun applyLook() {
         background = GradientDrawable().apply {
             cornerRadius = HomeLook.corner(dp(22f).toFloat())
-            setColor(withAlpha(color(R.color.hql_surface_hi), 0xD8))
-            setStroke(dp(1.5f).coerceAtLeast(2), color(R.color.hql_outline_strong))
+            setColor(if (HomeLook.brisa) BrisaHome.from(this@HomeCarCardView).material else if (HomeLook.companionStyle) 0xAA09131E.toInt() else withAlpha(color(R.color.hql_surface_hi), 0xD8))
+            if (!HomeLook.brisa && !HomeLook.companionStyle) setStroke(dp(1.5f).coerceAtLeast(2), color(R.color.hql_outline_strong))
         }
-        val accent = LookApplier.accent(context)
+        val accent = if (HomeLook.brisa) BrisaHome.from(this).accent else LookApplier.accent(context)
         for (t in listOf(battery, range, climate, clock)) t.label.setTextColor(accent)
         batteryBar.fill = accent
         batteryBar.track = color(R.color.hql_outline)

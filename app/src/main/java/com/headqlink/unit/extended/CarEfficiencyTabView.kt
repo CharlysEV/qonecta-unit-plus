@@ -66,7 +66,8 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
     private val co2SubVal: TextView
     private val tipVal: TextView
 
-    private var compactMode = false
+    private var columns = 0
+    private val pair = LinearLayout(context)
 
     init {
         orientation = VERTICAL
@@ -101,8 +102,6 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.END
             text = ""
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         pHeader.addView(powerNowVal, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         pHeader.addView(powerStateVal)
@@ -111,8 +110,8 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
             bottomMargin = u(6)
         })
 
-        powerGraph = PowerGraphView(context)
-        powerCard.addView(powerGraph, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        powerGraph = PowerGraphView(context).apply { minimumHeight = u(155) }
+        powerCard.addView(powerGraph, LayoutParams(LayoutParams.MATCH_PARENT, u(155), 1f))
         col1.addView(powerCard, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.38f).apply { bottomMargin = u(12) })
 
         condCard = createCard(context.getString(R.string.qu_ext_conditions).uppercase(Locale.getDefault())).first
@@ -124,12 +123,12 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
         val (c3, cl3, cv3) = createKeyValRow(context.getString(R.string.qu_ext_drive_mode))
         condModeLabel = cl3
         condModeVal = cv3
-        condCard.addView(c1, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        condCard.addView(c2, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        condCard.addView(c3, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        condCard.addView(c1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
+        condCard.addView(c2, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
+        condCard.addView(c3, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
         col1.addView(condCard, LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.82f))
 
-        layoutHost.addView(col1, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.00f).apply { marginEnd = u(12) })
+        pair.addView(col1, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.00f).apply { marginEnd = u(12) })
 
         // --- Columna 2: CONSUMO + EN QUÉ SE VA LA ENERGÍA ---
         col2 = LinearLayout(context).apply { orientation = VERTICAL }
@@ -176,7 +175,7 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
         )
         splitBars = categories.map { (resId, color) ->
             val holder = SplitRowHolder(context, context.getString(resId), color)
-            splitCard.addView(holder.root, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+            splitCard.addView(holder.root, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
             holder
         }
 
@@ -195,7 +194,7 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
         splitCard.addView(recoveredVal)
         col2.addView(splitCard, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.52f))
 
-        layoutHost.addView(col2, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.02f).apply { marginEnd = u(12) })
+        pair.addView(col2, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.02f).apply { marginEnd = u(12) })
 
         // --- Columna 3: COSTE + CO₂ EVITADO + CONSEJO ---
         col3 = LinearLayout(context).apply { orientation = VERTICAL }
@@ -206,7 +205,8 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
         costCard.addView(View(context), LayoutParams(1, 0, 0.25f))
         costElecVal = TextView(context).apply {
             setTextColor(PanelFormat.TEXT)
-            setScaledTextSize(sf, 27f)
+            fontFeatureSettings = "tnum"
+            setScaledTextSize(sf, 25f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = "0,00 €"
             maxLines = 1
@@ -215,16 +215,12 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 13.5f)
             text = ""
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
         }
         costSaveVal = TextView(context).apply {
             setTextColor(PanelFormat.TAB_ACTIVE_BG)
             setScaledTextSize(sf, 16.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = ""
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         costCard.addView(costElecVal)
         costCard.addView(costVsVal, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) })
@@ -247,8 +243,6 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 13.5f)
             text = context.getString(R.string.qu_ext_co2_note)
-            maxLines = 3
-            ellipsize = TextUtils.TruncateAt.END
         }
         co2Card.addView(co2Val)
         co2Card.addView(co2SubVal, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) })
@@ -262,51 +256,45 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
             setScaledTextSize(sf, 14.5f)
             setLineSpacing(u(2).toFloat(), 1.0f)
             text = context.getString(R.string.qu_ext_tip_idle)
-            maxLines = 4
-            ellipsize = TextUtils.TruncateAt.END
         }
         tipCard.addView(tipVal)
         tipCard.addView(View(context), LayoutParams(1, 0, 0.25f))
         col3.addView(tipCard, LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.83f))
 
+        layoutHost.addView(pair)
         layoutHost.addView(col3, LayoutParams(0, LayoutParams.MATCH_PARENT, 0.98f))
 
         scroll.addView(layoutHost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    fun setCompactMode(compact: Boolean) {
-        if (compactMode == compact) return
-        compactMode = compact
-        if (compact) {
-            layoutHost.orientation = VERTICAL
-            col1.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(12) }
-            powerCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(255)).apply { bottomMargin = u(12) }
-            condCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(160))
-
-            col2.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(12) }
-            consCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(150)).apply { bottomMargin = u(12) }
-            splitCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(310))
-
-            col3.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-            costCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(145)).apply { bottomMargin = u(12) }
-            co2Card.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(130)).apply { bottomMargin = u(12) }
-            tipCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(135))
-        } else {
-            layoutHost.orientation = HORIZONTAL
-            col1.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1.00f).apply { marginEnd = u(12) }
-            powerCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.38f).apply { bottomMargin = u(12) }
-            condCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.82f)
-
-            col2.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1.02f).apply { marginEnd = u(12) }
-            consCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.68f).apply { bottomMargin = u(12) }
-            splitCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.52f)
-
-            col3.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 0.98f)
-            costCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.85f).apply { bottomMargin = u(12) }
-            co2Card.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.76f).apply { bottomMargin = u(12) }
-            tipCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.83f)
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val next = CockpitPolicy.columns((MeasureSpec.getSize(widthMeasureSpec) / sf).toInt(),
+            (MeasureSpec.getSize(heightMeasureSpec) / sf).toInt())
+        if (next != columns) {
+            columns = next
+            val full = LayoutParams.MATCH_PARENT
+            val wrap = LayoutParams.WRAP_CONTENT
+            val gap = u(12)
+            layoutHost.orientation = if (next == 3) HORIZONTAL else VERTICAL
+            pair.orientation = if (next == 1) VERTICAL else HORIZONTAL
+            pair.layoutParams = if (next == 3) LayoutParams(0, full, 2f).apply { marginEnd = gap }
+                else LayoutParams(full, wrap).apply { bottomMargin = gap }
+            col1.layoutParams = if (next == 1) LayoutParams(full, wrap).apply { bottomMargin = gap }
+                else LayoutParams(0, full, 1f).apply { marginEnd = gap }
+            col2.layoutParams = if (next == 1) LayoutParams(full, wrap) else LayoutParams(0, full, 1f)
+            col3.layoutParams = if (next == 3) LayoutParams(0, full, 1f) else LayoutParams(full, wrap)
+            // A tres columnas, altura repartida por pesos (los de antes del rediseño): con WRAP_CONTENT y peso 1,
+            // cuando el contenido no cabe el recorte también se reparte y la gráfica de potencia se queda sin altura.
+            val weights = mapOf(powerCard to 1.38f, condCard to 0.82f, consCard to 0.68f, splitCard to 1.52f,
+                costCard to 0.85f, co2Card to 0.76f, tipCard to 0.83f)
+            for ((card, w) in weights) {
+                val params = card.layoutParams as LayoutParams
+                params.height = if (next == 3) 0 else wrap
+                params.weight = if (next == 3) w else 0f
+            }
         }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
@@ -494,6 +482,7 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
         val root: LinearLayout = LinearLayout(context).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = u(46)
         }
         private val rightText: TextView
         private val fillView: View
@@ -509,10 +498,9 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 14.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(6) })
             rightText = TextView(context).apply {
+                fontFeatureSettings = "tnum"
                 setTextColor(PanelFormat.DIM)
                 setScaledTextSize(sf, 14f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -524,18 +512,12 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
 
             val track = LinearLayout(context).apply {
                 orientation = HORIZONTAL
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = PanelLook.corner(u(7).toFloat())
-                    setColor(PanelFormat.SURFACE_TOP)
-                }
+                cockpitSurface(sf, PanelFormat.SURFACE_TOP, 7)
+                elevation = 0f
             }
             fillView = View(context).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = PanelLook.corner(u(7).toFloat())
-                    setColor(color)
-                }
+                cockpitSurface(sf, color, 7)
+                (background as GradientDrawable).setStroke(0, color)
             }
             restView = View(context)
             track.addView(fillView, LayoutParams(0, LayoutParams.MATCH_PARENT, 0f))
@@ -562,21 +544,14 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
         val titleTv = TextView(context).apply {
             text = title
             setTextColor(PanelFormat.FAINT)
-            setScaledTextSize(sf, 12.5f)
+            setScaledTextSize(sf, if (PanelLook.interfaceStyle) 13f else 12.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = 0.08f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+            letterSpacing = if (PanelLook.interfaceStyle) 0.055f else 0.08f
         }
         val card = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(u(15), u(12), u(15), u(12))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(20).toFloat())
-                setColor(PanelFormat.SURFACE)
-                setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-            }
+            instrumentCard(sf, true)
             addView(titleTv)
         }
         return card to titleTv
@@ -591,8 +566,6 @@ class CarEfficiencyTabView(context: Context) : LinearLayout(context) {
             text = label
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 14.5f)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         val valTv = TextView(context).apply {
             text = PanelFormat.NONE

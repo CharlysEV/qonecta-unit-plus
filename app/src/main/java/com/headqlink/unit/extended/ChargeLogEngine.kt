@@ -274,6 +274,7 @@ object ChargeLogEngine {
         isReev = false,
         yAxisMaxKw = 200.0,
         refCurve = C10_800V_REF_DC_CURVE,
+        drivetrain = "AWD",
     )
 
     val PROFILE_C10_REEV = VehicleChargeProfile(
@@ -324,6 +325,46 @@ object ChargeLogEngine {
         obcMaxKw = 11.0,
         drivetrain = "RWD",
         charge10to80Min = 25,
+        lengthMm = 4515,
+        widthMm = 1885,
+        heightMm = 1655,
+        wheelbaseMm = 2735,
+        groundClearanceMm = 170,
+        trunkLiters = "430/1700 L",
+        tyresSpec = "225/50 R18",
+        modelFamily = "B10",
+    )
+
+    /**
+     * European B10 with the small pack (#206, «Life»): 56.2 kWh, 361 km WLTP, same 218 CV motor. Same pack as the
+     * B05 Pro, so Auto cannot tell them apart: it is picked by hand in «Modelo Leapmotor».
+     */
+    val PROFILE_B10_LIFE = VehicleChargeProfile(
+        id = "b10_life",
+        settingKey = "b10_life",
+        label = "Leapmotor B10 Life 400V · 56,2 kWh",
+        shortLabel = "B10 Life (218 CV)",
+        chipLabel = "B10 Life",
+        nominalKwh = 56.2,
+        voltageV = 400,
+        horsePowerCv = 218,
+        motorPowerKw = 160.0,
+        peakKw = 140.0,
+        charge30to80Min = 19,
+        wltpRangeKm = 361,
+        wltpKwhPer100 = 15.6,
+        zeroTo100Sec = 7.5,
+        consumptionFactor = 0.96,
+        avgDcChargeKw = 95.0,
+        isReev = false,
+        yAxisMaxKw = 160.0,
+        refCurve = B10_PRO_REF_DC_CURVE,
+        torqueNm = 240,
+        massKg = 1740.0,
+        topSpeedKmh = 170,
+        obcMaxKw = 11.0,
+        drivetrain = "RWD",
+        charge10to80Min = 26,
         lengthMm = 4515,
         widthMm = 1885,
         heightMm = 1655,
@@ -523,6 +564,7 @@ object ChargeLogEngine {
         PROFILE_C10_PROMAX,
         PROFILE_C10_PROMAX_AWD,
         PROFILE_C10_REEV,
+        PROFILE_B10_LIFE,
         PROFILE_B10_PRO,
         PROFILE_B10_PROMAX,
         PROFILE_B05_PRO,
@@ -555,6 +597,7 @@ object ChargeLogEngine {
         "promax" -> PROFILE_C10_PROMAX
         "promax_awd" -> PROFILE_C10_PROMAX_AWD
         "reev" -> PROFILE_C10_REEV
+        "b10_life" -> PROFILE_B10_LIFE
         "b10_pro" -> PROFILE_B10_PRO
         "b10_promax" -> PROFILE_B10_PROMAX
         "b05_pro" -> PROFILE_B05_PRO

@@ -17,7 +17,7 @@
     <color name="q_bg_light">#FFF4F6FA</color>
     <color name="q_accent_light">#FF1F4FE0</color>
     <color name="q_text_light">#FF0F1720</color>
-    <color name="q_bg">#FF0A0E14</color>
-    <color name="q_accent">#FF00E5C7</color>
-    <color name="q_text">#FFEAF2F7</color>
+    <color name="q_bg">#FF090F15</color>
+    <color name="q_accent">#FF56E0CB</color>
+    <color name="q_text">#FFF3F8FC</color>
 </resources>

@@ -1062,7 +1062,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             settings = settings,
             commManager = commManager,
             videoDecoder = videoDecoder,
-            onOpenSettings = { showQuickSettings() },
+            onOpenSettings = { startActivity(Intent(this, com.andrerinas.openheadunit.main.SettingsActivity::class.java)) },
             onImmersiveOverride = { enter ->
                 activityFullscreenOverride = if (enter) Settings.FullscreenMode.IMMERSIVE else null
                 setFullscreen()
@@ -1568,7 +1568,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         }
 
         options.add(ExitOption(R.string.exit_dialog_background, R.drawable.ic_home, Color.LTGRAY))
-        options.add(ExitOption(R.string.exit_dialog_settings, R.drawable.ic_settings_quick, Color.LTGRAY))
+        // «Ajustes rápidos» used to be here too: everything in it is now in «Ajustes de Qonecta» (one settings screen).
         options.add(ExitOption(R.string.qu_exit_full_settings, R.drawable.ic_settings_white, Color.LTGRAY))
 
         val adapter = object : android.widget.BaseAdapter() {
@@ -1607,9 +1607,6 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                     R.string.exit_dialog_background -> {
                         moveToBackground()
                     }
-                    R.string.exit_dialog_settings -> {
-                        showQuickSettings()
-                    }
                     R.string.qu_exit_full_settings -> {
                         startActivity(Intent(this, com.andrerinas.openheadunit.main.SettingsActivity::class.java))
                     }
@@ -1622,12 +1619,6 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             val root = dialog.window?.findViewById<View>(android.R.id.content) ?: dialog.window?.decorView
             root?.scaleX = -1.0f
         }
-    }
-
-    private fun showQuickSettings() {
-        // We will implement QuickSettingsFragment as a DialogFragment for easy overlay
-        val quickSettings = com.andrerinas.openheadunit.main.QuickSettingsFragment()
-        quickSettings.show(supportFragmentManager, "quick_settings")
     }
 
     private fun enterPiP() {

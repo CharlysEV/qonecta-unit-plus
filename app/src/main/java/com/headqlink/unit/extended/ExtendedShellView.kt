@@ -39,7 +39,8 @@ class ExtendedShellView(
     private var karaokeView: PlusKaraokeView? = null
     private var guideView: PlusGuideView? = null
     private var homeView: PlusHomeAssistantView? = null
-    private var settingsView: PlusSettingsView? = null
+    /** The ⚙ tab: the home screen's «Ajustes Qonecta» ([PanelSettingsHost]), or the panel's own screen as a fallback. */
+    private var settingsView: View? = null
 
     var activeTab: DriverSideRailView.Tab = DriverSideRailView.Tab.CAR
         private set
@@ -89,7 +90,7 @@ class ExtendedShellView(
         karaokeView?.setCompactMode(compact)
         guideView?.setCompactMode(compact)
         homeView?.setCompactMode(compact)
-        settingsView?.setCompactMode(compact)
+        (settingsView as? PlusSettingsView)?.setCompactMode(compact)
     }
 
     fun selectTab(tab: DriverSideRailView.Tab) {
@@ -152,6 +153,9 @@ class ExtendedShellView(
         }
         if (activeTab == DriverSideRailView.Tab.GAMES) {
             return gamesView?.handleBack() == true
+        }
+        if (activeTab == DriverSideRailView.Tab.SETTINGS) {
+            return (settingsView as? PanelSettingsHost)?.handleBack() == true
         }
         return false
     }
@@ -257,11 +261,15 @@ class ExtendedShellView(
         val tab = activeTab
         val carSub = carHubView?.currentTab
         val keep = liveViewOnScreen()
+        // The settings stay as they are (tab, scroll, sub-screen): a change made in them is what repaints.
+        val keepSettings = settingsView as? PanelSettingsHost
         setBackgroundColor(PanelFormat.BG)
         destroyViews(keep)
         for (i in childCount - 1 downTo 0) {
-            if (getChildAt(i) !== keep) removeViewAt(i)
+            val child = getChildAt(i)
+            if (child !== keep && child !== keepSettings) removeViewAt(i)
         }
+        settingsView = keepSettings
         themeStaleTab = if (keep != null) tab else null
         nightPanelView = null
         hostVisible = wasVisible
@@ -369,10 +377,15 @@ class ExtendedShellView(
                 }
             }
             DriverSideRailView.Tab.SETTINGS -> {
-                settingsView ?: PlusSettingsView(context, settings, settingsCallbacks).also {
-                    it.setCompactMode(compactMode)
-                    settingsView = it
-                    addView(it, match)
+                settingsView ?: run {
+                    val v: View = if (PanelSettingsHost.canHost(context)) {
+                        PanelSettingsHost(context, settings, settingsCallbacks)
+                    } else {
+                        PlusSettingsView(context, settings, settingsCallbacks).also { it.setCompactMode(compactMode) }
+                    }
+                    settingsView = v
+                    addView(v, match)
+                    v
                 }
             }
         }
@@ -415,9 +428,9 @@ class ExtendedShellView(
         if (hostVisible && activeTab == DriverSideRailView.Tab.GAMES) gamesView?.onShown() else gamesView?.onHidden()
         if (hostVisible && activeTab == DriverSideRailView.Tab.KARAOKE) karaokeView?.onShown() else karaokeView?.onHidden()
         if (hostVisible && activeTab == DriverSideRailView.Tab.GUIDE) guideView?.onShown() else guideView?.onHidden()
-        if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) settingsView?.onShown()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) (settingsView as? PlusSettingsView)?.onShown()
         if (hostVisible && activeTab == DriverSideRailView.Tab.HOME) homeView?.onShown() else homeView?.onHidden()
-        if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) settingsView?.onShown()
+        if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) (settingsView as? PlusSettingsView)?.onShown()
     }
 
     private companion object {

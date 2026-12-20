@@ -72,7 +72,56 @@ class SportCockpitDialView(context: Context) : View(context) {
     private val tmpRect = RectF()
     private val triPath = Path()
 
+    private val finish = DialFinish()
+    private val motion = InstrumentMotion(this)
+    private var entering = true
+    private var parked = false
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) {
+            entering = true
+            motion.finish()
+        }
+    }
+    private val medium = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+    private val digits = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    private val gears = arrayOf("P", "R", "N", "D")
+    private val markers = Array(7) { (it * 30).toString() }
+    private val imperial = Array(7) { (it * 20).toString() }
+    private val lblMax = context.getString(R.string.qz_dial_max)
+    private val switchSpeed = "⇄ $lblSpeed"
+    private val switchPace = "⇄ $lblPace"
+    private var speedText = "0"
+    private var previous = "0"
+    private var paceText = PanelFormat.NONE
+    private var gainText = ""
+    private var tripText = PanelFormat.NONE
+    private var avgText = PanelFormat.NONE
+    private var maxText = PanelFormat.NONE
+    private var steerText = ""
+    private var roll = 0f
+
+    private fun needle(canvas: Canvas, cx: Float, cy: Float, radius: Float, angle: Float) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(angle)
+        val half = radius * .048f
+        triPath.rewind()
+        triPath.moveTo(radius * .94f, -half)
+        triPath.lineTo(radius * 1.078f, 0f)
+        triPath.lineTo(radius * .94f, half)
+        triPath.close()
+        fillPaint.color = PanelFormat.ACCENT
+        canvas.drawPath(triPath, fillPaint)
+        strokePaint.strokeWidth = 1.6f * sf
+        strokePaint.color = 0xcaffffff.toInt()
+        canvas.drawLine(radius * .945f, -half * .65f, radius * 1.06f, 0f, strokePaint)
+        canvas.restore()
+    }
+
     fun setData(
+        parked: Boolean,
         speedKmh: Double,
         maxSpeedKmh: Double,
         avgSpeedKmh: Double,
@@ -84,6 +133,11 @@ class SportCockpitDialView(context: Context) : View(context) {
         useMph: Boolean,
         maxPowerKw: Float = 220f,
     ) {
+        if (!entering && this.parked == parked && this.speedKmh == speedKmh &&
+            this.maxSpeedKmh == maxSpeedKmh && this.avgSpeedKmh == avgSpeedKmh &&
+            this.tripKm == tripKm && this.powerKw == powerKw && this.powerLabel == powerLabel &&
+            this.gearCode == gearCode && this.steeringDeg.toBits() == steeringDeg.toBits() &&
+            this.useMph == useMph && this.maxPowerKw == maxPowerKw) return
         this.speedKmh = if (speedKmh.isNaN()) 0.0 else speedKmh.coerceAtLeast(0.0)
         this.maxSpeedKmh = if (maxSpeedKmh.isNaN()) 0.0 else maxSpeedKmh.coerceAtLeast(0.0)
         this.avgSpeedKmh = if (avgSpeedKmh.isNaN()) 0.0 else avgSpeedKmh.coerceAtLeast(0.0)
@@ -96,6 +150,31 @@ class SportCockpitDialView(context: Context) : View(context) {
         this.steeringDeg = steeringDeg
         this.useMph = useMph
         this.speedUnit = if (useMph) "mph" else "km/h"
+        val enabled = motionEnabled()
+        val enter = entering
+        entering = !isShown
+        this.parked = parked
+        val factor = if (useMph) .621371 else 1.0
+        val speed = this.speedKmh * factor
+        val next = speed.roundToInt().toString()
+        if (next != speedText || enter || !enabled) {
+            previous = if (enter || !enabled) next else speedText
+            roll = if (speed >= (speedText.toIntOrNull() ?: 0)) 1f else -1f
+            speedText = next
+        }
+        val dist = if (useMph) "mi" else "km"
+        val loc = Locale.getDefault()
+        paceText = PaceMath.format(PaceMath.secondsPerUnit(speed))
+        gainText = PaceMath.gainSecondsPerUnit(speed, 10.0)?.let {
+            String.format(loc, "+10 %s → −%.0f s/%s", speedUnit, it, dist)
+        }.orEmpty()
+        val avg = this.avgSpeedKmh * factor
+        avgText = if (avg > .5) "${avg.roundToInt()} $speedUnit" else PanelFormat.NONE
+        tripText = String.format(loc, "%.1f %s", this.tripKm * factor, dist)
+        maxText = "${(this.maxSpeedKmh * factor).roundToInt()} $speedUnit"
+        steerText = if (steeringDeg.isNaN()) "" else "${steeringDeg.roundToInt()}°"
+        motion.move((speed / if (useMph) 120 else 180).toFloat().coerceIn(0f, 1f),
+            enter, parked, enabled, needle = true)
         invalidate()
     }
 
@@ -105,8 +184,7 @@ class SportCockpitDialView(context: Context) : View(context) {
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        val loc = Locale.getDefault()
-        val compact = w < 280f * sf || h < 280f * sf
+        val compact = w < 324f * sf || h < 356f * sf
         val chipH = if (compact) 46f * sf else 58f * sf
         val steerH = if (compact) 16f * sf else 22f * sf
         val bottomReserved = chipH + steerH + 14f * sf
@@ -115,20 +193,12 @@ class SportCockpitDialView(context: Context) : View(context) {
         val outerStroke = if (compact) 11f * sf else 16f * sf
         val rad = min(w * 0.44f - outerStroke, dialAvailH * 0.50f - outerStroke).coerceAtLeast(48f * sf)
         val cx = w * 0.5f
-        val cy = (dialAvailH * 0.52f).coerceAtLeast(rad + outerStroke + 8f * sf)
+        val cy = dialAvailH * .5f
+        finish.base(canvas, cx, cy, rad + outerStroke * .96f)
 
-        // Fondo sutil radial del dial
-        fillPaint.color = 0x55080D14
-        canvas.drawCircle(cx, cy, rad + outerStroke * 0.55f, fillPaint)
-        strokePaint.color = 0x22FFFFFF
-        strokePaint.strokeWidth = (1.2f * sf).coerceAtLeast(1f)
-        canvas.drawCircle(cx, cy, rad + outerStroke * 0.55f, strokePaint)
-
-        // 1. Arco exterior segmentado de velocidad (270°, 45 segmentos)
         val maxScale = if (useMph) 120f else 180f
-        val dispSpd = (if (useMph) speedKmh * 0.621371 else speedKmh).toFloat()
         val dispMax = (if (useMph) maxSpeedKmh * 0.621371 else maxSpeedKmh).toFloat()
-        val frac = (dispSpd / maxScale).coerceIn(0f, 1f)
+        val frac = motion.position
         val segCount = 45
         val segSweep = 270f / segCount
         val lit = frac * segCount
@@ -154,8 +224,8 @@ class SportCockpitDialView(context: Context) : View(context) {
 
         // 2. Escala numérica dentro del arco (0, 30, 60, 90, 120, 150, 180)
         val step = if (useMph) 20 else 30
-        val labelR = rad - outerStroke * 0.95f - (if (compact) 11f else 15f) * sf
-        textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        val labelR = rad * .94f - outerStroke * 0.70f - (if (compact) 11f else 15f) * sf
+        textPaint.typeface = medium
         textPaint.textSize = (if (compact) 10.5f else 12.5f) * sf
         textPaint.color = PanelFormat.FAINT
         var v = 0
@@ -163,7 +233,7 @@ class SportCockpitDialView(context: Context) : View(context) {
             val ang = Math.toRadians(135.0 + 270.0 * (v / maxScale.toDouble()))
             val lx = cx + (cos(ang) * labelR).toFloat()
             val ly = cy + (sin(ang) * labelR).toFloat() + textPaint.textSize * 0.35f
-            canvas.drawText(v.toString(), lx, ly, textPaint)
+            canvas.drawText(if (useMph) imperial[v / step] else markers[v / step], lx, ly, textPaint)
             v += step
         }
 
@@ -171,7 +241,7 @@ class SportCockpitDialView(context: Context) : View(context) {
         if (dispMax > 2f) {
             val ang = Math.toRadians(135.0 + 270.0 * (dispMax / maxScale).coerceIn(0f, 1f))
             val rIn = rad + outerStroke * 0.55f + 2f * sf
-            val rOut = rIn + 10f * sf
+            val rOut = rad + outerStroke
             val perp = ang + Math.PI / 2.0
             triPath.rewind()
             triPath.moveTo(cx + (cos(ang) * rIn).toFloat(), cy + (sin(ang) * rIn).toFloat())
@@ -183,7 +253,7 @@ class SportCockpitDialView(context: Context) : View(context) {
         }
 
         // 4. Arco interior bipolar de potencia / regeneración (arriba = 0 kW, izq = regen verde, der = potencia)
-        val innerR = rad - outerStroke * 0.72f - (if (compact) 21f else 28f) * sf
+        val innerR = rad * .94f - outerStroke * 0.72f - (if (compact) 21f else 28f) * sf
         if (innerR > 26f * sf) {
             innerOval.set(cx - innerR, cy - innerR, cx + innerR, cy + innerR)
             innerPaint.strokeWidth = (if (compact) 4.5f else 6f) * sf
@@ -197,42 +267,54 @@ class SportCockpitDialView(context: Context) : View(context) {
                 val pFrac = (powerKw.toFloat() / maxPowerKw).coerceIn(0.03f, 1f)
                 innerPaint.color = when {
                     pFrac > 0.78f -> PanelFormat.RED
-                    else -> 0xFFFF8A1F.toInt()
+                    else -> PanelFormat.AMBER
                 }
                 canvas.drawArc(innerOval, 270f, 105f * pFrac, false, innerPaint)
             }
         }
 
         // 5. Velocidad (o ritmo, #119) digital central + unidad + potencia
-        val bigSize = (rad * 0.56f).coerceIn(34f * sf, 68f * sf)
-        val distUnit = if (useMph) "mi" else "km"
+        val angle = 135f + 270f * frac
+        canvas.save()
+        canvas.translate(cx, cy + 2.6f * sf)
+        canvas.rotate(angle)
+        strokePaint.strokeWidth = rad * .065f
+        strokePaint.color = 0x66000000
+        canvas.drawLine(rad * .94f, 0f, rad * 1.05f, 0f, strokePaint)
+        canvas.restore()
+        needle(canvas, cx, cy, rad, angle)
+        finish.reflect(canvas, cx, cy)
+        val bigSize = (rad * 0.48f).coerceIn(34f * sf, 68f * sf)
 
         // Qué muestra y a qué cambia un toque, encima del número.
-        textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        textPaint.typeface = medium
         textPaint.textSize = (if (compact) 9.5f else 11f) * sf
         textPaint.color = PanelFormat.FAINT
-        canvas.drawText("⇄ " + (if (paceMode) lblSpeed else lblPace), cx, cy - bigSize * 0.78f, textPaint)
+        canvas.drawText(if (paceMode) switchSpeed else switchPace, cx, cy - bigSize * 0.78f, textPaint)
 
-        textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-light", Typeface.BOLD)
+        textPaint.typeface = digits
         textPaint.textSize = bigSize
         textPaint.color = PanelFormat.TEXT
-        val bigText = if (paceMode) PaceMath.format(PaceMath.secondsPerUnit(dispSpd.toDouble())) else dispSpd.roundToInt().toString()
-        canvas.drawText(bigText, cx, cy + bigSize * 0.22f, textPaint)
+        val bigText = if (paceMode) paceText else speedText
+        val baseline = cy + bigSize * .22f
+        textPaint.fit(bigText, rad * 1.05f)
+        if (!paceMode && previous != speedText && motion.progress < 1f) {
+            val offset = roll * textPaint.textSize
+            canvas.save()
+            canvas.clipRect(0f, baseline - textPaint.textSize * .81f, w, baseline + textPaint.textSize * .12f)
+            canvas.drawText(previous, cx, baseline - offset * motion.progress, textPaint)
+            canvas.drawText(bigText, cx, baseline + offset * (1f - motion.progress), textPaint)
+            canvas.restore()
+        } else canvas.drawText(bigText, cx, baseline, textPaint)
 
-        textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        textPaint.typeface = medium
         textPaint.textSize = (if (compact) 12f else 14.5f) * sf
         textPaint.color = PanelFormat.DIM
-        canvas.drawText(if (paceMode) "min/$distUnit" else speedUnit, cx, cy + bigSize * 0.22f + 18f * sf, textPaint)
-        if (paceMode) {
-            // Lo que enseña un ritmómetro: cuánto se gana yendo 10 más rápido (cada vez menos).
-            val gain = PaceMath.gainSecondsPerUnit(dispSpd.toDouble(), 10.0)
-            // Solo con sitio: en diales pequeños pisaría la potencia, que va en cy + rad * 0.62.
-            if (gain != null && !compact && rad >= 110f * sf) {
-                textPaint.textSize = (if (compact) 10f else 11.5f) * sf
-                textPaint.color = PanelFormat.FAINT
-                canvas.drawText(String.format(loc, "+10 %s → −%.0f s/%s", speedUnit, gain, distUnit),
-                    cx, cy + bigSize * 0.22f + 34f * sf, textPaint)
-            }
+        canvas.drawText(if (paceMode) (if (useMph) "min/mi" else "min/km") else speedUnit, cx, cy + bigSize * 0.22f + 18f * sf, textPaint)
+        if (paceMode && !compact && rad >= 110f * sf) {
+            textPaint.textSize = 11f * sf
+            textPaint.fit(gainText, rad * 1.16f)
+            canvas.drawText(gainText, cx, baseline + 34f * sf, textPaint)
         }
 
         textPaint.textSize = (if (compact) 13.5f else 16.5f) * sf
@@ -240,17 +322,16 @@ class SportCockpitDialView(context: Context) : View(context) {
         textPaint.color = when {
             powerIsRegen -> PanelFormat.TAB_ACTIVE_BG
             labelFrac > 0.78f -> PanelFormat.RED
-            powerKw > 0.5 -> 0xFFFF8A1F.toInt()
+            powerKw > 0.5 -> PanelFormat.AMBER
             else -> PanelFormat.ACCENT
         }
         canvas.drawText(powerLabel, cx, cy + rad * 0.62f, textPaint)
 
         // 6. Selector horizontal P · R · N · D en el hueco inferior del arco
-        val gears = arrayOf("P", "R", "N", "D")
         val gearY = cy + rad * 0.87f
-        val pillW = (if (compact) 26f else 34f) * sf
+        val pillW = min(rad * .275f, 34f * sf)
         val pillH = (if (compact) 22f else 26f) * sf
-        val pillGap = 7f * sf
+        val pillGap = 4f * sf
         val totalGearsW = gears.size * pillW + (gears.size - 1) * pillGap
         var gx = cx - totalGearsW * 0.5f
         textPaint.textSize = (if (compact) 13f else 15f) * sf
@@ -272,7 +353,8 @@ class SportCockpitDialView(context: Context) : View(context) {
 
         // 7. Barra viva de ángulo de volante (AutoSDK tx 44)
         val steerY = h - chipH - steerH * 0.5f - 6f * sf
-        val trackW = (w * 0.72f).coerceAtLeast(100f * sf)
+        textPaint.textSize = 10.5f * sf
+        val trackW = (w - 2f * (maxOf(textPaint.measureText(lblSteer), textPaint.measureText(steerText)) + 8f * sf)).coerceAtLeast(20f * sf)
         val trackL = cx - trackW * 0.5f
         val trackR = cx + trackW * 0.5f
         tmpRect.set(trackL, steerY - 2.5f * sf, trackR, steerY + 2.5f * sf)
@@ -291,7 +373,7 @@ class SportCockpitDialView(context: Context) : View(context) {
             textPaint.textAlign = Paint.Align.RIGHT
             canvas.drawText(lblSteer, trackL - 6f * sf, steerY + 3.5f * sf, textPaint)
             textPaint.textAlign = Paint.Align.LEFT
-            canvas.drawText("${steeringDeg.roundToInt()}°", trackR + 6f * sf, steerY + 3.5f * sf, textPaint)
+            canvas.drawText(steerText, trackR + 6f * sf, steerY + 3.5f * sf, textPaint)
             textPaint.textAlign = Paint.Align.CENTER
         }
 
@@ -299,11 +381,9 @@ class SportCockpitDialView(context: Context) : View(context) {
         val chipTop = h - chipH
         val chipGap = 8f * sf
         val chipW = (w - 2f * chipGap) / 3f
-        val dispAvg = (if (useMph) avgSpeedKmh * 0.621371 else avgSpeedKmh)
-        val dispTrip = if (useMph) tripKm * 0.621371 else tripKm
-        drawChip(canvas, 0f, chipTop, chipW, chipH, lblTrip, String.format(loc, "%.1f %s", dispTrip, if (useMph) "mi" else "km"), PanelFormat.TEXT)
-        drawChip(canvas, chipW + chipGap, chipTop, chipW, chipH, lblAvg, if (dispAvg > 0.5) "${dispAvg.roundToInt()} $speedUnit" else PanelFormat.NONE, PanelFormat.ACCENT)
-        drawChip(canvas, 2f * (chipW + chipGap), chipTop, chipW, chipH, context.getString(R.string.qz_dial_max), "${dispMax.roundToInt()} $speedUnit", PanelFormat.AMBER)
+        drawChip(canvas, 0f, chipTop, chipW, chipH, lblTrip, tripText, PanelFormat.TEXT)
+        drawChip(canvas, chipW + chipGap, chipTop, chipW, chipH, lblAvg, avgText, PanelFormat.ACCENT)
+        drawChip(canvas, 2f * (chipW + chipGap), chipTop, chipW, chipH, lblMax, maxText, PanelFormat.AMBER)
     }
 
     private companion object {
@@ -329,14 +409,16 @@ class SportCockpitDialView(context: Context) : View(context) {
         canvas.drawRoundRect(tmpRect, 12f * sf, 12f * sf, strokePaint)
 
         textPaint.textAlign = Paint.Align.LEFT
-        textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        textPaint.typeface = medium
         textPaint.textSize = 10.5f * sf
         textPaint.color = PanelFormat.FAINT
-        canvas.drawText(label, x + 10f * sf, y + 17f * sf, textPaint)
+        textPaint.fit(label, w - 12f * sf)
+        canvas.drawText(label, x + 6f * sf, y + 17f * sf, textPaint)
 
         textPaint.textSize = 15.5f * sf
         textPaint.color = valColor
-        canvas.drawText(value, x + 10f * sf, y + h - 10f * sf, textPaint)
+        textPaint.fit(value, w - 12f * sf)
+        canvas.drawText(value, x + 6f * sf, y + h - 10f * sf, textPaint)
         textPaint.textAlign = Paint.Align.CENTER
     }
 }

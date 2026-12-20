@@ -106,6 +106,35 @@
   var rimMat = new THREE.MeshStandardMaterial({ color: 0x2b3138, metalness: 0.7, roughness: 0.35 });
   var amber = new THREE.MeshStandardMaterial({ color: 0xffb547, emissive: 0x7a4a00, roughness: 0.5 });
 
+  // Dos grandes difusores de techo y tiras laterales, sin cargar texturas externas.
+  if (!PHONE && !T03) {
+    var studio = document.createElement('canvas');
+    studio.width = 512;
+    studio.height = 256;
+    var ctx = studio.getContext('2d');
+    var wall = ctx.createLinearGradient(0, 0, 0, 256);
+    wall.addColorStop(0, '#aeb8c5');
+    wall.addColorStop(.46, '#273241');
+    wall.addColorStop(.54, '#11171f');
+    wall.addColorStop(1, '#48505a');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(18, 38, 172, 23);
+    ctx.fillRect(237, 58, 240, 13);
+    ctx.fillStyle = '#ceeaff';
+    ctx.fillRect(65, 87, 100, 5);
+    ctx.fillRect(320, 95, 155, 7);
+    var panorama = new THREE.CanvasTexture(studio);
+    panorama.encoding = THREE.sRGBEncoding;
+    panorama.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = panorama;
+    paint.envMapIntensity = .84;
+    glass.envMapIntensity = .68;
+    key.intensity = 1.02;
+    rim.intensity = .82;
+  }
+
   function buildC10() {
     // ---------------------------------------------------------------- carrocería: el perfil del C10 extruido a lo ancho
     var s = new THREE.Shape();
@@ -374,6 +403,7 @@
   var sg = sc.getContext('2d');
   var grad = sg.createRadialGradient(64, 64, 8, 64, 64, 64);
   grad.addColorStop(0, 'rgba(0,0,0,0.55)');
+  grad.addColorStop(.54, "rgba(0,0,0,.37)");
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   sg.fillStyle = grad;
   sg.fillRect(0, 0, 128, 128);
@@ -382,6 +412,23 @@
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.002;
   scene.add(shadow);
+  if (!PHONE && !T03) {
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.75, W * 2.8),
+      new THREE.MeshBasicMaterial({map: shadow.material.map, color: 0xffffff,
+        transparent: true, opacity: .21, depthWrite: false}));
+    var pad = document.createElement('canvas');
+    pad.width = pad.height = 128;
+    var ground = pad.getContext('2d');
+    var light = ground.createRadialGradient(64, 64, 4, 64, 64, 64);
+    light.addColorStop(0, '#d2e6ff');
+    light.addColorStop(1, 'rgba(210,230,255,0)');
+    ground.fillStyle = light;
+    ground.fillRect(0, 0, 128, 128);
+    floor.material.map = new THREE.CanvasTexture(pad);
+    floor.rotation.x = -Math.PI / 2;
+    floor.renderOrder = -1;
+    scene.add(floor);
+  }
 
   car.position.y = 0;
 
@@ -506,7 +553,7 @@
   // Tres cuartos de frente por la izquierda (la rueda delantera izquierda, la más cercana).
   var yaw = -0.66, pitch = 0.34, dist = T03 ? 7.6 : 9.2;
   var vYaw = 0, dragging = false, lastX = 0, lastY = 0, lastT = 0;
-  var intro = { from: -0.2, to: -0.66, t0: 0, ms: 1400 };
+  var motion = PHONE, firstState = true, intro = PHONE ? {from: -.2, to: -.66, t0: 0, ms: 1400} : null;
 
   function place() {
     camera.position.set(
@@ -519,6 +566,7 @@
   view.addEventListener('pointerdown', function (e) {
     dragging = true;
     vYaw = 0;
+    firstState = false;
     intro = null;
     lastX = e.clientX;
     lastY = e.clientY;
@@ -533,7 +581,7 @@
     yaw += dx * 0.009;
     pitch = Math.max(0.08, Math.min(1.05, pitch + dy * 0.006));
     var dt = Math.max(1, now - lastT);
-    vYaw = dx * 0.009 / dt * 16;
+    vYaw = motion ? dx * 0.009 / dt * 16 : 0;
     lastX = e.clientX;
     lastY = e.clientY;
     lastT = now;
@@ -559,18 +607,25 @@
    * Cada presión en una esquina (las dos ruedas de la izquierda de la pantalla a la izquierda; la de arriba arriba),
    * con una línea fina hasta su rueda: así no tapan el coche gire como gire.
    */
+  var pts = [{i:0}, {i:1}, {i:2}, {i:3}];
+  function swapPoints(a,b) {
+    var tmpPoint = pts[a];
+    pts[a] = pts[b];
+    pts[b] = tmpPoint;
+  }
   function placeLabels() {
     if (PHONE || NO_TYRES) return;
     var w = view.clientWidth, h = view.clientHeight;
     if (!w || !h) return;
-    var pts = [];
     for (var i = 0; i < 4; i++) {
-      tmp.set(wheelPos[i][0], WR, wheelPos[i][1] * 1.08).project(camera);
-      pts.push({ i: i, x: (tmp.x * 0.5 + 0.5) * w, y: (-tmp.y * 0.5 + 0.5) * h });
+      var index = pts[i].i;
+      tmp.set(wheelPos[index][0], WR, wheelPos[index][1] * 1.08).project(camera);
+      pts[i].x = (tmp.x * .5 + .5) * w;
+      pts[i].y = (-tmp.y * .5 + .5) * h;
+      for (var j = i; j > 0 && pts[j].x < pts[j-1].x; j--) swapPoints(j, j-1);
     }
-    var byX = pts.slice().sort(function (a, b) { return a.x - b.x; });
-    var left = byX.slice(0, 2).sort(function (a, b) { return a.y - b.y; });
-    var right = byX.slice(2).sort(function (a, b) { return a.y - b.y; });
+    if (pts[0].y > pts[1].y) swapPoints(0,1);
+    if (pts[2].y > pts[3].y) swapPoints(2,3);
     var dpr = window.devicePixelRatio || 1;
     if (lines.width !== Math.round(w * dpr) || lines.height !== Math.round(h * dpr)) {
       lines.width = Math.round(w * dpr);
@@ -584,9 +639,8 @@
     var top = Math.max(46, Math.min(72, h * 0.16));
     var bottom = h - Math.max(66, Math.min(92, h * 0.18));
     var reach = Math.max(42, Math.min(62, w * 0.10));
-    var slots = [[left[0], mx, top], [left[1], mx, bottom], [right[0], w - mx, top], [right[1], w - mx, bottom]];
     for (var k = 0; k < 4; k++) {
-      var p = slots[k][0], lx = slots[k][1], ly = slots[k][2];
+      var p = pts[k], lx = k < 2 ? mx : w - mx, ly = k % 2 ? bottom : top;
       var el = tyreEls[p.i];
       el.style.left = lx + 'px';
       el.style.top = ly + 'px';
@@ -614,7 +668,7 @@
   }
   function animateDoor(p, dt) {
     var u = p.userData;
-    if (Math.abs(u.angle - u.target) < 0.002) { u.angle = u.target; return false; }
+    if (!motion || Math.abs(u.angle - u.target) < 0.002) { u.angle = u.target; return false; }
     u.angle += (u.target - u.angle) * Math.min(1, dt / 160);
     return true;
   }
@@ -622,13 +676,14 @@
   /** La chapa de una puerta o del portón del modelo, en ámbar mientras está abierta. */
   function paintOpen(p) {
     var open = p.userData.angle > 0.05;
-    p.userData.parts.forEach(function (m) { if (m.userData.paint) m.material = open ? amber : paint; });
+    var parts = p.userData.parts;
+    for (var i = 0; i < parts.length; i++) if (parts[i].userData.paint) parts[i].material = open ? amber : paint;
   }
   function frame(now) {
     var dt = lastFrame ? Math.min(64, now - lastFrame) : 16;
     lastFrame = now;
-    var moving = dragging;
-    if (intro) {
+    var moving = false;
+    if (intro && modelReady) {
       if (!intro.t0) intro.t0 = now;
       var k = Math.min(1, (now - intro.t0) / intro.ms);
       var e = 1 - Math.pow(1 - k, 3);
@@ -720,6 +775,15 @@
   // d = {tyres:[{text, unit, warn, tag}×4 en FL, FR, RL, RR], doors:[4 bool], boot:bool, hint:texto, color:"#rrggbb"}
   window.update = function (d) {
     if (!d) return;
+    if (typeof d.motion === 'boolean') {
+      motion = d.motion;
+      if (firstState && motion) intro = {from: -.32, to: -.66, t0: 0, ms: 1250};
+      firstState = false;
+      if (!motion) {
+        intro = null;
+        vYaw = 0;
+      }
+    }
     if (typeof d.light === 'boolean') document.body.classList.toggle('light', d.light);
     if (typeof d.showTyres === 'boolean') {
       NO_TYRES = !d.showTyres;
@@ -732,6 +796,10 @@
         var t = d.tyres[i] || {};
         var el = tyreEls[i];
         el.className = 'tyre' + (t.warn ? ' warn' : '');
+        if (!motion && el.pulse) el.pulse.cancel();
+        if (motion && t.warn && !warnFlags[i] && el.animate) {
+          el.pulse = el.animate([{filter:'brightness(1)'}, {filter:'brightness(1.45)'}, {filter:'brightness(1)'}], 380);
+        }
         warnFlags[i] = !!t.warn;
         el.innerHTML = '';
         el.appendChild(document.createTextNode(t.text || '—'));
@@ -756,7 +824,7 @@
   };
 
   resize();
-  intro.t0 = 0;
+
   kick();
   try { if (window.HQL) HQL.ready(); } catch (e) { }
 })();

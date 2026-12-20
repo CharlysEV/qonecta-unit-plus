@@ -348,4 +348,9 @@
     <string name="qu_cluster_soft_title">地图边缘柔化</string>
     <string name="qu_cluster_soft_hint">地图与仪表盘的黑色融为一体，看不到方框。</string>
     <string name="qu_companion_listen_notif">正在通过车机蓝牙等待 Qonecta Companion</string>
+    <string name="qu_set_card_projection_extra">投屏：方向、HUD 和日志</string>
+    <string name="qu_set_applies_on_reopen">已保存。返回主页后完全生效。</string>
+    <string name="qu_exit_carplay_title">退出 CarPlay</string>
+    <string name="qu_exit_carplay_stop">停止 CarPlay</string>
+    <string name="qu_exit_carplay_home">Qonecta 主页（CarPlay 继续运行）</string>
 </resources>

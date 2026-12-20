@@ -276,16 +276,7 @@ class ExtendedProjectionHost(
             contentDescription = context.getString(R.string.qu_plus_rail_show)
             isClickable = true
             setOnClickListener { startRailPeek() }
-            // Opens on touch-down: the tab is narrow and flush with the screen edge, and a finger that slid
-            // off it before lifting cancelled the click, so it took many taps to bring the bar back.
-            setOnTouchListener { v, ev ->
-                if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-                    AppLog.i("[QU-Unit+] rail handle touched")
-                    v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                    v.performClick()
-                }
-                true
-            }
+            setOnTouchListener(RailHandleTouch())
         }
         container.addView(handle, FrameLayout.LayoutParams(0, 0, railGravity() or Gravity.CENTER_VERTICAL))
         railHandle = handle
@@ -987,6 +978,80 @@ class ExtendedProjectionHost(
         }
         if (handle.visibility != View.VISIBLE) handle.visibility = View.VISIBLE
         handle.bringToFront()
+        placeRailHandle(handle, settings.railHandleY)
+        // The first time (or after a size change) the heights are not known yet: place it again once laid out.
+        handle.post { placeRailHandle(handle, settings.railHandleY) }
+    }
+
+    /** Puts the tab at [frac] of the driver's edge: 0 top, 0.5 half way (the default), 1 bottom. */
+    private fun placeRailHandle(handle: View, frac: Float) {
+        val travel = container.height - handle.height
+        handle.translationY = if (travel > 0) (frac.coerceIn(0f, 1f) - 0.5f) * travel else 0f
+    }
+
+    /**
+     * Touch on the «›» tab. A tap opens the hidden bar: it is handled here rather than as a click because the tab is
+     * narrow and flush with the screen edge, and a finger that slid off it before lifting cancelled the click (it
+     * took several taps to bring the bar back). Holding it ([ViewConfiguration.getLongPressTimeout]) gives a buzz and
+     * then it follows the finger up and down; where it is let go is kept ([Settings.railHandleY]), so it can be
+     * moved off Android Auto's own buttons.
+     */
+    private inner class RailHandleTouch : View.OnTouchListener {
+        private var downRawY = 0f
+        private var startFrac = 0.5f
+        private var frac = 0.5f
+        private var dragging = false
+        private var moved = false
+        private var target: View? = null
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop * 2
+        private val startDrag = Runnable {
+            val v = target ?: return@Runnable
+            dragging = true
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(120).start()
+            AppLog.i("[QU-Unit+] rail handle: moving")
+        }
+
+        override fun onTouch(v: View, ev: android.view.MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    target = v
+                    downRawY = ev.rawY
+                    startFrac = settings.railHandleY
+                    frac = startFrac
+                    dragging = false
+                    moved = false
+                    mainHandler.postDelayed(startDrag, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dy = ev.rawY - downRawY
+                    if (dragging) {
+                        val travel = (container.height - v.height).coerceAtLeast(1)
+                        frac = (startFrac + dy / travel).coerceIn(0f, 1f)
+                        placeRailHandle(v, frac)
+                    } else if (!moved && kotlin.math.abs(dy) > slop) {
+                        // A finger sliding before the hold is still a tap (see above), not a move.
+                        moved = true
+                        mainHandler.removeCallbacks(startDrag)
+                    }
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(startDrag)
+                    if (dragging) {
+                        dragging = false
+                        settings.railHandleY = frac
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                        AppLog.i("[QU-Unit+] rail handle moved to " + (frac * 100).roundToInt() + "%")
+                    } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                        AppLog.i("[QU-Unit+] rail handle touched")
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        v.performClick()
+                    }
+                    target = null
+                }
+            }
+            return true
+        }
     }
 
     private fun updateLoadingOverlayMargins(railPx: Int, railRight: Boolean) {

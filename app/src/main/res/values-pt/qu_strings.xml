@@ -353,4 +353,9 @@
     <string name="qu_cluster_soft_title">Margens do mapa esbatidas</string>
     <string name="qu_cluster_soft_hint">O mapa funde-se com o preto do quadrante, sem se ver o quadrado.</string>
     <string name="qu_companion_listen_notif">À espera do Qonecta Companion pelo Bluetooth do carro</string>
+    <string name="qu_set_card_projection_extra">Projeção: orientação, HUD e registos</string>
+    <string name="qu_set_applies_on_reopen">Guardado. Aplica-se por completo quando voltar ao ecrã inicial.</string>
+    <string name="qu_exit_carplay_title">Sair do CarPlay</string>
+    <string name="qu_exit_carplay_stop">Parar o CarPlay</string>
+    <string name="qu_exit_carplay_home">Ecrã inicial do Qonecta (o CarPlay continua ativo)</string>
 </resources>

@@ -242,23 +242,34 @@ object UnitHttpBridge {
 
         var conn: HttpURLConnection? = null
         val directOk = try {
-            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                instanceFollowRedirects = true
-                connectTimeout = timeoutMs
-                readTimeout = readTimeoutMs
-                setRequestProperty("User-Agent", DEFAULT_USER_AGENT)
-                setRequestProperty("Accept", "application/json, text/plain, */*")
-                setRequestProperty("Accept-Encoding", "gzip")
-                for ((k, v) in headers) setRequestProperty(k, v)
+            // Redirects by hand: HttpURLConnection never goes from http to https on its own, and IPTV panels do.
+            var current = urlStr
+            var code = 0
+            for (hop in 0..6) {
+                conn?.disconnect()
+                val c = (URL(current).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    connectTimeout = timeoutMs
+                    readTimeout = readTimeoutMs
+                    setRequestProperty("User-Agent", DEFAULT_USER_AGENT)
+                    setRequestProperty("Accept", "application/json, text/plain, */*")
+                    setRequestProperty("Accept-Encoding", "gzip")
+                    for ((k, v) in headers) setRequestProperty(k, v)
+                }
+                conn = c
+                code = c.responseCode
+                val to = if (code in 300..399) c.getHeaderField("Location") else null
+                if (to.isNullOrBlank()) break
+                current = URL(URL(current), to).toString()
             }
-            val code = conn.responseCode
             if (code !in 200..299) {
                 lastStreamError = "HTTP $code"
                 false
             } else {
-                val raw = conn.inputStream
-                val stream = if ("gzip".equals(conn.contentEncoding, ignoreCase = true)) {
+                val c = conn!!
+                val raw = c.inputStream
+                val stream = if ("gzip".equals(c.contentEncoding, ignoreCase = true)) {
                     GZIPInputStream(raw)
                 } else raw
                 var readBytes = 0L

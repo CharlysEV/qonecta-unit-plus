@@ -53,6 +53,7 @@
     <string name="qy_tv_ready">%1$s canales TDT listos</string>
     <string name="qy_tv_read_failed">no se pudo leer el archivo</string>
     <string name="qy_tv_url_failed">no se pudo descargar la URL</string>
+    <string name="qy_tv_account_refused">el proveedor no acepta esta cuenta (%1$s)</string>
     <string name="qy_tv_json_empty">JSON sin canales HTTP/M3U8 válidos</string>
     <string name="qy_tv_m3u_empty">M3U sin canales válidos</string>
     <string name="qy_tv_url_help">URL de lista M3U/M3U8 o JSON. Por defecto: TDTChannels España (%1$s).</string>

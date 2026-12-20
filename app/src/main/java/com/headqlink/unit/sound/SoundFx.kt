@@ -107,63 +107,31 @@ object SoundFx {
 
     /** Settings changed: re-tune every live music track (or remove the effects when turned off). */
     fun apply() {
+        versionCounter.incrementAndGet()
         chains.values.forEach(::applyTo)
     }
 
     /** Whether the dummy HW-DSP equalizer should stay away: ours already holds the session. */
-    fun ownsEqualizer(): Boolean = enabled
+    fun ownsEqualizer(): Boolean = false
 
+    /**
+     * Since 20/12 the sound is shaped by our own [SoundDsp] inside each music track, not by Android's
+     * effects (they turned the music down in the C10 and the B10). Any effect a previous version left
+     * on a session is released here; the tracks pick up the new tune through [tuneOrNull]/[version].
+     */
     @Synchronized
     private fun applyTo(chain: Chain) {
-        if (!enabled) {
-            chain.releaseEffects()
-            return
-        }
-        val tune = currentTune()
-        val notes = ArrayList<String>(4)
-        // Equalizer: fit the curve to the head unit's own bands.
-        runCatching {
-            val eq = chain.eq ?: Equalizer(PRIORITY, chain.session).also { chain.eq = it }
-            val bands = eq.numberOfBands.toInt()
-            val range = eq.bandLevelRange
-            val centers = IntArray(bands) { eq.getCenterFreq(it.toShort()) }
-            val levels = SoundFxTuning.levelsFor(tune.curveMb, centers, range[0].toInt(), range[1].toInt())
-            levels.forEachIndexed { b, mb -> eq.setBandLevel(b.toShort(), mb.toShort()) }
-            eq.enabled = true
-            notes += "eq=$bands bands"
-        }.onFailure { notes += "eq=no (${it.javaClass.simpleName})"; runCatching { chain.eq?.release() }; chain.eq = null }
-        runCatching {
-            if (tune.bass > 0) {
-                val bb = chain.bass ?: BassBoost(PRIORITY, chain.session).also { chain.bass = it }
-                if (bb.strengthSupported) bb.setStrength(tune.bass.toShort())
-                bb.enabled = true
-                notes += "bass=${tune.bass}"
-            } else {
-                runCatching { chain.bass?.release() }; chain.bass = null
-            }
-        }.onFailure { notes += "bass=no (${it.javaClass.simpleName})"; runCatching { chain.bass?.release() }; chain.bass = null }
-        runCatching {
-            if (tune.wide > 0) {
-                val v = chain.wide ?: Virtualizer(PRIORITY, chain.session).also { chain.wide = it }
-                if (v.strengthSupported) v.setStrength(tune.wide.toShort())
-                v.enabled = true
-                notes += "wide=${tune.wide}"
-            } else {
-                runCatching { chain.wide?.release() }; chain.wide = null
-            }
-        }.onFailure { notes += "wide=no (${it.javaClass.simpleName})"; runCatching { chain.wide?.release() }; chain.wide = null }
-        runCatching {
-            if (tune.loudMb > 0) {
-                val l = chain.loud ?: LoudnessEnhancer(chain.session).also { chain.loud = it }
-                l.setTargetGain(tune.loudMb)
-                l.enabled = true
-                notes += "loud=${tune.loudMb}mB"
-            } else {
-                runCatching { chain.loud?.release() }; chain.loud = null
-            }
-        }.onFailure { notes += "loud=no (${it.javaClass.simpleName})"; runCatching { chain.loud?.release() }; chain.loud = null }
-        AppLog.i("[SoundFx] ${chain.tag} session=${chain.session} preset=${preset.key}: ${notes.joinToString(", ")}")
+        chain.releaseEffects()
+        AppLog.i("[SoundFx] ${chain.tag} session=${chain.session} preset=${preset.key}: ${if (enabled) "own DSP on" else "off"}")
     }
+
+    private val versionCounter = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Changes every time the settings change, so a track knows when to re-read [tuneOrNull]. */
+    val version: Int get() = versionCounter.get()
+
+    /** The style to play now, or null when the improvements are off. */
+    fun tuneOrNull(): SoundFxTuning.Tune? = if (enabled) currentTune() else null
 
     /** For the diagnostic report: which audio effects this head unit offers. */
     fun availableEffectsLine(): String = runCatching {

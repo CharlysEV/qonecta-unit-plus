@@ -353,4 +353,9 @@
     <string name="qu_cluster_soft_title">Weiche Kartenränder</string>
     <string name="qu_cluster_soft_hint">Die Karte geht ins Schwarz des Kombiinstruments über, ohne sichtbaren Kasten.</string>
     <string name="qu_companion_listen_notif">Wartet auf Qonecta Companion über das Bluetooth des Autos</string>
+    <string name="qu_set_card_projection_extra">Projektion: Ausrichtung, HUD und Protokolle</string>
+    <string name="qu_set_applies_on_reopen">Gespeichert. Es gilt vollständig, wenn du zum Startbildschirm zurückkehrst.</string>
+    <string name="qu_exit_carplay_title">CarPlay verlassen</string>
+    <string name="qu_exit_carplay_stop">CarPlay beenden</string>
+    <string name="qu_exit_carplay_home">Qonecta-Startseite (CarPlay läuft weiter)</string>
 </resources>

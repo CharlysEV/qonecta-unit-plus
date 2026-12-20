@@ -34,6 +34,11 @@ class CarHubView(
 
     private val sf = PanelScale.factor(context)
 
+    private val activePill = View(context)
+    private val tabsScroll = HorizontalScrollView(context)
+    private val body = FrameLayout(context)
+    private var sliding = false
+
     private val tabButtons = LinkedHashMap<SubTab, TextView>()
     private val connPillView: TextView
 
@@ -64,8 +69,12 @@ class CarHubView(
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val tabsScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
+        tabsScroll.apply {
+            isHorizontalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(u(18))
+            setPadding(0, 0, 0, u(5))
             overScrollMode = View.OVER_SCROLL_NEVER
         }
         val tabsRow = LinearLayout(context).apply {
@@ -87,7 +96,8 @@ class CarHubView(
                 text = context.getString(resId)
                 setScaledTextSize(sf, 16f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-                setPadding(u(18), u(9), u(18), u(9))
+                setSingleLine()
+                setPadding(u(12), u(9), u(12), u(9))
                 isClickable = true
                 isFocusable = false
                 setOnClickListener { selectTab(tab) }
@@ -97,7 +107,16 @@ class CarHubView(
                 marginEnd = u(8)
             })
         }
-        tabsScroll.addView(tabsRow)
+        activePill.cockpitSurface(sf, PanelFormat.TAB_ACTIVE_BG, 24)
+        activePill.elevation = 0f
+        val strip = FrameLayout(context)
+        // Alto fijo: MATCH_PARENT aquí estira la tira (y la barra) hasta el alto del panel. positionPill le da el del botón.
+        strip.addView(activePill, FrameLayout.LayoutParams(1, 1))
+        strip.addView(tabsRow)
+        tabsScroll.addView(strip)
+        tabsScroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (!sliding) positionPill(false)
+        }
         topBar.addView(tabsScroll, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
             marginEnd = u(10)
         })
@@ -121,7 +140,6 @@ class CarHubView(
             bottomMargin = u(12)
         })
 
-        val body = FrameLayout(context)
         routeTab = CarRouteTabView(context, settings).apply { visibility = View.GONE }
         tripsTab = CarTripsTabView(context).apply { visibility = View.GONE }
         chargesTab = CarChargesTabView(context, settings, onVariantChanged).apply { visibility = View.GONE }
@@ -148,13 +166,25 @@ class CarHubView(
         if (currentTab == tab) return
         currentTab = tab
         applyTabVisuals()
+        val animate = allowEffects(lastSnapshot)
+        positionPill(animate)
+        body.animate().cancel()
+        body.alpha = if (animate) .78f else 1f
+        if (animate) body.animate().alpha(1f).setDuration(175).start()
         syncWebViewLifecycles()
         lastSnapshot?.let { bind(it) }
     }
 
     fun setHostVisible(visible: Boolean) {
         hostVisible = visible
+        if (!visible) stopEffects()
         syncWebViewLifecycles()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        routeTab.setCompactMode(compactMode || MeasureSpec.getSize(widthMeasureSpec) < u(980) ||
+            MeasureSpec.getSize(heightMeasureSpec) < u(535))
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun setCompactMode(compact: Boolean) {
@@ -163,12 +193,6 @@ class CarHubView(
         val pad = if (compact) u(10) else u(16)
         setPadding(pad, u(10), pad, u(10))
         connPillView.visibility = if (compact) View.GONE else View.VISIBLE
-        routeTab.setCompactMode(compact)
-        statusTab.setCompactMode(compact)
-        tripsTab.setCompactMode(compact)
-        chargesTab.setCompactMode(compact)
-        instrumentsTab.setCompactMode(compact)
-        efficiencyTab.setCompactMode(compact)
     }
 
     fun destroy() {
@@ -179,6 +203,7 @@ class CarHubView(
 
     fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot, nowMs: Long = System.currentTimeMillis()) {
         lastSnapshot = snap
+        if ((sliding || body.alpha < 1f) && !allowEffects(snap)) stopEffects()
         val res = resources
 
         val (pillText, pillColor) = when {
@@ -216,20 +241,53 @@ class CarHubView(
         }
     }
 
+    private fun allowEffects(snap: SafeLeapBatteryProbe.VehicleSnapshot?) =
+        snap != null && CockpitPolicy.effects(CockpitPolicy.parked(snap.speedKmh, snap.gearCode), motionEnabled(), hostVisible)
+
+    private fun stopEffects() {
+        body.animate().cancel()
+        body.alpha = 1f
+        if (sliding) positionPill(false)
+    }
+
+    private fun positionPill(animate: Boolean) {
+        val button = tabButtons[currentTab] ?: return
+        if (button.width == 0) return
+        activePill.animate().cancel()
+        val params = activePill.layoutParams
+        val lp = params as FrameLayout.LayoutParams
+        if (lp.width != button.width || lp.height != button.height || lp.topMargin != button.top) {
+            lp.width = button.width
+            lp.height = button.height
+            lp.topMargin = button.top
+            activePill.layoutParams = lp
+        }
+        sliding = animate
+        if (animate) {
+            activePill.animate().translationX(button.left.toFloat()).setDuration(215)
+                .withEndAction { sliding = false }.start()
+        } else activePill.translationX = button.left.toFloat()
+        val offset = button.left - (tabsScroll.width - button.width) / 2
+        tabsScroll.scrollTo(offset.coerceAtLeast(0), 0)
+    }
+
     private fun applyTabVisuals() {
         for ((tab, pill) in tabButtons) {
             val active = tab == currentTab
-            pill.setTextColor(if (active) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.DIM)
-            pill.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(24).toFloat())
-                if (active) {
-                    setColor(PanelFormat.TAB_ACTIVE_BG)
-                } else {
-                    setColor(PanelTheme.inactiveTabBg())
-                    setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
+            val ink = if (active) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.DIM
+            pill.setTextColor(ink)
+            if (PanelLook.interfaceStyle) {
+                val glyph = when (tab) {
+                    SubTab.ROUTE -> "route"
+                    SubTab.DRIVE, SubTab.INSTRUMENTS -> "car"
+                    SubTab.TRIPS -> "trips"
+                    SubTab.CHARGES -> "plug"
+                    SubTab.EFFICIENCY -> "chart"
+                    SubTab.STATUS -> "pulse"
                 }
+                InterfaceStyle.leading(pill, glyph, u(19), ink)
             }
+            pill.background = null
         }
         routeTab.visibility = if (currentTab == SubTab.ROUTE) View.VISIBLE else View.GONE
         tripsTab.visibility = if (currentTab == SubTab.TRIPS) View.VISIBLE else View.GONE

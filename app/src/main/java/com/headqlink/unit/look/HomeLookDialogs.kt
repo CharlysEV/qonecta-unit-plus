@@ -81,8 +81,8 @@ object HomeLookDialogs {
         fun render() {
             themeDialog?.takeIf { it.isShowing }?.let { tintButtons(it) }
             content.removeAllViews()
-            // Whole themes: two rows of three cards, each name written in its own lettering.
-            val themes = QonectaThemes.ALL
+            // Whole themes: rows of three cards, each name written in its own lettering.
+            val themes = QonectaThemes.HOME
             for (start in themes.indices step 3) {
                 val r = row(context)
                 for (t in themes.subList(start, minOf(start + 3, themes.size))) {
@@ -91,6 +91,8 @@ object HomeLookDialogs {
                         render()
                     }, 1f)
                 }
+                // A short last row keeps the same card width as the rows above.
+                repeat(start + 3 - minOf(start + 3, themes.size)) { r.addSpaced(context, View(context), 1f) }
                 content.addView(r)
             }
 
@@ -183,6 +185,7 @@ object HomeLookDialogs {
 
     private fun themeCard(c: Context, t: QonectaThemes.Theme, selected: Boolean, onClick: () -> Unit): View {
         val preset = PanelLook.PRESETS.firstOrNull { it.id == t.accentPresetId } ?: PanelLook.PRESETS[0]
+        val previewAccent = if (t.id == QonectaThemes.BRISA) 0xFF75B6FF.toInt() else preset.accentNight
         val radius = when (t.cornerStyle) { PanelLook.CORNER_SPORT -> 6; PanelLook.CORNER_CAPSULE -> 30; else -> 18 }
         val font = QFonts.byId(t.fontId)
         // Each card shows its own theme, whichever one is on: the sober one is grey even from a blue home.
@@ -195,11 +198,11 @@ object HomeLookDialogs {
                 cornerRadius = dp(c, radius).toFloat()
                 setColor(if (t.oledBlack) 0xFF000000.toInt() else own(0xFF121821.toInt()))
                 val edge = when (t.borderStyle) {
-                    PanelLook.BORDER_NEON -> preset.accentNight
+                    PanelLook.BORDER_NEON -> previewAccent
                     PanelLook.BORDER_NONE -> 0x22FFFFFF
                     else -> own(0xFF2E4256.toInt())
                 }
-                setStroke(dp(c, if (selected) 3 else 1), if (selected) preset.accentNight else edge)
+                setStroke(dp(c, if (selected) 3 else 1), if (selected) previewAccent else edge)
             }
             isClickable = true
             isFocusable = true
@@ -207,11 +210,11 @@ object HomeLookDialogs {
         }
         // The accent as a short bar of light, the way a dashboard shows its colour.
         card.addView(View(c).apply {
-            background = GradientDrawable().apply { cornerRadius = dp(c, 3).toFloat(); setColor(preset.accentNight) }
+            background = GradientDrawable().apply { cornerRadius = dp(c, 3).toFloat(); setColor(previewAccent) }
         }, LinearLayout.LayoutParams(dp(c, 36), dp(c, 5)).apply { bottomMargin = dp(c, 12) })
         card.addView(TextView(c).apply {
             setText(t.labelRes)
-            setTextColor(if (selected) preset.accentNight else own(ContextCompat.getColor(c, R.color.hql_text)))
+            setTextColor(if (selected) previewAccent else own(ContextCompat.getColor(c, R.color.hql_text)))
             textSize = 22f * t.uiScalePct / 100f
             typeface = QFonts.preview(c, font)
         })
@@ -326,7 +329,7 @@ object HomeLookDialogs {
                 android.graphics.BitmapFactory.decodeFile(HomeLayout.imageFile(c).absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })
             }.getOrNull() else null
             background = if (mode == HomeLayout.BG_NONE) GradientDrawable().apply { setColor(LookApplier.tone(ContextCompat.getColor(c, R.color.hql_bg))) }
-            else HomeBackgroundDrawable(mode, img, HomeLayout.dimPct(c) / 2, LookApplier.accent(c), LookApplier.tone(ContextCompat.getColor(c, R.color.hql_bg)), c.resources.displayMetrics.density / 3f)
+            else HomeBackgroundDrawable(mode, img, HomeLayout.dimPct(c) / 2, LookApplier.accent(c), LookApplier.tone(ContextCompat.getColor(c, R.color.hql_bg)), c.resources.displayMetrics.density / 3f, c.resources)
             foreground = GradientDrawable().apply {
                 cornerRadius = dp(c, 12).toFloat()
                 setStroke(dp(c, if (selected) 3 else 1), if (selected) LookApplier.accent(c) else LookApplier.tone(0xFF2E4256.toInt()))

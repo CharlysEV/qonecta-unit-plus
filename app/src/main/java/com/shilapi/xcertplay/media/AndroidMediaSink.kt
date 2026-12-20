@@ -1053,6 +1053,26 @@ private class AudioRenderer(
         }
     }
 
+    private val soundDsp: com.headqlink.unit.sound.SoundDsp? =
+        if (music && format.channels in 1..2 && format.sampleRate > 0) {
+            com.headqlink.unit.sound.SoundDsp(format.sampleRate, format.channels.coerceIn(1, 2))
+        } else {
+            null
+        }
+    private var soundDspVersion = -1
+    private var soundDspOn = false
+
+    private fun syncSoundDsp(dsp: com.headqlink.unit.sound.SoundDsp): Boolean {
+        val v = com.headqlink.unit.sound.SoundFx.version
+        if (v != soundDspVersion) {
+            soundDspVersion = v
+            val tune = com.headqlink.unit.sound.SoundFx.tuneOrNull()
+            dsp.configure(tune)
+            soundDspOn = tune != null
+        }
+        return soundDspOn
+    }
+
     private fun writePcm(data: ByteArray, offset: Int = 0, length: Int = data.size) {
         val track = track ?: return
         if (!firstPcmLogged && length > 0) {
@@ -1067,6 +1087,8 @@ private class AudioRenderer(
             fadeApplied = true
         }
         // Core Phase 0: clean unity gain (no 145% software soft-clipping distortion).
+        // «Mejoras de sonido» on the music only, through our own DSP (never lowers the volume).
+        soundDsp?.let { dsp -> if (syncSoundDsp(dsp)) dsp.process(data, offset, length, 1.0f) }
         var written = 0
         while (written < length && running) {
             val writeLength = if (playbackStarted) {

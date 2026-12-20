@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
@@ -59,7 +61,19 @@ class PlusSettingsView(
     context: Context,
     private val settings: Settings,
     private val callbacks: Callbacks,
+    /**
+     * Non-null: only this section, without the section list or its own scrolling, to sit inside «Ajustes Qonecta»
+     * (QonectaSettingsFragment), which is now the only settings screen, on the home screen and in the panel. Rows
+     * that «Ajustes Qonecta» already has are left out there ([EMBEDDED_ROWS]), so nothing shows up twice.
+     */
+    private val embedded: Section? = null,
 ) : LinearLayout(context) {
+
+    /** Whether the row [key] is shown: always in the panel's own layout, only [EMBEDDED_ROWS] when embedded. */
+    private fun keep(key: String): Boolean {
+        val only = embedded?.let { EMBEDDED_ROWS[it] } ?: return true
+        return only.isEmpty() || key in only
+    }
 
     interface Callbacks {
         fun onRailConfigChanged()
@@ -122,7 +136,7 @@ class PlusSettingsView(
             navItemsBox.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(8) })
         }
         navCol.addView(navItemsBox, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(navCol, LayoutParams(u(270), LayoutParams.MATCH_PARENT))
+        if (embedded == null) addView(navCol, LayoutParams(u(270), LayoutParams.MATCH_PARENT))
 
         detailScroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
@@ -132,11 +146,21 @@ class PlusSettingsView(
             orientation = VERTICAL
             setPadding(u(6), u(4), u(4), u(16))
         }
-        detailScroll.addView(detailCol, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(detailScroll, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        if (embedded == null) {
+            detailScroll.addView(detailCol, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(detailScroll, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        } else {
+            // Inside «Ajustes Qonecta»: its page scrolls, this is one block of it.
+            orientation = VERTICAL
+            setPadding(0, 0, 0, 0)
+            background = null
+            detailCol.setPadding(0, 0, 0, 0)
+            addView(detailCol, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            currentSection = embedded
+        }
 
         // After a personalisation change every panel is rebuilt: come back to the same place.
-        selectSection(lastSection)
+        if (embedded == null) selectSection(lastSection)
         if (restoreScrollY > 0) {
             val y = restoreScrollY
             detailScroll.post { detailScroll.scrollTo(0, y) }
@@ -145,7 +169,7 @@ class PlusSettingsView(
     }
 
     fun setCompactMode(compact: Boolean) {
-        if (compactMode == compact) return
+        if (embedded != null || compactMode == compact) return
         compactMode = compact
         orientation = if (compact) VERTICAL else HORIZONTAL
         val pad = if (compact) u(10) else u(16)
@@ -187,6 +211,7 @@ class PlusSettingsView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         UnitDirectCloud.syncState(context)
+        if (embedded != null && detailCol.childCount == 0) renderCurrentSection()
         val sc = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         viewScope = sc
         var first = true
@@ -327,6 +352,7 @@ class PlusSettingsView(
                 settings.autoHideLeisureWhileDriving = false
                 settings.extendedRailColorHex = ""
                 settings.extendedRailAccentHex = ""
+                settings.railAlwaysVisible = true
                 callbacks.onRailConfigChanged()
                 renderCurrentSection()
             },
@@ -404,7 +430,7 @@ class PlusSettingsView(
             item.addView(dot, LayoutParams(u(46), u(46)))
             item.addView(
                 TextView(context).apply {
-                    text = label
+                    text = InterfaceStyle.label(label)
                     setTextColor(if (active) PanelFormat.ACCENT else PanelFormat.DIM)
                     setScaledTextSize(sf, 11f)
                     typeface = if (active) com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
@@ -580,7 +606,7 @@ class PlusSettingsView(
         val liveStatus = AapService.wirelessStatusText.value
         val coex = AapService.wifiCoexistenceWarning.value
 
-        detailCol.addView(
+        if (keep("p2p")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_AA,
                 title = context.getString(R.string.qu_plus_set_conn_p2p_title),
@@ -611,12 +637,12 @@ class PlusSettingsView(
                 }
                 layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(10) }
             }
-            detailCol.addView(warnCard)
+            if (keep("p2p")) detailCol.addView(warnCard)
         }
 
         // --- Bloque Qonecta Companion (Puente de Rutas a Maps, Datos HTTP sin Wi-Fi y OTA 1 toque) ---
         // Solo visible en modo Android Auto: en Apple CarPlay / iPhone no existe Companion y evita confusiones.
-        if (!settings.isCarPlayMode) {
+        if (!settings.isCarPlayMode) if (keep("companion")) {
             val compSt = CompanionBridgeHost.status.value
             val compSub = when (compSt.phase) {
                 CompanionBridgeHost.Phase.CONNECTED -> {
@@ -801,7 +827,9 @@ class PlusSettingsView(
         } else emptyList()
 
         val selectedMacs = settings.autoStartBluetoothDeviceMacs
-        if (bonded.isEmpty()) {
+        if (!keep("bt_phones")) {
+            // In «Ajustes Qonecta» the phones are listed in Connection › paired phones (with ★ auto-start).
+        } else if (bonded.isEmpty()) {
             detailCol.addView(
                 infoActionCard(
                     iconId = PanelIcons.ID_SETTINGS,
@@ -906,7 +934,7 @@ class PlusSettingsView(
             settings.extendedMode -> "both"
             else -> "aa_only"
         }
-        detailCol.addView(
+        if (keep("mode")) detailCol.addView(
             pillGroupCard(
                 title = context.getString(R.string.qu_mode_dialog_title),
                 subtitle = when (curAppMode) {
@@ -949,7 +977,7 @@ class PlusSettingsView(
         )
 
         // Selector de Tema Día / Noche / Automático
-        detailCol.addView(
+        if (keep("theme")) detailCol.addView(
             pillGroupCard(
                 title = context.getString(R.string.qu_plus_set_theme_title),
                 subtitle = context.getString(R.string.qu_plus_set_theme_desc),
@@ -967,7 +995,7 @@ class PlusSettingsView(
         )
 
         // Arranque automático en Pantalla Dividida 50/50 + pestaña favorita
-        detailCol.addView(
+        if (keep("autosplit")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_SPLIT,
                 title = context.getString(R.string.qu_plus_set_autosplit_title),
@@ -979,8 +1007,8 @@ class PlusSettingsView(
                 renderCurrentSection()
             },
         )
-        if (settings.autoStartSplitEnabled) {
-            detailCol.addView(
+        if (embedded != null || settings.autoStartSplitEnabled) {
+            if (keep("autosplit_tab")) detailCol.addView(
                 pillGroupCard(
                     title = context.getString(R.string.qu_plus_set_autosplit_tab),
                     subtitle = null,
@@ -998,7 +1026,7 @@ class PlusSettingsView(
             )
         }
 
-        detailCol.addView(
+        if (keep("route_overlay")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_CAR,
                 title = context.getString(R.string.qx_route_overlay),
@@ -1011,7 +1039,7 @@ class PlusSettingsView(
             },
         )
 
-        detailCol.addView(
+        if (keep("extended")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_AA,
                 title = context.getString(R.string.qu_extended),
@@ -1024,7 +1052,7 @@ class PlusSettingsView(
             },
         )
 
-        detailCol.addView(
+        if (keep("rhd")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_SWAP,
                 title = context.getString(R.string.qu_plus_set_rhd_title),
@@ -1037,7 +1065,7 @@ class PlusSettingsView(
             },
         )
 
-        detailCol.addView(
+        if (keep("cluster")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_CAR,
                 title = context.getString(R.string.qu_cluster_title),
@@ -1103,7 +1131,7 @@ class PlusSettingsView(
             swatchesRow.addView(dot, LayoutParams(u(46), u(46)).apply { marginEnd = u(12) })
         }
         colorCard.addView(swatchesRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) })
-        detailCol.addView(colorCard, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(10) })
+        if (keep("car_color")) detailCol.addView(colorCard, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(10) })
 
         val curVariantKey = settings.c10Variant.lowercase()
         val curVariantLabel = if (curVariantKey == "auto") {
@@ -1111,7 +1139,7 @@ class PlusSettingsView(
         } else {
             com.headqlink.unit.extended.ChargeLogEngine.resolveProfile(curVariantKey, Double.NaN, false).localShortLabel(context)
         }
-        detailCol.addView(
+        if (keep("model")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_CAR,
                 title = context.getString(R.string.qx_model_title),
@@ -1154,7 +1182,7 @@ class PlusSettingsView(
             },
         )
 
-        detailCol.addView(
+        if (keep("demo")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_GUIDE,
                 title = context.getString(R.string.qu_settings_demo),
@@ -1168,7 +1196,7 @@ class PlusSettingsView(
         )
 
         // Energy prices in the car (Telegram 11-12): CarPlay drivers with an iPhone have no Companion to set them.
-        detailCol.addView(
+        if (keep("price")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_CAR,
                 title = context.getString(R.string.qy_price_title),
@@ -1183,7 +1211,7 @@ class PlusSettingsView(
     private fun buildServicesSection() {
         detailCol.addView(sectionHeader(context.getString(R.string.qu_plus_set_sec_services)))
 
-        detailCol.addView(
+        if (keep("adblock")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_WEB,
                 title = context.getString(R.string.qu_plus_set_adblock_title),
@@ -1196,7 +1224,7 @@ class PlusSettingsView(
         )
 
         val haConfigured = settings.haUrl.startsWith("http") && settings.haToken.isNotBlank()
-        detailCol.addView(
+        if (keep("ha")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_HOME,
                 title = "Home Assistant",
@@ -1205,20 +1233,22 @@ class PlusSettingsView(
             ) { showHaDialog() },
         )
 
-        detailCol.addView(
+        if (keep("iptv")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_TV,
                 title = context.getString(R.string.qx_tv_title),
                 subtitle = settings.customIptvUrl.trim().let { url ->
                     if (url.isBlank() || url.equals(PlusTvView.TDTCHANNELS_TV_JSON, ignoreCase = true)) {
                         context.getString(R.string.qx_tdt_default)
+                    } else if (PanelLook.interfaceStyle) {
+                        android.net.Uri.parse(url).host?.takeIf { it.isNotBlank() } ?: "IPTV"
                     } else url
                 },
                 actionLabel = "URL",
             ) { showIptvDialog() },
         )
 
-        detailCol.addView(
+        if (keep("files")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_GUIDE,
                 title = context.getString(R.string.qu_files_update_title),
@@ -1235,7 +1265,7 @@ class PlusSettingsView(
             },
         )
 
-        detailCol.addView(
+        if (keep("sensor_probe")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_CAR,
                 title = context.getString(R.string.qx_sensor_probe),
@@ -1244,7 +1274,7 @@ class PlusSettingsView(
             ) { showSensorDiagnosticDialog() },
         )
 
-        detailCol.addView(
+        if (keep("car_probe")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_CAR,
                 title = context.getString(R.string.qx_car_probe),
@@ -1253,7 +1283,7 @@ class PlusSettingsView(
             ) { showCarProbeDialog() },
         )
 
-        detailCol.addView(
+        if (keep("car_review")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_CAR,
                 title = context.getString(R.string.qx_car_review),
@@ -1265,7 +1295,7 @@ class PlusSettingsView(
         // Cámaras: fuera de la versión pública (en el C10 las cámaras de Android no dan imagen,
         // probado 03/12/2026). Solo en la compilación «lab» del desarrollador.
         if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) {
-            detailCol.addView(
+            if (keep("lab")) detailCol.addView(
                 infoActionCard(
                     iconId = PanelIcons.ID_CAR,
                     title = context.getString(R.string.qx_cam_apps),
@@ -1273,7 +1303,7 @@ class PlusSettingsView(
                     actionLabel = context.getString(R.string.qx_open_plain),
                 ) { showCarCameraAppsDialog() },
             )
-            detailCol.addView(
+            if (keep("lab")) detailCol.addView(
                 infoActionCard(
                     iconId = PanelIcons.ID_CAR,
                     title = "📸 Prueba de cámara (lab)",
@@ -1281,7 +1311,7 @@ class PlusSettingsView(
                     actionLabel = context.getString(R.string.qx_open_plain),
                 ) { startCameraTest() },
             )
-            detailCol.addView(
+            if (keep("lab")) detailCol.addView(
                 infoActionCard(
                     iconId = PanelIcons.ID_CAR,
                     title = "🧩 Mis apps (lab)",
@@ -1306,7 +1336,7 @@ class PlusSettingsView(
             )
         }
 
-        detailCol.addView(
+        if (keep("legal")) detailCol.addView(
             infoActionCard(
                 iconId = PanelIcons.ID_GUIDE,
                 title = "⚠️ ${com.andrerinas.openheadunit.utils.LegalDisclaimer.title(context)}",
@@ -1315,7 +1345,7 @@ class PlusSettingsView(
             ) { com.andrerinas.openheadunit.utils.LegalDisclaimer.showDialog(context, requireAcceptance = false) },
         )
 
-        detailCol.addView(
+        if (keep("advanced")) detailCol.addView(
             actionButtonCard("⚙ ${context.getString(R.string.qu_plus_set_open_advanced)}", accent = true) {
                 callbacks.onOpenAdvancedSettings()
             },
@@ -1765,7 +1795,7 @@ class PlusSettingsView(
         }
         card.addView(
             TextView(context).apply {
-                text = title
+                text = InterfaceStyle.label(title)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 17f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -1787,7 +1817,7 @@ class PlusSettingsView(
         for ((value, label) in options) {
             val active = value == selected
             val pill = TextView(context).apply {
-                text = label
+                text = InterfaceStyle.label(label)
                 setTextColor(if (active) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.DIM)
                 setScaledTextSize(sf, 14.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -1824,7 +1854,7 @@ class PlusSettingsView(
         val col = LinearLayout(context).apply { orientation = VERTICAL }
         col.addView(
             TextView(context).apply {
-                text = title
+                text = InterfaceStyle.label(title)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 16f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -1867,7 +1897,7 @@ class PlusSettingsView(
         val textCol = LinearLayout(context).apply { orientation = VERTICAL }
         textCol.addView(
             TextView(context).apply {
-                text = title
+                text = InterfaceStyle.label(title)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 17f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -1925,7 +1955,7 @@ class PlusSettingsView(
         val textCol = LinearLayout(context).apply { orientation = VERTICAL }
         textCol.addView(
             TextView(context).apply {
-                text = title
+                text = InterfaceStyle.label(title)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 17f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -1961,7 +1991,7 @@ class PlusSettingsView(
     }
 
     private fun actionButtonCard(label: String, accent: Boolean, onClick: () -> Unit): TextView = TextView(context).apply {
-        text = label
+        text = InterfaceStyle.label(label)
         setTextColor(if (accent) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
         setScaledTextSize(sf, 16f)
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -1985,7 +2015,8 @@ class PlusSettingsView(
     }
 
     private fun sectionHeader(title: String): TextView = TextView(context).apply {
-        text = title
+        if (embedded != null) visibility = View.GONE
+        text = InterfaceStyle.label(title)
         setTextColor(PanelFormat.TEXT)
         setScaledTextSize(sf, 20f)
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -1993,6 +2024,7 @@ class PlusSettingsView(
     }
 
     private fun sectionSub(desc: String): TextView = TextView(context).apply {
+        if (embedded != null) visibility = View.GONE
         text = desc
         setTextColor(PanelFormat.DIM)
         setScaledTextSize(sf, 14f)
@@ -2026,7 +2058,7 @@ class PlusSettingsView(
         }
         card.addView(
             TextView(context).apply {
-                text = title
+                text = InterfaceStyle.label(title)
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 17f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -2074,7 +2106,7 @@ class PlusSettingsView(
             }
             addView(
                 TextView(context).apply {
-                    text = label
+                    text = InterfaceStyle.label(label)
                     setTextColor(if (active) PanelFormat.TEXT else PanelFormat.DIM)
                     setScaledTextSize(sf, 13.5f)
                     typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
@@ -2105,7 +2137,7 @@ class PlusSettingsView(
         val themeCard = lookCard(context.getString(R.string.ql_theme_title), context.getString(R.string.ql_theme_row_desc_panel))
         addGrid(
             themeCard,
-            com.headqlink.unit.look.QonectaThemes.ALL.map { t ->
+            com.headqlink.unit.look.QonectaThemes.PANEL.map { t ->
                 lookChip(context.getString(t.labelRes), PanelLook.themeId == t.id) {
                     com.headqlink.unit.look.QonectaThemes.applyToPanel(context, t)
                     applyLook()
@@ -2134,7 +2166,7 @@ class PlusSettingsView(
         detailCol.addView(themeCard)
 
         // 1. Accent colour
-        val accentCard = lookCard(context.getString(R.string.qx_accent_card), context.getString(R.string.qx_accent_card_desc))
+        val accentCard = lookCard(context.getString(R.string.qx_accent_card), context.getString(R.string.qx_accent_card_desc, PanelLook.PRESETS.size))
         val presetChips = PanelLook.PRESETS.map { p ->
             val active = PanelLook.customHue < 0f && PanelLook.presetId == p.id
             lookChip(PanelLook.presetLabel(context, p), active, intArrayOf(p.accentNight, p.accent2Night)) {
@@ -2142,7 +2174,7 @@ class PlusSettingsView(
                 applyLook()
             }
         }
-        addGrid(accentCard, presetChips, if (compactMode) 2 else 4)
+        addGrid(accentCard, presetChips, if (compactMode) 2 else if (PanelLook.interfaceStyle) 3 else 4)
         accentCard.addView(
             TextView(context).apply {
                 text = if (PanelLook.customHue >= 0f) context.getString(R.string.qx_free_accent_set) else context.getString(R.string.qx_free_accent)
@@ -2439,6 +2471,18 @@ class PlusSettingsView(
         /** Section and scroll to show again after the panels are rebuilt for a personalisation change. */
         @Volatile var lastSection: Section = Section.SIDEBAR
         @Volatile var restoreScrollY: Int = 0
+
+        /**
+         * Rows shown when a section sits inside «Ajustes Qonecta» (empty set = all of them): only those it does not
+         * already have, so no option is lost and none is there twice.
+         */
+        val EMBEDDED_ROWS: Map<Section, Set<String>> = mapOf(
+            Section.CONNECTION to setOf("cloud"),
+            Section.DISPLAY_CAR to setOf("autosplit_tab", "route_overlay", "demo", "price"),
+            Section.LOOK to emptySet(),
+            Section.SERVICES to setOf("adblock", "ha", "iptv", "car_probe", "car_review", "lab"),
+            Section.SIDEBAR to emptySet(),
+        )
 
         const val REQ_CAMERA_TEST = 4711
     }

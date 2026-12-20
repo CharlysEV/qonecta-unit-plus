@@ -34,6 +34,9 @@ object HomeLook {
     /** True when the home accent is not the original turquoise. */
     val customAccentActive: Boolean get() = presetId != PanelLook.PRESETS[0].id
 
+    val brisa: Boolean get() = themeId == QonectaThemes.BRISA
+    val companionStyle: Boolean get() = themeId == QonectaThemes.COMPANION
+
     val uiScale: Float get() = uiScalePct / 100f
 
     fun ensureLoaded(context: Context) {

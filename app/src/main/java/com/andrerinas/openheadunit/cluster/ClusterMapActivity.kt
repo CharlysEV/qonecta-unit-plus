@@ -144,13 +144,15 @@ class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
 
     internal fun updateSurfacePosition() {
         val settings = runCatching { App.provide(applicationContext).settings }.getOrNull()
-        val shiftX = (settings?.clusterMarkerX ?: 0) * 40f
-        val shiftY = (settings?.clusterMarkerY ?: 0) * 25f
+        val markerX = settings?.clusterMarkerX ?: 0
+        val markerY = settings?.clusterMarkerY ?: 0
+        val short = com.andrerinas.openheadunit.BuildConfig.CAR_LAB && ClusterGeometry.isShortCluster(resolveClusterSquareSize())
+        val carPlay = mode == ClusterMapController.Mode.CARPLAY
+        // On short screens (B10) Android Auto's picture stays put; only Maps' content moves.
+        val shiftX = if (short && !carPlay) 0f else markerX * 40f
+        val shiftY = ClusterGeometry.surfaceShiftY(markerY, short, carPlay)
         surfaceView?.let { sv ->
-            sv.translationX = when (mode) {
-                ClusterMapController.Mode.ANDROID_AUTO -> shiftX
-                ClusterMapController.Mode.CARPLAY -> 80f + shiftX
-            }
+            sv.translationX = ClusterGeometry.surfaceShiftX(markerX, short, carPlay)
             sv.translationY = shiftY
             edgeFade?.let { f ->
                 f.translationX = sv.translationX
@@ -386,18 +388,19 @@ class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
     ): FrameLayout.LayoutParams {
         val squareSize = resolveClusterSquareSize()
         val settings = runCatching { App.provide(applicationContext).settings }.getOrNull()
-        val shiftX = (settings?.clusterMarkerX ?: 0) * 40f
-        val shiftY = (settings?.clusterMarkerY ?: 0) * 25f
+        val markerX = settings?.clusterMarkerX ?: 0
+        val markerY = settings?.clusterMarkerY ?: 0
+        val short = com.andrerinas.openheadunit.BuildConfig.CAR_LAB && ClusterGeometry.isShortCluster(squareSize)
         return when (targetMode) {
             ClusterMapController.Mode.ANDROID_AUTO -> {
                 val streamWidth = (squareSize * 16) / 9
-                sv.translationX = shiftX
-                sv.translationY = shiftY
+                sv.translationX = ClusterGeometry.surfaceShiftX(markerX, short, carPlay = false)
+                sv.translationY = ClusterGeometry.surfaceShiftY(markerY, short, carPlay = false)
                 FrameLayout.LayoutParams(streamWidth, squareSize, Gravity.TOP or Gravity.END)
             }
             ClusterMapController.Mode.CARPLAY -> {
-                sv.translationX = 80f + shiftX
-                sv.translationY = shiftY
+                sv.translationX = ClusterGeometry.surfaceShiftX(markerX, short, carPlay = true)
+                sv.translationY = ClusterGeometry.surfaceShiftY(markerY, short, carPlay = true)
                 FrameLayout.LayoutParams(squareSize, squareSize, Gravity.TOP or Gravity.END)
             }
         }

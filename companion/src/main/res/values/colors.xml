@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Paleta Eléctrico de Qonecta Companion (idéntica a Qonecta+) -->
-    <color name="qc_bg">#0A0E14</color>
+    <!-- Paleta Noche de Qonecta Companion -->
+    <color name="qc_bg">#090F15</color>
     <color name="qc_terminal">#06090D</color>
-    <color name="qc_surface">#111821</color>
-    <color name="qc_surface_hi">#17202B</color>
-    <color name="qc_surface_top">#1E2935</color>
-    <color name="qc_outline">#243140</color>
+    <color name="qc_surface">#121C25</color>
+    <color name="qc_surface_hi">#192633</color>
+    <color name="qc_surface_top">#1C2A36</color>
+    <color name="qc_outline">#253642</color>
     <color name="qc_outline_strong">#34465A</color>
-    <color name="qc_edge">#2E4256</color>
+    <color name="qc_edge">#39586E</color>
 
-    <color name="qc_text">#EAF2F7</color>
-    <color name="qc_text_dim">#A3B3C2</color>
-    <color name="qc_text_faint">#8296A9</color>
+    <color name="qc_text">#F3F8FC</color>
+    <color name="qc_text_dim">#B1C2CF</color>
+    <color name="qc_text_faint">#91A6B6</color>
 
-    <color name="qc_accent">#00E5C7</color>
-    <color name="qc_accent_2">#4CFF9F</color>
-    <color name="qc_on_accent">#00211C</color>
-    <color name="qc_ripple">#3300E5C7</color>
+    <color name="qc_accent">#56E0CB</color>
+    <color name="qc_accent_2">#62E7AC</color>
+    <color name="qc_on_accent">#042823</color>
+    <color name="qc_ripple">#3356E0CB</color>
 
-    <color name="qc_ok">#4CFF9F</color>
-    <color name="qc_warn">#FFB547</color>
-    <color name="qc_error">#FF6B7A</color>
+    <color name="qc_ok">#62E7AC</color>
+    <color name="qc_warn">#FFBD68</color>
+    <color name="qc_error">#FF8190</color>
 
     <color name="qc_climate_cold">#64B5F6</color>
     <color name="qc_climate_heat">#F28B82</color>

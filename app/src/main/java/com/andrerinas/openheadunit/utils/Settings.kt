@@ -455,6 +455,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("qu-car-photo-c10", false)
         set(value) { prefs.edit().putBoolean("qu-car-photo-c10", value).apply() }
 
+    /** C10: the driver turned the photo off here, so their own photo from Companion is kept but the 3D stays (#209). */
+    var carOwnPhotoOffOnC10: Boolean
+        get() = prefs.getBoolean("qu-car-own-photo-off-c10", false)
+        set(value) { prefs.edit().putBoolean("qu-car-own-photo-off-c10", value).apply() }
+
     // Qonecta Unit+ (Full Extended): preferencias locales de Radio, TV, Web, Juegos, Ruta y Home Assistant
     var haUrl: String
         get() = prefs.getString("qu-plus-ha-url", "") ?: ""
@@ -473,6 +478,14 @@ class Settings(private val context: Context) {
     var routeOverlayPosY: Float
         get() = prefs.getFloat("qu-route-overlay-pos-y", -1f)
         set(value) { prefs.edit().putFloat("qu-route-overlay-pos-y", value).apply() }
+
+    /**
+     * Altura de la pestaña «›» que saca la barra oculta: 0 arriba, 1 abajo, 0,5 en medio (lo de siempre).
+     * Se cambia dejándola pulsada y arrastrando.
+     */
+    var railHandleY: Float
+        get() = prefs.getFloat("qu-rail-handle-y", 0.5f).coerceIn(0f, 1f)
+        set(value) { prefs.edit().putFloat("qu-rail-handle-y", value.coerceIn(0f, 1f)).apply() }
 
     var customIptvUrl: String
         get() = prefs.getString(
@@ -1093,7 +1106,9 @@ class Settings(private val context: Context) {
         set(value) { prefs.edit().putBoolean("music-via-bluetooth", value).apply() }
 
     val effectivePlaybackFocusMode: PlaybackFocusPolicy.Mode
-        get() = if (musicViaBluetooth) PlaybackFocusPolicy.Mode.NEVER else playbackFocusMode
+        get() = if (musicViaBluetooth &&
+            com.andrerinas.openheadunit.aap.protocol.messages.ServiceDiscoveryResponse.musicOnCarBluetooth != false
+        ) PlaybackFocusPolicy.Mode.NEVER else playbackFocusMode
 
     @Suppress("DEPRECATION")
     val displayRefreshRate: Float

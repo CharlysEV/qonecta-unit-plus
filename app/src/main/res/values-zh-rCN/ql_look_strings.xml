@@ -66,4 +66,8 @@
     <string name="ql_startup_autostart_overlay">要在车辆启动时自动打开,Unit+ 需要“显示在其他应用上层”的权限。</string>
     <string name="ql_startup_autostart_grant">允许</string>
     <string name="ql_startup_autostart_later">暂不</string>
+    <string name="ql_theme_companion">Qonecta Interface</string>
+    <string name="ql_theme_companion_desc">极光背景、薄荷绿控件和  C10。</string>
+    <string name="ql_theme_brisa">Qonecta Brisa</string>
+    <string name="ql_theme_brisa_desc">柔和的地平线和蓝色控件，随车辆昼夜模式切换。</string>
 </resources>

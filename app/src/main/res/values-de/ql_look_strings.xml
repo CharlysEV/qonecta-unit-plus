@@ -66,4 +66,8 @@
     <string name="ql_startup_autostart_overlay">Damit sich Unit+ beim Fahrzeugstart von selbst öffnet, braucht es die Berechtigung, über anderen Apps angezeigt zu werden.</string>
     <string name="ql_startup_autostart_grant">Erlauben</string>
     <string name="ql_startup_autostart_later">Nicht jetzt</string>
+    <string name="ql_theme_companion">Qonecta Interface</string>
+    <string name="ql_theme_companion_desc">Polarlicht, mintfarbene Bedienelemente und der C10.</string>
+    <string name="ql_theme_brisa">Qonecta Brisa</string>
+    <string name="ql_theme_brisa_desc">Sanfter Horizont und blaue Bedienelemente im Tag- und Nachtmodus des Autos.</string>
 </resources>

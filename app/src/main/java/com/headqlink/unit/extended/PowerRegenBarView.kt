@@ -30,10 +30,15 @@ class PowerRegenBarView(context: Context) : View(context) {
     private val rect = RectF()
     private val trackRect = RectF()
 
+    private val medium = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+    private val motion = InstrumentMotion(this)
+
     fun setPower(powerKw: Double, powerLabel: String, maxPowerKw: Float = 220f) {
+        if (this.powerKw == powerKw && this.powerLabel == powerLabel && this.maxPowerKw == maxPowerKw) return
         this.powerKw = if (powerKw.isNaN()) 0.0 else powerKw
         this.powerLabel = powerLabel
         this.maxPowerKw = maxPowerKw.coerceAtLeast(80f)
+        motion.move(computeVisualFraction(this.powerKw, this.maxPowerKw), false, false, motionEnabled())
         invalidate()
     }
 
@@ -52,26 +57,27 @@ class PowerRegenBarView(context: Context) : View(context) {
         canvas.drawRoundRect(rect, 16f * sf, 16f * sf, strokePaint)
 
         val padX = 16f * sf
-        textPaint.typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
+        textPaint.typeface = medium
         textPaint.textSize = 11.5f * sf
-        val sideW = maxOf(textPaint.measureText(labelRegen), textPaint.measureText(labelPower)) + 12f * sf
+        val narrow = w < sf * 430f
+        val sideW = if (narrow) 0f else  maxOf(textPaint.measureText(labelRegen), textPaint.measureText(labelPower)) + 12f * sf
 
         val trackL = padX + sideW
         val trackR = (w - padX - sideW).coerceAtLeast(trackL + 40f * sf)
         val trackW = trackR - trackL
         val midX = (trackL + trackR) * 0.5f
         val trackH = 14f * sf
-        val trackTop = (h - trackH) * 0.5f
+        val trackTop = (h - trackH) * 0.5f + if (narrow) 8f * sf else 0f
         val trackBot = trackTop + trackH
 
         // Etiquetas laterales izquierda (Regen verde) y derecha (Potencia naranja)
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.color = if (powerKw < -0.3) PanelFormat.TAB_ACTIVE_BG else PanelFormat.DIM
-        canvas.drawText(labelRegen, padX, h * 0.5f + 4f * sf, textPaint)
+        canvas.drawText(labelRegen, padX, if (narrow) 14f * sf else h * 0.5f + 4f * sf, textPaint)
 
         textPaint.textAlign = Paint.Align.RIGHT
-        textPaint.color = if (powerKw > 0.3) 0xFFFF8A1F.toInt() else PanelFormat.DIM
-        canvas.drawText(labelPower, w - padX, h * 0.5f + 4f * sf, textPaint)
+        textPaint.color = if (powerKw > 0.3) PanelFormat.AMBER else PanelFormat.DIM
+        canvas.drawText(labelPower, w - padX, if (narrow) 14f * sf else h * 0.5f + 4f * sf, textPaint)
 
         // Medimos primero la píldora central para que ambos carriles nazcan fuera de ella y no queden tapados
         textPaint.textSize = 12f * sf
@@ -94,7 +100,7 @@ class PowerRegenBarView(context: Context) : View(context) {
         canvas.drawRoundRect(trackRect, 7f * sf, 7f * sf, fillPaint)
 
         // Barra activa progresiva fuera de la píldora: izquierda verde (-65 kW), derecha naranja/rojo (+maxPowerKw)
-        val signedFrac = computeVisualFraction(powerKw, maxPowerKw)
+        val signedFrac = motion.position
         if (signedFrac < 0f) {
             val fillL = leftTrackR - leftHalfW * abs(signedFrac)
             trackRect.set(fillL, trackTop, leftTrackR, trackBot)
@@ -103,7 +109,7 @@ class PowerRegenBarView(context: Context) : View(context) {
         } else if (signedFrac > 0f) {
             val fillR = rightTrackL + rightHalfW * signedFrac
             trackRect.set(rightTrackL, trackTop, fillR, trackBot)
-            fillPaint.color = if (powerKw > maxPowerKw * 0.78f) PanelFormat.RED else 0xFFFF8A1F.toInt()
+            fillPaint.color = if (powerKw > maxPowerKw * 0.78f) PanelFormat.RED else PanelFormat.AMBER
             canvas.drawRoundRect(trackRect, 7f * sf, 7f * sf, fillPaint)
         }
 
@@ -118,13 +124,13 @@ class PowerRegenBarView(context: Context) : View(context) {
         }
 
         // Píldora central con la potencia exacta
-        trackRect.set(midX - badgeW * 0.5f, (h - badgeH) * 0.5f, midX + badgeW * 0.5f, (h + badgeH) * 0.5f)
+        trackRect.set(midX - badgeW * 0.5f, trackTop + (trackH - badgeH) * .5f, midX + badgeW * 0.5f, trackTop + (trackH + badgeH) * .5f)
         fillPaint.color = PanelFormat.SURFACE_TOP
         canvas.drawRoundRect(trackRect, 11f * sf, 11f * sf, fillPaint)
         val badgeBorder = when {
             powerKw < -0.3 -> PanelFormat.TAB_ACTIVE_BG
             powerKw > maxPowerKw * 0.78 -> PanelFormat.RED
-            powerKw > 0.3 -> 0xFFFF8A1F.toInt()
+            powerKw > 0.3 -> PanelFormat.AMBER
             else -> PanelFormat.EDGE
         }
         strokePaint.color = badgeBorder
@@ -134,9 +140,10 @@ class PowerRegenBarView(context: Context) : View(context) {
         textPaint.color = when {
             powerKw < -0.3 -> PanelFormat.TAB_ACTIVE_BG
             powerKw > maxPowerKw * 0.78 -> PanelFormat.RED
-            powerKw > 0.3 -> 0xFFFF8A1F.toInt()
+            powerKw > 0.3 -> PanelFormat.AMBER
             else -> PanelFormat.TEXT
         }
+        textPaint.fit(powerLabel, badgeW - 8f * sf)
         canvas.drawText(powerLabel, midX, trackRect.bottom - 6.5f * sf, textPaint)
     }
 

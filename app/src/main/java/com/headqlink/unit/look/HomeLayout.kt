@@ -132,10 +132,15 @@ object HomeLayout {
         return rest
     }
 
-    fun background(context: Context): String = prefs(context).getString("bg", BG_NONE) ?: BG_NONE
+    fun background(context: Context): String {
+        val p = prefs(context)
+        val mode = p.getString("bg", BG_NONE) ?: BG_NONE
+        if (!HomeLook.brisa) return mode
+        return p.getString("brisa_bg", if (mode == BG_ROAD) BG_NONE else mode) ?: BG_NONE
+    }
 
     fun setBackground(context: Context, mode: String) {
-        prefs(context).edit().putString("bg", mode).apply()
+        prefs(context).edit().putString(if (HomeLook.brisa) "brisa_bg" else "bg", mode).apply()
     }
 
     /** 0..85 % black over the picture so the text stays readable. */

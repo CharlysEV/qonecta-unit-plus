@@ -86,13 +86,8 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
         liveCard = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(u(16), u(12), u(16), u(12))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(20).toFloat())
-                // Follows the panel theme: a fixed near-black here hid the day theme's dark text.
-                setColor(PanelTheme.activeRowBg())
-                setStroke(u(2).coerceAtLeast(2), PanelFormat.ACCENT)
-            }
+            cockpitSurface(sf, PanelTheme.activeRowBg(), 20)
+            (background as GradientDrawable).setStroke(u(2), PanelFormat.ACCENT)
             visibility = View.GONE
         }
         liveCard.addView(TextView(context).apply {
@@ -100,7 +95,7 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             setTextColor(PanelFormat.ACCENT)
             setScaledTextSize(sf, 13f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = 0.08f
+            letterSpacing = if (PanelLook.interfaceStyle) 0.055f else 0.08f
         })
         val liveRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
@@ -126,8 +121,6 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 15.5f)
             text = ""
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         liveCard.addView(liveSubVal, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) })
         listCol.addView(liveCard, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(12) })
@@ -136,12 +129,11 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             orientation = VERTICAL
             gravity = Gravity.CENTER
             setPadding(u(24), u(24), u(24), u(24))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(20).toFloat())
-                setColor(PanelFormat.SURFACE)
-                setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-            }
+            instrumentCard(sf, true)
+        }
+        if (PanelLook.interfaceStyle) {
+            emptyCard.gravity = Gravity.BOTTOM
+            emptyCard.background = InterfaceBackdrop(context, R.drawable.qc_trips, PanelLook.corner(u(20).toFloat()), 225)
         }
         emptyCard.addView(TextView(context).apply {
             text = context.getString(R.string.qu_ext_trips_empty_title)
@@ -179,14 +171,12 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             setScaledTextSize(sf, 15.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             text = PanelFormat.NONE
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         daysCard.addView(weekSummaryView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             topMargin = u(6)
             bottomMargin = u(6)
         })
-        daysChart = TripsDaysChartView(context)
+        daysChart = TripsDaysChartView(context).apply { minimumHeight = u(155) }
         daysCard.addView(daysChart, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         rightCol.addView(daysCard, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.05f).apply { bottomMargin = u(12) })
 
@@ -213,14 +203,31 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
         addView(outerScroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    fun setCompactMode(compact: Boolean) {
-        if (compactMode == compact) return
+    private var stackSummary = false
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val stack = width < u(640)
+        setCompactMode(width < u(900), stack)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun setCompactMode(compact: Boolean, stack: Boolean) {
+        if (compactMode == compact && stackSummary == stack) return
+        stackSummary = stack
         compactMode = compact
         if (compact) {
             layoutHost.orientation = VERTICAL
             listScroll.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(12) }
+            if (stackSummary) {
+                rightCol.orientation = VERTICAL
+                rightCol.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                daysCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(10) }
+                recordsCard.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                return
+            }
             rightCol.orientation = HORIZONTAL
-            rightCol.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(255))
+            rightCol.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
             daysCard.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = u(10) }
             recordsCard.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
         } else {
@@ -234,6 +241,7 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
     }
 
     fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
+        daysChart.updateEntry(CockpitPolicy.parked(snap.speedKmh, snap.gearCode))
         val res = resources
         val loc = Locale.getDefault()
         val ses = snap.session
@@ -319,12 +327,7 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
         val root: LinearLayout = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(u(16), u(12), u(16), u(12))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(20).toFloat())
-                setColor(PanelFormat.SURFACE)
-                setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-            }
+            instrumentCard(sf, true)
         }
         private val headerDate: TextView
         private val badgeView: TextView
@@ -356,7 +359,18 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             top.addView(badgeView)
             root.addView(top)
 
-            val mid = LinearLayout(context).apply {
+            val mid = object : LinearLayout(context) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val narrow = MeasureSpec.getSize(widthMeasureSpec) < u(460)
+                    val target = if (narrow) VERTICAL else HORIZONTAL
+                    if (orientation != target) {
+                        orientation = target
+                        getChildAt(0).layoutParams = if (narrow) LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                            else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.35f).apply { marginEnd = u(8) }
+                    }
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
+            }.apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
@@ -365,14 +379,10 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
                 setTextColor(PanelFormat.TEXT)
                 setScaledTextSize(sf, 21f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             }
             subStats = TextView(context).apply {
                 setTextColor(PanelFormat.DIM)
                 setScaledTextSize(sf, 14.5f)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             }
             leftStats.addView(mainStats)
             leftStats.addView(subStats, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(3) })
@@ -431,12 +441,7 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
     private fun createCard(title: String): LinearLayout = LinearLayout(context).apply {
         orientation = VERTICAL
         setPadding(u(15), u(12), u(15), u(12))
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = PanelLook.corner(u(20).toFloat())
-            setColor(PanelFormat.SURFACE)
-            setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-        }
+        instrumentCard(sf, true)
         addView(TextView(context).apply {
             text = title
             setTextColor(PanelFormat.FAINT)
@@ -455,8 +460,6 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             text = label
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 14f)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(6) })
         val valTv = TextView(context).apply {
             text = PanelFormat.NONE
@@ -464,8 +467,6 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             setScaledTextSize(sf, 15.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.END
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         row.addView(valTv)
         return row to valTv
@@ -493,12 +494,7 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
         val rootCard = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(u(22), u(18), u(22), u(18))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(24).toFloat())
-                setColor(PanelFormat.SURFACE)
-                setStroke(u(2).coerceAtLeast(2), PanelFormat.EDGE)
-            }
+            instrumentCard(sf, true)
         }
 
         // Cabecera: fecha + horario + botón cerrar
@@ -512,8 +508,6 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             setTextColor(PanelFormat.TEXT)
             setScaledTextSize(sf, 21f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         })
         val subLine = buildList {
             add("${PanelFormat.decimal1(t.distanceKm, loc)} km")
@@ -530,8 +524,6 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             setTextColor(PanelFormat.ACCENT)
             setScaledTextSize(sf, 14.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(3) })
         header.addView(titleCol, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(12) })
 
@@ -611,12 +603,12 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             setTextColor(PanelFormat.FAINT)
             setScaledTextSize(sf, 12f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = 0.08f
+            letterSpacing = if (PanelLook.interfaceStyle) 0.055f else 0.08f
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         speedHead.addView(TextView(context).apply {
             text = context.getString(R.string.qy_trip_max_avg, PanelFormat.number(t.maxSpeedKmh, loc), PanelFormat.number(t.avgSpeedKmh, loc))
             setTextColor(PanelFormat.ACCENT)
-            setScaledTextSize(sf, 12.5f)
+            setScaledTextSize(sf, if (PanelLook.interfaceStyle) 13f else 12.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
         })
         speedCard.addView(speedHead)
@@ -630,7 +622,7 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             speedCard.addView(TextView(context).apply {
                 text = context.getString(R.string.qy_trip_no_gps)
                 setTextColor(PanelFormat.DIM)
-                setScaledTextSize(sf, 12.5f)
+                setScaledTextSize(sf, if (PanelLook.interfaceStyle) 13f else 12.5f)
                 maxLines = 2
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(8) })
         }
@@ -652,14 +644,15 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
                 Triple(context.getString(R.string.qv_trip_co2_avoided), String.format(loc, "%.1f kg", co2), PanelFormat.TAB_ACTIVE_BG),
         )
         rowsData.forEachIndexed { idx, (leftKpi, rightKpi) ->
-            val r = LinearLayout(context).apply { orientation = HORIZONTAL }
+            val r = LinearLayout(context).apply { orientation = HORIZONTAL; minimumHeight = u(84) }
             r.addView(createDetailKpiTile(leftKpi.first, leftKpi.second, leftKpi.third), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = u(8) })
             r.addView(createDetailKpiTile(rightKpi.first, rightKpi.second, rightKpi.third), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
             rightPane.addView(r, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
                 if (idx < rowsData.lastIndex) bottomMargin = u(8)
             })
         }
-        bodyRow.addView(rightPane, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.0f))
+        val metrics = ScrollView(context).apply { isFillViewport = true; addView(rightPane) }
+        bodyRow.addView(metrics, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.0f))
 
         rootCard.addView(bodyRow, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -688,28 +681,20 @@ class CarTripsTabView(context: Context) : LinearLayout(context) {
             orientation = VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(u(14), u(10), u(14), u(10))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = PanelLook.corner(u(16).toFloat())
-                setColor(PanelFormat.SURFACE_HI)
-                setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-            }
+            cockpitSurface(sf, PanelFormat.SURFACE_HI)
             addView(TextView(context).apply {
                 text = label
                 setTextColor(PanelFormat.FAINT)
                 setScaledTextSize(sf, 11.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
                 letterSpacing = 0.06f
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             })
             addView(TextView(context).apply {
                 text = value
+                fontFeatureSettings = "tnum"
                 setTextColor(valueColor)
                 setScaledTextSize(sf, 19.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) })
         }
     }

@@ -10,3 +10,5 @@ de textura, matrícula europea lisa en lugar de la original, llantas en gris met
 aplicada (las puertas y el portón siguen siendo piezas sueltas para abrirlas). Los colores los pone la app.
 
 Leapmotor y C10 son marcas de sus dueños; este proyecto no está asociado a Leapmotor.
+
+qc_c10_studio.webp es una vista renderizada de este mismo modelo con iluminación de estudio y pintura azul metalizada. Se aplica la misma atribución y licencia CC BY 4.0.

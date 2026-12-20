@@ -192,6 +192,12 @@ object ClusterMapController {
 
     fun hasClusterDisplay(context: Context): Boolean = findClusterDisplay(context) != null
 
+    /** Short side of the cluster screen in pixels (480 on the B10, 720 on the C10); 0 if unknown. */
+    fun shortSidePx(display: Display): Int = runCatching {
+        val mode = display.mode
+        minOf(mode.physicalWidth, mode.physicalHeight)
+    }.getOrDefault(0)
+
     fun startForAndroidAuto(context: Context) {
         val appContext = context.applicationContext
         val settings = App.provide(appContext).settings

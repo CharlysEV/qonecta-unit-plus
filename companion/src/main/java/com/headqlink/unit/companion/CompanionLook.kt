@@ -37,9 +37,9 @@ object CompanionLook {
     private fun c(hex: Long): Int = (0xFF000000L or hex).toInt()
 
     val NOCHE = Palette(
-        "noche", false, c(0x0D1614), c(0x131E1B), c(0x1A2824), c(0x0A110F), c(0x263832), c(0xEAF3EF), c(0xA3B8B0),
-        c(0x86998F), c(0x19E0B5), c(0x06241D), c(0x0F2B26), c(0x4CFF9F), c(0x153624), c(0xFFB547), c(0xFFD166),
-        c(0xFF6B7A), c(0x3A1820),
+        "noche", false, c(0x090F15), c(0x121C25), c(0x1C2A36), c(0x0B131B), c(0x253642), c(0xF3F8FC), c(0xB1C2CF),
+        c(0x91A6B6), c(0x56E0CB), c(0x042823), c(0x153735), c(0x62E7AC), c(0x13382E), c(0xFFBD68), c(0xFFDA84),
+        c(0xFF8190), c(0x3A1D28),
     )
     val CLARO = Palette(
         "claro", true, c(0xF4F6FA), c(0xFFFFFF), c(0xE9EEF8), c(0xE3E8F2), c(0xD2DAE8), c(0x0F1720), c(0x44506A),
@@ -76,7 +76,22 @@ object CompanionLook {
         c(0x746757), c(0xC2512B), c(0xFFFFFF), c(0xF8E2D8), c(0x2F6B3C), c(0xE0EFDF), c(0x9A5B00), c(0x866500),
         c(0xB3261E), c(0xF9DEDC),
     )
-    val ALL = listOf(NOCHE, CLARO, INDIGO, LIMA, GRAFITO, OCEANO, CEREZA, ARENA)
+    const val BRISA = "brisa"
+
+    private val brisaDay = CLARO.copy(
+        id = BRISA, bg = c(0xF2F4F7), surfaceTop = c(0xE9EFF7), surfaceDeep = c(0xE4ECF6),
+        outline = c(0xD6DFEA), text = c(0x101828), dim = c(0x475467), faint = c(0x475467),
+        accent = c(0x005FCC), accentSoft = c(0xDCEBFF), warn = c(0x914600), bad = c(0xB52034),
+    )
+    private val brisaNight = NOCHE.copy(
+        id = BRISA, bg = c(0x0B1017), surface = c(0x18212C), surfaceTop = c(0x223042),
+        surfaceDeep = c(0x111A25), outline = c(0x324256), text = c(0xF5F7FA),
+        dim = c(0xB6C2D0), faint = c(0xB6C2D0), accent = c(0x75B6FF),
+        onAccent = c(0x0B1017), accentSoft = c(0x193A5B),
+    )
+    val isBrisa get() = c.id == BRISA
+
+    val ALL = listOf(NOCHE, CLARO, INDIGO, LIMA, GRAFITO, OCEANO, CEREZA, ARENA, brisaDay)
 
     const val HOME_CLASSIC = "classic"
     const val HOME_TILES = "tiles"
@@ -97,15 +112,27 @@ object CompanionLook {
 
     fun load(ctx: Context) {
         val p = prefs(ctx)
-        c = byId(p.getString("theme", NOCHE.id))
+        c = savedPalette(ctx)
         home = p.getString("home", HOME_CLASSIC).takeIf { it in HOMES } ?: HOME_CLASSIC
     }
 
     fun byId(id: String?): Palette = ALL.firstOrNull { it.id == id } ?: NOCHE
 
+    internal fun resolve(id: String?, night: Boolean) =
+        if (id == BRISA && night) brisaNight else byId(id)
+
+    private fun palette(ctx: Context, id: String?): Palette {
+        val mode = ctx.resources.configuration.uiMode
+        return resolve(id, mode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES)
+    }
+
+    fun savedPalette(ctx: Context) = palette(ctx, prefs(ctx).getString("theme", null))
+
     fun setTheme(ctx: Context, id: String) {
-        c = byId(id)
+        c = palette(ctx, id)
         prefs(ctx).edit().putString("theme", c.id).apply()
+        com.headqlink.unit.companion.widget.CompanionWidgetUpdater.poke(ctx)
     }
 
     fun setHome(ctx: Context, layout: String) {
@@ -114,6 +141,7 @@ object CompanionLook {
     }
 
     fun themeName(p: Palette): String = when (p.id) {
+        BRISA -> tr("Brisa", "Brisa", "Brisa", "Brisa", "Brisa", "清风")
         "claro" -> tr("Claro", "Light", "Hell", "Chiaro", "Claro", "浅色")
         "indigo" -> tr("Índigo", "Indigo", "Indigo", "Indaco", "Índigo", "靛蓝")
         "lima" -> tr("Lima", "Lime", "Limette", "Lime", "Lima", "青柠")
@@ -128,7 +156,7 @@ object CompanionLook {
         HOME_TILES -> tr("Baldosas", "Tiles", "Kacheln", "Riquadri", "Mosaico", "磁贴")
         HOME_REMOTE -> tr("Mando", "Remote", "Fernbedienung", "Telecomando", "Comando", "遥控")
         HOME_LIST -> tr("Lista", "List", "Liste", "Elenco", "Lista", "列表")
-        else -> tr("Clásico", "Classic", "Klassisch", "Classico", "Clássico", "经典")
+        else -> tr("Garaje", "Garage", "Garage", "Garage", "Garagem", "车库")
     }
 
     /** The style of full-screen dialogs: their own fields and switches must match a light or a dark page. */
@@ -159,4 +187,13 @@ object CompanionLook {
             w.decorView.systemUiVisibility = flags
         }
     }
+}
+
+/** Misma superficie táctil y respuesta de pulsación en todas las pestañas. */
+internal fun android.widget.TextView.applyActionFeedback() {
+    minimumHeight = (46 * resources.displayMetrics.density).toInt()
+    val ink = (currentTextColor and 0x00FFFFFF) or 0x25000000
+    background = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(ink), background, null,
+    )
 }

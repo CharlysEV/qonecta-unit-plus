@@ -64,7 +64,10 @@ object PanelIcons {
     fun forNav(id: String): Tile = Tile(id)
 
     fun activePill(dark: Boolean = true, panelRight: Boolean = false, customAccent: Int? = null): Drawable =
-        ActivePill(dark, panelRight, customAccent)
+        if (PanelLook.interfaceStyle) android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = if (PanelLook.brisa) 32f else 24f
+            setColor(PanelLook.withAlpha(customAccent ?: PanelFormat.ACCENT, if (dark) 39 else 32))
+        } else ActivePill(dark, panelRight, customAccent)
 
     fun palette(id: String, alert: Boolean, darkSurface: Boolean): IntArray {
         if (id == ID_CAR && alert) return intArrayOf(0xFFFFB547.toInt(), 0xFFEA580C.toInt())
@@ -205,6 +208,23 @@ object PanelIcons {
             val s = min(w, h).toFloat()
             val cx = b.exactCenterX()
             val cy = b.exactCenterY()
+            if (PanelLook.interfaceStyle && sharePct(id) == null) {
+                val ink = when {
+                    alert && id == ID_CAR -> PanelFormat.AMBER
+                    selected && darkSurface == PanelFormat.isNight -> PanelFormat.ACCENT
+                    PanelLook.brisa && darkSurface == PanelFormat.isNight -> PanelFormat.DIM
+                    darkSurface -> 0xFFE0EDF5.toInt()
+                    else -> 0xFF243E4A.toInt()
+                }
+                InterfaceStyle.draw(canvas, id, b, ink, tileAlpha, glyphPaint)
+                if (liveBadge || (alert && id == ID_CAR)) {
+                    paint.shader = null
+                    paint.style = Paint.Style.FILL
+                    paint.color = if (alert) PanelFormat.RED else PanelFormat.ACCENT
+                    canvas.drawCircle(cx + .36f * s, cy - .36f * s, s * .108f, paint)
+                }
+                return
+            }
             val half = s * 0.45f
             box.set(cx - half, cy - half, cx + half, cy + half)
             val bw = box.width()

@@ -2,6 +2,12 @@ package com.headqlink.unit.companion.widget
 
 import com.headqlink.unit.companion.CompanionUnits
 import android.app.PendingIntent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.core.graphics.ColorUtils
+import com.headqlink.unit.companion.CompanionLook
+import com.headqlink.unit.companion.OwnCarPhoto
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -67,7 +73,11 @@ internal object CompanionWidgetViews {
         val extra: String,
         val actionLabel: String,
         val actionIsConnect: Boolean,
-        val batteryChip: String,
+        val battery: Int?,
+        val distance: String,
+        val accent: Int,
+        val photoStamp: Long,
+        val hidden: Set<String>,
         val transportMode: BridgePrefsMode,
         val cableShown: Boolean,
         val cableSupported: Boolean,
@@ -80,7 +90,8 @@ internal object CompanionWidgetViews {
         val langCode: String,
     ) {
         fun key(): String = listOf(
-            look.name, title, detail, extra, actionLabel, batteryChip, transportMode.name,
+            look.name, title, detail, detailBrief, extra, actionLabel, battery.toString(), distance, accent.toString(),
+            photoStamp.toString(), hidden.sorted().joinToString(","), transportMode.name,
             cableShown.toString(), cableSupported.toString(), chargingPhase.name,
             lockButton.key(), climateMode?.name ?: "",
             carOrdersReady.toString(), sessionClosed.toString(), lastOrder, langCode,
@@ -97,8 +108,8 @@ internal object CompanionWidgetViews {
         val chg = ChargingUiFormatter.resolve(cd, unit)
         val cableSupported = CompanionCarOrders.isCableSupported(c)
 
-        val soc = if (!chg.socPct.isNaN()) chg.socPct else null
-        val range = if (!chg.rangeKm.isNaN()) chg.rangeKm else null
+        val soc = chg.socPct.takeIf { it in 0.0..100.0 }
+        val range = chg.rangeKm.takeIf { it.isFinite() && it >= 0.0 }
         val socRangeShort = when {
             soc != null && range != null -> "${soc.roundToInt()}% · ${CompanionUnits.distText(range)}"
             soc != null -> "${soc.roundToInt()}%"
@@ -171,7 +182,9 @@ internal object CompanionWidgetViews {
         }
         val detail = detailWith(liveSummary)
         // Los tamaños con cabecera ya enseñan la batería arriba: repetirla aquí partía la línea y cortaba la tercera.
-        val detailBrief = detailWith("")
+        val detailBrief = if (look == Look.OFF) "" else detailWith("")
+        val palette = CompanionLook.savedPalette(c)
+        val accent = if (palette.light && palette.id != CompanionLook.BRISA) ColorUtils.blendARGB(palette.accent, -1, .52f) else palette.accent
 
         // Tercera línea destacada (4x2 / 4x3): carga en curso, temperatura batería HV o cierre
         val extra = buildExtraLine(chg, cd, unit)
@@ -185,7 +198,11 @@ internal object CompanionWidgetViews {
             extra = extra,
             actionLabel = actionLabel,
             actionIsConnect = actionIsConnect,
-            batteryChip = batteryChip,
+            battery = soc?.roundToInt(),
+            distance = range?.let { CompanionUnits.distText(it) } ?: "— ${CompanionUnits.distUnit}",
+            accent = accent,
+            photoStamp = if (OwnCarPhoto.inUse(c)) OwnCarPhoto.file(c).lastModified() else 0L,
+            hidden = prefs.hiddenRemoteActions,
             transportMode = mode,
             cableShown = CompanionCarOrders.cableShown(c),
             cableSupported = cableSupported,
@@ -229,7 +246,7 @@ internal object CompanionWidgetViews {
         }
         if (chg.phase == ChargingUiFormatter.Phase.COMPLETED) {
             return tr(
-                "✅ Carga completa · 🔌 Cable",
+                "Carga completa · cable",
                 "✅ Charge complete · 🔌 Cable",
                 "✅ Voll geladen · 🔌 Kabel",
                 "✅ Carica completa · 🔌 Cavo",
@@ -238,7 +255,7 @@ internal object CompanionWidgetViews {
         }
         if (chg.phase == ChargingUiFormatter.Phase.PLUGGED_PAUSED) {
             return tr(
-                "🔌 Enchufado · en espera",
+                "Cable conectado · pausa",
                 "🔌 Plugged in · paused",
                 "🔌 Angesteckt · pausiert",
                 "🔌 Collegato · in pausa",
@@ -269,26 +286,81 @@ internal object CompanionWidgetViews {
     fun titleLines(size: Size): Int = if (size == Size.WIDE || size == Size.COMPACT) 2 else 1
     fun detailLines(size: Size): Int = if (size == Size.WIDE || size == Size.COMPACT) 2 else 1
 
+    // Se comparte una sola miniatura entre las variantes del launcher. Nunca se envía la foto original.
+    private var cachedPhoto: Pair<Long, Bitmap>? = null
+    private fun thumbnail(c: Context, stamp: Long): Bitmap? {
+        cachedPhoto?.takeIf { it.first == stamp }?.let { return it.second }
+        val original = OwnCarPhoto.load(c) ?: return null
+        return Bitmap.createScaledBitmap(original, 320, 180, true).also { cachedPhoto = stamp to it }
+    }
+
+    private fun chargeStrip(percent: Int, color: Int): Bitmap {
+        val strip = Bitmap.createBitmap(400, 14, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(strip)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        repeat(20) { i ->
+            val start = i * 20f
+            paint.color = 0xff34465a.toInt()
+            canvas.drawRoundRect(start, 0f, start + 16f, 14f, 3f, 3f, paint)
+            val fraction = (percent / 5f - i).coerceIn(0f, 1f)
+            if (fraction > 0) {
+                paint.color = color
+                canvas.drawRoundRect(start, 0f, start + 16f * fraction, 14f, 3f, 3f, paint)
+            }
+        }
+        return strip
+    }
+
     fun build(c: Context, s: Snapshot, size: Size): RemoteViews {
         val compact = size.compact
         val tall = size == Size.WIDE || size == Size.WIDE_CAR || size == Size.COMPACT
         val rv = RemoteViews(c.packageName, if (compact) R.layout.qc_widget_compact else R.layout.qc_widget_wide)
 
+        val palette = CompanionLook.savedPalette(c)
+        val brisa = palette.id == CompanionLook.BRISA
+        rv.setInt(android.R.id.background, "setBackgroundResource", when {
+            !brisa -> R.drawable.qc_widget_bg
+            palette.light -> R.drawable.qc_brisa_day
+            else -> R.drawable.qc_brisa_night
+        })
+        rv.setTextColor(R.id.qc_w_detail, if (brisa) palette.dim else ContextCompat.getColor(c, R.color.qc_text_dim))
+        if (!compact) {
+            rv.setTextColor(R.id.qc_w_range, if (brisa) palette.text else ContextCompat.getColor(c, R.color.qc_text))
+            rv.setInt(R.id.qc_w_car, "setBackgroundResource", if (brisa) R.drawable.qc_w_seg_track else 0)
+        }
         rv.setImageViewResource(R.id.qc_w_power_icon, powerIcon(s.look))
         rv.setOnClickPendingIntent(R.id.qc_w_power, togglePending(c))
         rv.setContentDescription(R.id.qc_w_power, "${s.actionLabel}. ${s.title}")
         rv.setTextViewText(R.id.qc_w_title, s.title)
-        rv.setTextColor(R.id.qc_w_title, ContextCompat.getColor(c, lookColor(s.look)))
-        rv.setTextViewText(R.id.qc_w_detail, if (showsBatteryChip(size)) s.detailBrief else s.detail)
+        rv.setTextColor(R.id.qc_w_title, if (brisa) when (s.look) {
+            Look.OFF -> palette.text
+            Look.LIVE -> palette.ok
+            Look.BUSY -> palette.warn
+            Look.ERROR -> palette.bad
+        } else ContextCompat.getColor(c, lookColor(s.look)))
+        val detail = if (showsBatteryChip(size)) s.detailBrief else s.detail
+        rv.setTextViewText(R.id.qc_w_detail, detail)
         rv.setInt(R.id.qc_w_title, "setMaxLines", titleLines(size))
         rv.setInt(R.id.qc_w_detail, "setMaxLines", detailLines(size))
         rv.setViewVisibility(
             R.id.qc_w_detail,
-            if (s.detail.isEmpty() || size == Size.COMPACT_SHORT) View.GONE else View.VISIBLE,
+            if (detail.isEmpty() || size == Size.COMPACT_SHORT) View.GONE else View.VISIBLE,
         )
         rv.setOnClickPendingIntent(R.id.qc_w_open_car, openAppPending(c, MainActivity.TAB_CAR))
 
+        val showLevel = tall && s.battery != null
+        rv.setViewVisibility(R.id.qc_w_level, if (showLevel) View.VISIBLE else View.GONE)
+        val levelColor = when {
+            (s.battery ?: 100) >= 20 -> s.accent
+            brisa -> palette.warn
+            else -> ContextCompat.getColor(c, R.color.qc_warn)
+        }
+        // El selector y los botones compactos conservan su propio fondo oscuro.
+        val controlAccent = if (brisa) CompanionLook.resolve(CompanionLook.BRISA, true).accent else s.accent
+        if (showLevel) rv.setImageViewBitmap(R.id.qc_w_level, chargeStrip(requireNotNull(s.battery), levelColor))
         if (compact) {
+            rv.setInt(R.id.qc_w_link_cycle, "setColorFilter", controlAccent)
+            rv.setInt(R.id.qc_w_open_car, "setColorFilter", controlAccent)
             rv.setImageViewResource(R.id.qc_w_link_cycle, transportIcon(s.transportMode))
             rv.setOnClickPendingIntent(R.id.qc_w_link_cycle, broadcastPending(c, RC_TR_CYCLE, CompanionWidget.ACTION_CYCLE, null))
             return rv
@@ -297,20 +369,21 @@ internal object CompanionWidgetViews {
         // 4x2 / 4x3 header & center
         rv.setViewVisibility(R.id.qc_w_header, if (tall) View.VISIBLE else View.GONE)
         rv.setOnClickPendingIntent(R.id.qc_w_brand, openAppPending(c, MainActivity.TAB_CAR))
-        rv.setTextViewText(R.id.qc_w_battery_chip, s.batteryChip)
-        val chipHighlight = s.chargingPhase == ChargingUiFormatter.Phase.CHARGING_AC ||
-            s.chargingPhase == ChargingUiFormatter.Phase.CHARGING_DC ||
-            s.chargingPhase == ChargingUiFormatter.Phase.COMPLETED
-        rv.setTextColor(
-            R.id.qc_w_battery_chip,
-            ContextCompat.getColor(c, if (chipHighlight) R.color.qc_ok else R.color.qc_accent),
-        )
+        rv.setTextViewText(R.id.qc_w_range, s.distance)
+        rv.setTextViewText(R.id.qc_w_percent, s.battery?.let { "$it%" } ?: "—%")
+        rv.setTextColor(R.id.qc_w_percent, levelColor)
+        rv.setTextColor(R.id.qc_w_brand, s.accent)
+        val photo = if (tall && s.photoStamp != 0L) thumbnail(c, s.photoStamp) else null
+        if (photo != null) rv.setImageViewBitmap(R.id.qc_w_open_car, photo)
+        else rv.setImageViewResource(R.id.qc_w_open_car, R.drawable.qc_ln_car)
+        rv.setContentDescription(R.id.qc_w_battery_chip,
+            "${s.distance} · ${s.battery ?: "—"}% · " + tr("Actualizar", "Refresh", "Aktualisieren", "Aggiorna", "Atualizar", "刷新"))
         rv.setOnClickPendingIntent(R.id.qc_w_battery_chip, refreshPending(c))
 
         rv.setTextViewText(R.id.qc_w_action, s.actionLabel)
         rv.setTextColor(
             R.id.qc_w_action,
-            ContextCompat.getColor(c, if (s.actionIsConnect) R.color.qc_accent else R.color.qc_text_dim),
+            if (s.actionIsConnect) s.accent else if (brisa) palette.dim else ContextCompat.getColor(c, R.color.qc_text_dim),
         )
         rv.setViewVisibility(R.id.qc_w_action, if (tall) View.VISIBLE else View.GONE)
 
@@ -322,24 +395,28 @@ internal object CompanionWidgetViews {
             ChargingUiFormatter.Phase.PLUGGED_PAUSED -> R.color.qc_warn
             ChargingUiFormatter.Phase.UNPLUGGED -> R.color.qc_accent
         }
-        rv.setTextColor(R.id.qc_w_extra, ContextCompat.getColor(c, extraColor))
+        rv.setTextColor(R.id.qc_w_extra, if (brisa) when (extraColor) {
+            R.color.qc_ok -> palette.ok
+            R.color.qc_warn -> palette.warn
+            else -> palette.accent
+        } else ContextCompat.getColor(c, extraColor))
         rv.setViewVisibility(R.id.qc_w_extra, if (tall && s.extra.isNotEmpty()) View.VISIBLE else View.GONE)
 
         // Selector de transporte (Bluetooth · BT + Wi-Fi · Wi-Fi)
         bindSegment(
-            c, rv, R.id.qc_w_tr_bt,
+            c, controlAccent, rv, R.id.qc_w_tr_bt,
             "Bluetooth",
             s.transportMode == BridgePrefsMode.BT_ONLY,
             broadcastPending(c, RC_TR_BT, CompanionWidget.ACTION_TRANSPORT, BridgePrefsMode.BT_ONLY.name),
         )
         bindSegment(
-            c, rv, R.id.qc_w_tr_both,
+            c, controlAccent, rv, R.id.qc_w_tr_both,
             "BT + Wi-Fi",
             s.transportMode == BridgePrefsMode.BT_AND_WIFI,
             broadcastPending(c, RC_TR_BOTH, CompanionWidget.ACTION_TRANSPORT, BridgePrefsMode.BT_AND_WIFI.name),
         )
         bindSegment(
-            c, rv, R.id.qc_w_tr_wifi,
+            c, controlAccent, rv, R.id.qc_w_tr_wifi,
             "Wi-Fi",
             s.transportMode == BridgePrefsMode.WIFI_ONLY,
             broadcastPending(c, RC_TR_WIFI, CompanionWidget.ACTION_TRANSPORT, BridgePrefsMode.WIFI_ONLY.name),
@@ -360,7 +437,9 @@ internal object CompanionWidgetViews {
             s.lastOrder.isNotEmpty() -> s.lastOrder
             else -> tr("Listo", "Ready", "Bereit", "Pronto", "Pronto")
         }
-        rv.setTextViewText(R.id.qc_w_car_status, "$carWord · $statusSuffix")
+        val prefix = if (s.lastOrder.isNotEmpty() && s.carOrdersReady && !s.sessionClosed)
+            tr("Última", "Last", "Zuletzt", "Ultima", "Última", "上次") else carWord
+        rv.setTextViewText(R.id.qc_w_car_status, "$prefix · $statusSuffix")
         val active = s.carOrdersReady && !s.sessionClosed
         rv.setFloat(R.id.qc_w_car_row, "setAlpha", if (active) 1f else OFF_ALPHA)
         if (!active) {
@@ -369,7 +448,7 @@ internal object CompanionWidgetViews {
             rv.setOnClickPendingIntent(R.id.qc_w_car_status, openAppPending(c, MainActivity.TAB_CAR))
         }
 
-        val hidden = com.headqlink.unit.companion.CompanionPrefs(c).hiddenRemoteActions
+        val hidden = s.hidden
 
         // Smart Lock / Unlock
         val lock = s.lockButton
@@ -493,9 +572,9 @@ internal object CompanionWidgetViews {
         return build(c, s, size)
     }
 
-    private fun bindSegment(c: Context, rv: RemoteViews, id: Int, label: String, selected: Boolean, pi: PendingIntent) {
+    private fun bindSegment(c: Context, accent: Int, rv: RemoteViews, id: Int, label: String, selected: Boolean, pi: PendingIntent) {
         rv.setTextViewText(id, label)
-        rv.setTextColor(id, ContextCompat.getColor(c, if (selected) R.color.qc_accent else R.color.qc_text_dim))
+        rv.setTextColor(id, if (selected) accent else ContextCompat.getColor(c, R.color.qc_text_dim))
         rv.setInt(id, "setBackgroundResource", if (selected) R.drawable.qc_w_seg_on else R.drawable.qc_w_seg_off)
         rv.setOnClickPendingIntent(id, pi)
     }

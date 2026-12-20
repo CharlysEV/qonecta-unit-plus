@@ -90,7 +90,8 @@ object AudioOffsetsDialog {
         })
         val dial = VolumeDialView(context).apply {
             this.label = label
-            setValue((offset + 100).coerceIn(0, 200), fromUser = false)
+            maxPct = com.andrerinas.openheadunit.aap.AaVolumeGain.MAX_PCT
+            setValue(com.andrerinas.openheadunit.aap.AaVolumeGain.pct(offset), fromUser = false)
         }
         col.addView(dial, LinearLayout.LayoutParams(dp(dialDp), dp(dialDp)).apply { topMargin = dp(6) })
 

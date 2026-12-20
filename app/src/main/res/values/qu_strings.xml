@@ -368,4 +368,9 @@
     <string name="qu_cluster_soft_title">Soft map edges</string>
     <string name="qu_cluster_soft_hint">The map fades into the cluster\'s black, with no visible box.</string>
     <string name="qu_companion_listen_notif">Waiting for Qonecta Companion on the car\'s Bluetooth</string>
+    <string name="qu_set_card_projection_extra">Projection: orientation, HUD and logs</string>
+    <string name="qu_set_applies_on_reopen">Saved. It applies fully when you go back to the home screen.</string>
+    <string name="qu_exit_carplay_title">Exit CarPlay</string>
+    <string name="qu_exit_carplay_stop">Stop CarPlay</string>
+    <string name="qu_exit_carplay_home">Qonecta home screen (CarPlay keeps running)</string>
 </resources>

@@ -62,9 +62,9 @@ class QrScannerActivity : Activity() {
         private const val REQ_CAMERA = 41
         private const val TAG = "QrScannerActivity"
 
-        private const val ACCENT = 0xFF00E5C7.toInt()
-        private const val SURFACE = 0xCC111821.toInt()
-        private const val TEXT = 0xFFEAF2F7.toInt()
+        private const val ACCENT = 0xFF56E0CB.toInt()
+        private const val SURFACE = 0xED121C25.toInt()
+        private const val TEXT = 0xFFF3F8FC.toInt()
     }
 
     private lateinit var textureView: TextureView
@@ -124,7 +124,8 @@ class QrScannerActivity : Activity() {
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
         torchBtn = TextView(this).apply {
-            text = "🔦"
+            contentDescription = tr("Linterna","Flashlight","Taschenlampe","Torcia","Lanterna","手电筒")
+            setCompoundDrawablesWithIntrinsicBounds(NavIcon(NavIcon.Kind.ENERGY,ACCENT,dp(22)),null,null,null)
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTextColor(TEXT)
@@ -343,7 +344,9 @@ class QrScannerActivity : Activity() {
         if (!hasFlash) return
         torchEnabled = !torchEnabled
         torchBtn.background = pillBg(if (torchEnabled) ACCENT else SURFACE, ACCENT)
-        torchBtn.setTextColor(if (torchEnabled) 0xFF00211C.toInt() else TEXT)
+        torchBtn.isSelected = torchEnabled
+        torchBtn.setCompoundDrawablesWithIntrinsicBounds(NavIcon(NavIcon.Kind.ENERGY,
+            if (torchEnabled) 0xFF042823.toInt() else ACCENT,dp(22)),null,null,null)
         val builder = previewRequestBuilder ?: return
         val session = captureSession ?: return
         builder.set(
@@ -542,11 +545,21 @@ class QrScannerActivity : Activity() {
             canvas.drawRoundRect(RectF(l, t, r, b), rad, rad, borderPaint)
 
             val cl = 32f * resources.displayMetrics.density
-            // Esquinas resaltadas
-            canvas.drawLine(l, t + cl, l, t, cornerPaint); canvas.drawLine(l, t, l + cl, t, cornerPaint)
-            canvas.drawLine(r - cl, t, r, t, cornerPaint); canvas.drawLine(r, t, r, t + cl, cornerPaint)
-            canvas.drawLine(l, b - cl, l, b, cornerPaint); canvas.drawLine(l, b, l + cl, b, cornerPaint)
-            canvas.drawLine(r - cl, b, r, b, cornerPaint); canvas.drawLine(r, b - cl, r, b, cornerPaint)
+            // Las guías recorren las esquinas del mismo marco que delimita el QR.
+            val left = floatArrayOf(l,r-2*rad,l,r-2*rad)
+            val top = floatArrayOf(t,t,b-2*rad,b-2*rad)
+            val angles = floatArrayOf(180f,270f,90f,0f)
+            for (i in 0..3) {
+                val x = left[i]
+                val y = top[i]
+                canvas.drawArc(x,y,x+2*rad,y+2*rad,angles[i],90f,false,cornerPaint)
+                val sx = if (i%2 == 0) 1 else -1
+                val sy = if (i<2) 1 else -1
+                val cx = if (sx == 1) l else r
+                val cy = if (sy == 1) t else b
+                canvas.drawLine(cx,cy+sy*rad,cx,cy+sy*cl,cornerPaint)
+                canvas.drawLine(cx+sx*rad,cy,cx+sx*cl,cy,cornerPaint)
+            }
         }
     }
 }

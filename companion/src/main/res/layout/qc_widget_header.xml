@@ -1,0 +1,81 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/qc_w_header"
+    android:layout_width="match_parent"
+    android:layout_height="64dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginEnd="10dp"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/qc_w_brand"
+            style="@style/QC.Widget.Label"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:gravity="center_vertical"
+            android:background="@drawable/qc_w_press"
+            android:text="QONECTA"
+            android:textSize="10sp"
+            android:letterSpacing="0.22" />
+
+        <LinearLayout
+            android:id="@+id/qc_w_battery_chip"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/qc_w_press"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical">
+                <TextView
+                    android:id="@+id/qc_w_range"
+                    style="@style/QC.Widget.Title"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="11sp"
+                    android:autoSizeMaxTextSize="23sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:text="365 km" />
+                <TextView
+                    android:id="@+id/qc_w_percent"
+                    style="@style/QC.Widget.Label"
+                    android:layout_marginStart="3dp"
+                    android:textColor="@color/qc_accent"
+                    android:letterSpacing="0"
+                    android:textSize="14sp"
+                    android:text="82%" />
+            </LinearLayout>
+            <ImageView
+                android:id="@+id/qc_w_level"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginBottom="3dp"
+                android:scaleType="fitXY"
+                android:importantForAccessibility="no"
+                android:src="@drawable/qc_w_level_preview" />
+        </LinearLayout>
+    </LinearLayout>
+    <ImageView
+        android:id="@+id/qc_w_open_car"
+        android:layout_width="100dp"
+        android:layout_height="58dp"
+        android:background="@drawable/qc_w_photo"
+        android:clipToOutline="true"
+        android:contentDescription="Mi coche"
+        android:scaleType="fitCenter"
+        android:src="@drawable/qc_c10_studio" />
+</LinearLayout>

@@ -110,5 +110,5 @@ object PanelTheme {
     }
 
     /** Fondo de píldora inactiva en barra superior de pestañas. */
-    fun inactiveTabBg(): Int = if (PanelFormat.isNight) 0xFF151D28.toInt() else 0xFFE1E8F0.toInt()
+    fun inactiveTabBg(): Int = if (PanelLook.interfaceStyle) PanelFormat.SURFACE else if (PanelFormat.isNight) 0xFF151D28.toInt() else 0xFFE1E8F0.toInt()
 }

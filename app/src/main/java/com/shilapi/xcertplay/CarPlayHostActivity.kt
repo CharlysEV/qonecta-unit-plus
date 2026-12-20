@@ -45,6 +45,7 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
@@ -158,7 +159,7 @@ internal fun extractStageDetail(message: String): String? {
  *
  * Apple devices are discovered by vendor ID; CH341 uses the configured VID/PID below.
  */
-class CarPlayHostActivity : ComponentActivity() {
+class CarPlayHostActivity : FragmentActivity() {
     private data class SettingsBaseline(
         val safeAreaSize: DisplaySize?,
         val safeAreaRect: SafeAreaRect?,
@@ -554,6 +555,7 @@ class CarPlayHostActivity : ComponentActivity() {
             onStageLayoutChanged = { leftMarginPx, rightMarginPx, splitActive ->
                 updateCarPlayStageBounds(leftMarginPx, rightMarginPx, splitActive)
             },
+            onExit = { showExitDialog() },
         ).also { it.attach(requireNotNull(carPlayStage)) }
         applyFullscreenMode()
         onBackPressedDispatcher.addCallback(
@@ -3715,6 +3717,55 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun openSettingsMenu() = showLeapCarPlayHome("settings")
+
+    /**
+     * The «Salir» button of the side bar, as in Android Auto: stop CarPlay, go to the Qonecta home
+     * screen with CarPlay still running, or open the settings.
+     */
+    private fun showExitDialog() {
+        if (isFinishing || shuttingDown.get()) return
+        val options = arrayOf(
+            getString(R.string.qu_exit_carplay_stop),
+            getString(R.string.qu_exit_carplay_home),
+            getString(R.string.qu_exit_full_settings),
+        )
+        // The car's own dialog style does not fit this screen: the same dark dialog as Android Auto,
+        // over the app theme (this activity has a plain platform theme).
+        val themed = android.view.ContextThemeWrapper(this, R.style.AppTheme)
+        val icons = intArrayOf(R.drawable.ic_stop, R.drawable.ic_home, R.drawable.ic_settings_white)
+        // Same rows as the Android Auto exit dialog: big enough for the car screen.
+        val rows = object : android.widget.ArrayAdapter<String>(themed, R.layout.dialog_exit_item, R.id.text, options) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = super.getView(position, convertView, parent)
+                row.findViewById<TextView>(R.id.text)
+                    ?.setTextColor(androidx.core.content.ContextCompat.getColor(themed, R.color.da_text))
+                row.findViewById<android.widget.ImageView>(R.id.icon)?.apply {
+                    setImageResource(icons[position])
+                    setColorFilter(if (position == 0) Color.RED else Color.LTGRAY)
+                }
+                return row
+            }
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(themed, R.style.DarkAlertDialog)
+            .setTitle(R.string.qu_exit_carplay_title)
+            .setAdapter(rows) { _, which ->
+                when (which) {
+                    0 -> stopCarPlayAndGoHome()
+                    1 -> showLeapCarPlayHome()
+                    else -> openSettingsMenu()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Ends the CarPlay session (nothing left in the background) and shows the Qonecta home screen. */
+    private fun stopCarPlayAndGoHome() {
+        if (shuttingDown.get()) return
+        showLeapCarPlayHome()
+        shutdown(terminateProcess = false, reason = "exit button")
+        finish()
+    }
 
     private fun saveSettingsAndReconnect() {
         if (!menuOpen) return

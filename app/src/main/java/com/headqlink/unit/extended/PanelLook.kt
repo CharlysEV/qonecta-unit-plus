@@ -38,6 +38,7 @@ object PanelLook {
         AccentPreset("arctic_ice", "Glaciar Ártico", 0xFF22D3EE.toInt(), 0xFFA5F3FC.toInt(), 0xFF042630.toInt(), 0xFF0B3B49.toInt(), 0xFF0E7490.toInt(), 0xFF0891B2.toInt()),
         // Sin color: casi blanco sobre grises neutros (el tema «Sobrio»); el color queda para los estados.
         AccentPreset("graphite", "Grafito", 0xFFE4E4E7.toInt(), 0xFFA1A1AA.toInt(), 0xFF111113.toInt(), 0xFF27272A.toInt(), 0xFF3F3F46.toInt(), 0xFF71717A.toInt()),
+        AccentPreset("mint", "Menta", 0xFF56E0CB.toInt(), 0xFF62E7AC.toInt(), 0xFF042823.toInt(), 0xFF153735.toInt(), 0xFF00786B.toInt(), 0xFF007745.toInt()),
     )
 
     /** The 16 panel colours of v0.1.6 (CarTheme.PANEL_COLORS). */
@@ -130,7 +131,7 @@ object PanelLook {
     val preset: AccentPreset get() = PRESETS.firstOrNull { it.id == presetId } ?: PRESETS[0]
 
     /** True when the user changed the accent away from the original turquoise. */
-    val customAccentActive: Boolean get() = customHue >= 0f || presetId != PRESETS[0].id
+    val customAccentActive: Boolean get() = brisa || customHue >= 0f || presetId != PRESETS[0].id
 
     fun ensureLoaded(context: Context) {
         if (loaded) return
@@ -247,7 +248,10 @@ object PanelLook {
     val uiScale: Float get() = uiScalePct / 100f
 
     /** Corner radius for the chosen style: rounded (as designed), sport (sharp) or capsule (very round). */
-    fun corner(radius: Float): Float = when (cornerStyle) {
+    val brisa: Boolean get() = themeId == com.headqlink.unit.look.QonectaThemes.BRISA
+    val interfaceStyle: Boolean get() = brisa || themeId == com.headqlink.unit.look.QonectaThemes.COMPANION
+
+    fun corner(radius: Float): Float = if (brisa) radius * 1.15f else if (interfaceStyle) radius * .70f else when (cornerStyle) {
         CORNER_SPORT -> radius * 0.45f
         CORNER_CAPSULE -> radius * 1.7f
         else -> radius
@@ -286,7 +290,12 @@ object PanelLook {
         // Accent
         val p = preset
         val accent: Int
-        if (customHue >= 0f) {
+        if (brisa) {
+            accent = BrisaPanel.blue(isNight)
+            accent2 = accent
+            onAccent = if (isNight) 0xFF081829.toInt() else 0xFFFFFFFF.toInt()
+            accentBg = if (isNight) 0xFF193A5B.toInt() else 0xFFDCEBFF.toInt()
+        } else if (customHue >= 0f) {
             accent = Color.HSVToColor(floatArrayOf(customHue, if (isNight) 0.82f else 0.88f, if (isNight) 0.96f else 0.78f))
             accent2 = Color.HSVToColor(floatArrayOf((customHue + 32f) % 360f, if (isNight) 0.72f else 0.82f, if (isNight) 1f else 0.86f))
             onAccent = if (isDark(accent)) 0xFFFFFFFF.toInt() else 0xFF06181E.toInt()
@@ -302,6 +311,8 @@ object PanelLook {
             PanelFormat.TAB_ACTIVE_BG = if (isNight) accent2 else accent
             PanelFormat.TAB_ACTIVE_TEXT = if (isNight) (if (isDark(accent2)) 0xFFFFFFFF.toInt() else onAccent) else 0xFFFFFFFF.toInt()
         }
+
+        if (brisa) BrisaPanel.applyPalette(isNight) else if (interfaceStyle) InterfaceStyle.applyPalette(isNight)
 
         // Background: pure-black OLED, a fixed panel colour, darkening
         if (isNight && oledBlack && panelColor == 0) {

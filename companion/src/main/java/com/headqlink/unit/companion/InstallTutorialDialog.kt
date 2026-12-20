@@ -1429,7 +1429,7 @@ class InstallTutorialDialog(
 
     private fun card() = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(SURFACE, dp(20), OUTLINE)
+        background = LookViews.panel(activity)
         setPadding(dp(16), dp(16), dp(16), dp(16))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
@@ -1454,7 +1454,8 @@ class InstallTutorialDialog(
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         setTextColor(if (primary) ON_ACCENT else TEXT)
-        background = if (primary) rounded(ACCENT, dp(24)) else rounded(SURFACE_TOP, dp(24), OUTLINE)
+        background = if (primary) rounded(ACCENT, dp(15)) else rounded(SURFACE_TOP, dp(15), OUTLINE)
+        applyActionFeedback()
         setPadding(dp(14), dp(12), dp(14), dp(12))
         isClickable = true
         setOnClickListener { onClick() }

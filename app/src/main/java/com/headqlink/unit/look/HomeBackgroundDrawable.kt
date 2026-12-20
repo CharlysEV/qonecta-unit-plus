@@ -35,6 +35,7 @@ class HomeBackgroundDrawable(
     private val accent: Int,
     private val baseColor: Int,
     private val density: Float,
+    private val resources: android.content.res.Resources,
 ) : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -53,7 +54,9 @@ class HomeBackgroundDrawable(
                 if (bmp != null) canvas.drawBitmap(bmp, b.left.toFloat(), b.top.toFloat(), paint)
             }
         }
-        if (dimPct > 0) canvas.drawColor(Color.argb((dimPct * 255 / 100f).roundToInt(), 0, 0, 0))
+        val dim = if (HomeLook.brisa && BrisaHome.dark(resources.configuration.uiMode))
+            max(75, dimPct) else dimPct
+        if (dim > 0) canvas.drawColor(Color.argb((dim * 255 / 100f).roundToInt(), 0, 0, 0))
     }
 
     private fun drawCover(canvas: Canvas, bmp: Bitmap, b: Rect) {

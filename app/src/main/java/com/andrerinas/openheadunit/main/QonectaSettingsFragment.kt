@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -21,6 +22,7 @@ import android.os.Bundle
 import android.provider.Settings as SystemSettings
 import android.text.InputType
 import android.text.TextUtils
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -55,16 +57,21 @@ import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.andrerinas.openheadunit.utils.DiagnosticExportStore
 import com.andrerinas.openheadunit.utils.DiagnosticReport
 import com.andrerinas.openheadunit.utils.LocaleHelper
+import com.andrerinas.openheadunit.utils.LogExporter
 import com.andrerinas.openheadunit.utils.QrCodeGenerator
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.SettingsBackupManager
 import com.andrerinas.openheadunit.utils.SoftApStateReader
 import com.andrerinas.openheadunit.utils.SystemUI
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.headqlink.unit.extended.PanelSettingsBridge
+import com.headqlink.unit.extended.PanelTheme
+import com.headqlink.unit.extended.plus.PlusSettingsView
 import com.headqlink.unit.files.CarFiles
 import com.headqlink.unit.files.CarReturnPillOverlay
 import com.headqlink.unit.look.HomeLook
 import com.headqlink.unit.look.LookApplier
+import com.headqlink.unit.extended.PanelFormat
 import com.shilapi.xcertplay.AirPlayPersistence
 import com.shilapi.xcertplay.CarPlayHostActivity
 import com.shilapi.xcertplay.CarPlayLoopbackSimulator
@@ -99,14 +106,52 @@ class QonectaSettingsFragment : Fragment() {
     private val categories = listOf(
         CategorySpec(TAB_ESSENTIALS, R.string.qu_set_tab_essentials, R.drawable.ic_directions_car),
         CategorySpec(TAB_EXTENDED, R.string.qu_set_tab_extended, R.drawable.ic_da_display),
+        CategorySpec(TAB_LOOK, R.string.qu_plus_set_sec_look, R.drawable.ic_image),
         CategorySpec(TAB_CONNECTION, R.string.qu_set_tab_connection, R.drawable.ic_network_wifi_white),
         CategorySpec(TAB_DISPLAY, R.string.qu_set_tab_display, R.drawable.ic_da_display),
         CategorySpec(TAB_AUDIO, R.string.qu_set_tab_audio, R.drawable.ic_settings_quick),
+        CategorySpec(TAB_SERVICES, R.string.qu_plus_set_sec_services, R.drawable.ic_apps),
         CategorySpec(TAB_ADVANCED, R.string.qu_set_tab_advanced, R.drawable.ic_da_diagnostics),
         CategorySpec(TAB_ABOUT, R.string.qu_set_tab_about, R.drawable.ic_da_about),
     )
 
     private val settings get() = App.provide(requireContext()).settings
+
+    /**
+     * Shown in the Extended panel's ⚙ tab (PanelSettingsHost) instead of its own screen: same settings, but nothing
+     * may close or restart the projection, and every change goes to the panel at once (PanelSettingsBridge).
+     */
+    private val inPanel: Boolean get() = arguments?.getBoolean(ARG_IN_PANEL) == true
+    private var panelContext: Context? = null
+
+    /**
+     * In the panel the fragment lives in Android Auto's / CarPlay's activity: give it the same theme and size as
+     * on the home screen (SettingsActivity: AppTheme + DiAutoSettings, density × «Escala de interfaz»).
+     */
+    override fun getContext(): Context? {
+        val base = super.getContext() ?: return null
+        if (!inPanel) return base
+        panelContext?.let { return it }
+        val cfg = Configuration(base.resources.configuration)
+        val scale = Settings(base).uiScaleSettingsPercent / 100f
+        cfg.densityDpi = (base.resources.displayMetrics.densityDpi * scale).toInt().coerceAtLeast(80)
+        val themed = ContextThemeWrapper(base, R.style.AppTheme).apply {
+            applyOverrideConfiguration(cfg)
+            theme.applyStyle(R.style.ThemeOverlay_DiAutoSettings, true)
+        }
+        panelContext = themed
+        return themed
+    }
+
+    override fun onGetLayoutInflater(savedInstanceState: Bundle?): LayoutInflater {
+        val inflater = super.onGetLayoutInflater(savedInstanceState)
+        return if (inPanel) inflater.cloneInContext(requireContext()) else inflater
+    }
+
+    override fun onDetach() {
+        panelContext = null
+        super.onDetach()
+    }
     private var activeTab = TAB_ESSENTIALS
     private var expertExpanded = false
     private var exportingDiag = false
@@ -213,6 +258,7 @@ class QonectaSettingsFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         activeTab = savedInstanceState?.getInt(KEY_ACTIVE_TAB)
+            ?: (if (inPanel) lastPanelTab else null)
             ?: activity?.intent?.getIntExtra(SettingsActivity.EXTRA_INITIAL_TAB, TAB_ESSENTIALS)
             ?: TAB_ESSENTIALS
         expertExpanded = savedInstanceState?.getBoolean(KEY_EXPERT_EXPANDED) ?: false
@@ -238,7 +284,26 @@ class QonectaSettingsFragment : Fragment() {
         contentContainer = view.findViewById(R.id.qset_content_container)
 
         view.findViewById<View>(R.id.qset_back_button)?.setOnClickListener {
-            requireActivity().finish()
+            if (!inPanel) requireActivity().finish()
+        }
+        if (inPanel) {
+            // The panel has its own way back (the bar); these would close or stop the projection.
+            for (id in intArrayOf(R.id.qset_back_button, R.id.qset_home_button, R.id.qset_disconnect_button)) {
+                view.findViewById<View>(id)?.visibility = View.GONE
+            }
+            // The panel is narrower than the screen: pick tabs on the side or on top by its real width.
+            var lastWide: Boolean? = null
+            view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                val wide = isWide()
+                if (v.width > 0 && wide != lastWide) {
+                    lastWide = wide
+                    v.post {
+                        if (!isAdded) return@post
+                        configurePaneLayout()
+                        renderNavRail()
+                    }
+                }
+            }
         }
 
         view.findViewById<View>(R.id.qset_home_button)?.setOnClickListener {
@@ -258,7 +323,20 @@ class QonectaSettingsFragment : Fragment() {
                 renderActiveTab()
             }
 
-        HomeLook.ensureLoaded(requireContext())
+        if (panelBrisa) {
+            view.setBackgroundColor(PanelFormat.BG)
+            view.findViewById<View>(R.id.qset_content_scroll).setBackgroundColor(PanelFormat.BG)
+            view.findViewById<View>(R.id.qset_side_rail_scroll).setBackgroundColor(RAIL_BG)
+            view.findViewById<View>(R.id.qset_top_tabs_scroll).setBackgroundColor(RAIL_BG)
+            view.findViewById<View>(R.id.qset_rail_divider).setBackgroundColor(DIVIDER)
+            val bar = view.findViewById<View>(R.id.qset_back_button).parent as ViewGroup
+            bar.setBackgroundColor(RAIL_BG)
+            fun tintTitle(v: View) {
+                if (v is TextView && v.id == View.NO_ID) v.setTextColor(TEXT_MAIN)
+                if (v is ViewGroup) for (i in 0 until v.childCount) tintTitle(v.getChildAt(i))
+            }
+            tintTitle(bar)
+        } else HomeLook.ensureLoaded(requireContext())
         configurePaneLayout()
         renderNavRail()
         renderActiveTab()
@@ -293,6 +371,7 @@ class QonectaSettingsFragment : Fragment() {
 
     private fun refreshSessionActionButtons(root: View) {
         val ctx = context ?: return
+        if (inPanel) return
         val hasCp = com.shilapi.xcertplay.CarPlayBackgroundSession.hasSession()
         val hasAa = App.provide(ctx).commManager.isConnected
         root.findViewById<View>(R.id.qset_disconnect_button)?.visibility =
@@ -332,8 +411,14 @@ class QonectaSettingsFragment : Fragment() {
         }
     }
 
+    private fun isWide(): Boolean {
+        val w = view?.width ?: 0
+        if (inPanel && w > 0) return w / resources.displayMetrics.density >= 720f
+        return resources.configuration.screenWidthDp >= 720
+    }
+
     private fun configurePaneLayout() {
-        val wide = resources.configuration.screenWidthDp >= 720
+        val wide = isWide()
         sideRailScroll?.visibility = if (wide) View.VISIBLE else View.GONE
         railDivider?.visibility = if (wide) View.VISIBLE else View.GONE
         topTabsScroll?.visibility = if (wide) View.GONE else View.VISIBLE
@@ -343,7 +428,7 @@ class QonectaSettingsFragment : Fragment() {
     }
 
     private fun renderNavRail() {
-        val wide = resources.configuration.screenWidthDp >= 720
+        val wide = isWide()
         if (wide) {
             val rail = sideRailContainer ?: return
             rail.removeAllViews()
@@ -426,13 +511,25 @@ class QonectaSettingsFragment : Fragment() {
         val prevY = if (preserveScroll) contentScroll?.scrollY ?: 0 else 0
         root.removeAllViews()
 
+        if (inPanel) lastPanelTab = activeTab
         when (activeTab) {
             TAB_ESSENTIALS -> buildEssentialsTab(root)
-            TAB_EXTENDED -> buildExtendedTab(root)
-            TAB_CONNECTION -> buildConnectionTab(root)
+            TAB_EXTENDED -> {
+                buildExtendedTab(root)
+                addPanelSection(root, getString(R.string.qu_plus_set_sec_car), PlusSettingsView.Section.DISPLAY_CAR)
+            }
+            TAB_LOOK -> addPanelSection(root, null, PlusSettingsView.Section.LOOK)
+            TAB_CONNECTION -> {
+                buildConnectionTab(root)
+                addPanelSection(root, null, PlusSettingsView.Section.CONNECTION)
+            }
             TAB_DISPLAY -> buildDisplayTab(root)
             TAB_AUDIO -> buildAudioTab(root)
-            TAB_ADVANCED -> buildAdvancedTab(root)
+            TAB_SERVICES -> addPanelSection(root, null, PlusSettingsView.Section.SERVICES)
+            TAB_ADVANCED -> {
+                buildAdvancedTab(root)
+                addProjectionExtrasCard(root)
+            }
             TAB_ABOUT -> buildAboutTab(root)
         }
         applyHomeLook()
@@ -442,6 +539,7 @@ class QonectaSettingsFragment : Fragment() {
 
     private fun flashSaved(reconnectNeeded: Boolean = false) {
         settings.commit()
+        if (inPanel) PanelSettingsBridge.notifyChanged()
         val badge = savedBadge ?: return
         badge.text = if (reconnectNeeded) "✓ ${getString(R.string.qu_set_reconnect_hint)}" else "✓ ${getString(R.string.qu_set_saved_toast)}"
         badge.visibility = View.VISIBLE
@@ -573,7 +671,7 @@ class QonectaSettingsFragment : Fragment() {
                             requireContext().sendBroadcast(
                                 Intent(MainActivity.ACTION_RECREATE_MAIN).setPackage(requireContext().packageName)
                             )
-                            requireActivity().recreate()
+                            restartScreen()
                         }
                     }
                     .setNegativeButton(R.string.cancel, null)
@@ -637,7 +735,15 @@ class QonectaSettingsFragment : Fragment() {
                 valueText = getString(R.string.ql_edit_title),
             ) {
                 com.headqlink.unit.look.HomeCustomizer.pendingEdit = true
-                requireActivity().finish()
+                if (inPanel) {
+                    // From the panel: go to the home screen's editor, the projection keeps running behind.
+                    startActivity(
+                        Intent(requireContext(), MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    )
+                } else {
+                    requireActivity().finish()
+                }
             }
 
             addDivider(card)
@@ -670,7 +776,7 @@ class QonectaSettingsFragment : Fragment() {
                 requireContext().sendBroadcast(
                     Intent(MainActivity.ACTION_RECREATE_MAIN).setPackage(requireContext().packageName)
                 )
-                requireActivity().recreate()
+                restartScreen()
             }
 
             addDivider(card)
@@ -691,17 +797,7 @@ class QonectaSettingsFragment : Fragment() {
     // -------------------------------------------------------------------------
     private fun buildExtendedTab(root: LinearLayout) {
         addCard(root, getString(R.string.qx_ext_card)) { card ->
-            addSwitchRow(
-                card,
-                title = getString(R.string.qx_ext_mode),
-                subtitle = getString(R.string.qx_ext_mode_desc),
-                checked = settings.extendedMode,
-            ) { checked ->
-                settings.extendedMode = checked
-                flashSaved()
-                renderActiveTab(preserveScroll = true)
-            }
-            addDivider(card)
+            // «Modo Extendido en Android Auto» was here too: the «Modo de Qonecta Unit» selector below covers it.
             addSwitchRow(
                 card,
                 title = getString(R.string.qu_plus_set_autosplit_title),
@@ -727,23 +823,17 @@ class QonectaSettingsFragment : Fragment() {
                 card,
                 title = getString(R.string.qy_car_photo_c10_title),
                 subtitle = getString(R.string.qy_car_photo_c10_desc),
-                checked = settings.carPhotoOnC10,
+                // Con una foto propia (#155) el C10 la enseña aunque este ajuste esté apagado: que el interruptor lo
+                // refleje, y que apagarlo devuelva el 3D (#209: no había forma de volver desde el coche).
+                checked = settings.carPhotoOnC10 || (!settings.carOwnPhotoOffOnC10 &&
+                    com.headqlink.unit.extended.CarPhotoStore.state(requireContext()).own),
             ) { checked ->
                 settings.carPhotoOnC10 = checked
+                // Apagado: vuelve el 3D aunque Companion siga mandando la foto «Mía» al conectar.
+                settings.carOwnPhotoOffOnC10 = !checked
                 flashSaved()
             }
-            addDivider(card)
-            addSegmentedRow(
-                card,
-                title = getString(R.string.qx_ext_theme),
-                subtitle = getString(R.string.qx_ext_theme_desc),
-                options = listOf(getString(R.string.qx_auto), getString(R.string.qx_dark), getString(R.string.qx_light)),
-                selectedIndex = settings.extendedThemeMode,
-            ) { idx ->
-                settings.extendedThemeMode = idx
-                com.headqlink.unit.extended.PanelTheme.syncFromSettings(requireContext(), settings)
-                flashSaved()
-            }
+            // «Tema del Panel Extendido» was here too: Personalización › Fondo has the same choice and more.
             addDivider(card)
             val curVarKey = settings.c10Variant.lowercase()
             val curVarLabel = if (curVarKey == "auto") {
@@ -1075,6 +1165,20 @@ class QonectaSettingsFragment : Fragment() {
                 settings.autoHideLeisureWhileDriving = next
                 flashSaved()
             }
+            addDivider(card)
+            card.addView(
+                pillActionButton("↻ ${getString(R.string.qu_plus_set_restore_all)}", primary = false) {
+                    settings.railHiddenTabsCsv = ""
+                    settings.railSplitButtonEnabled = true
+                    settings.autoHideLeisureWhileDriving = false
+                    settings.extendedRailColorHex = ""
+                    settings.extendedRailAccentHex = ""
+                    // The way back for a hidden bar (19/12: «soy incapaz de recuperar la barra»).
+                    settings.railAlwaysVisible = true
+                    flashSaved()
+                    renderActiveTab(preserveScroll = true)
+                },
+            )
         }
     }
 
@@ -1416,12 +1520,23 @@ class QonectaSettingsFragment : Fragment() {
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
                     })
+                    val isAutoStart = dev.address in settings.autoStartBluetoothDeviceMacs
                     infoCol.addView(TextView(requireContext()).apply {
-                        text = dev.address
+                        text = if (isAutoStart) "★ ${getString(R.string.qu_plus_set_conn_auto_on)} · ${dev.address}" else dev.address
                         textSize = 12.5f
                         typeface = Typeface.MONOSPACE
-                        setTextColor(TEXT_FAINT)
+                        setTextColor(if (isAutoStart) ACCENT else TEXT_FAINT)
                     })
+                    // Tapping the phone turns «★ Auto-start» on or off (it used to be only in the panel's settings).
+                    infoCol.isClickable = true
+                    infoCol.setOnClickListener {
+                        val next = settings.autoStartBluetoothDeviceMacs.toMutableSet()
+                        if (isAutoStart) next.remove(dev.address) else next.add(dev.address)
+                        settings.autoStartBluetoothDeviceMacs = next
+                        com.andrerinas.openheadunit.utils.Settings.syncAutoStartBtMacsToDeviceStorage(requireContext(), next)
+                        flashSaved()
+                        renderActiveTab(preserveScroll = true)
+                    }
                     row.addView(infoCol)
 
                     // 1-tap BT WPP Wake for Android Auto (explicitly passes EXTRA_MAC!)
@@ -1429,7 +1544,9 @@ class QonectaSettingsFragment : Fragment() {
                         compactBadgeButton(getString(R.string.qu_set_wake_btn), highlighted = true) {
                             settings.autoStartBluetoothDeviceName = name
                             if (dev.address !in settings.autoStartBluetoothDeviceMacs) {
-                                settings.autoStartBluetoothDeviceMacs = settings.autoStartBluetoothDeviceMacs + dev.address
+                                val next = settings.autoStartBluetoothDeviceMacs + dev.address
+                                settings.autoStartBluetoothDeviceMacs = next
+                                com.andrerinas.openheadunit.utils.Settings.syncAutoStartBtMacsToDeviceStorage(requireContext(), next)
                             }
                             ContextCompat.startForegroundService(requireContext(), Intent(requireContext(), AapService::class.java).apply {
                                 action = AapService.ACTION_NATIVE_AA_POKE
@@ -1822,9 +1939,9 @@ class QonectaSettingsFragment : Fragment() {
             // Only Android Auto audio uses these offsets (AapAudio); they used to sit in the CarPlay
             // card, where AA users never found them (LPMFF: «Spotify much quieter than the radio»).
             // Percent = 100 + offset (the dials store 5 % steps; the old /2*2 dropped odd values).
-            val mPct = (settings.mediaVolumeOffset + 100).coerceIn(0, 200)
-            val aPct = (settings.assistantVolumeOffset + 100).coerceIn(0, 200)
-            val nPct = (settings.navigationVolumeOffset + 100).coerceIn(0, 200)
+            val mPct = com.andrerinas.openheadunit.aap.AaVolumeGain.pct(settings.mediaVolumeOffset)
+            val aPct = com.andrerinas.openheadunit.aap.AaVolumeGain.pct(settings.assistantVolumeOffset)
+            val nPct = com.andrerinas.openheadunit.aap.AaVolumeGain.pct(settings.navigationVolumeOffset)
             addActionRow(
                 card,
                 title = getString(R.string.qu_set_offsets_btn),
@@ -2312,7 +2429,7 @@ class QonectaSettingsFragment : Fragment() {
                         .setPositiveButton(R.string.reset_settings) { _, _ ->
                             SettingsBackupManager.resetFromContext(requireContext())
                             flashSaved()
-                            requireActivity().recreate()
+                            restartScreen()
                         }
                         .setNegativeButton(R.string.cancel, null)
                         .show()
@@ -2909,7 +3026,7 @@ class QonectaSettingsFragment : Fragment() {
             if (!isAdded) return@launch
             if (res.isSuccess) {
                 flashSaved()
-                requireActivity().recreate()
+                restartScreen()
             } else {
                 Toast.makeText(requireContext(), R.string.diagnostic_could_not_save_the_report, Toast.LENGTH_SHORT).show()
             }
@@ -3058,6 +3175,183 @@ class QonectaSettingsFragment : Fragment() {
             .show()
     }
 
+    /** Re-reads everything; on the home screen by restarting it, in the panel without touching the projection. */
+    private fun restartScreen() {
+        if (!inPanel) {
+            requireActivity().recreate()
+            return
+        }
+        panelContext = null
+        PanelSettingsBridge.notifyChanged()
+        renderNavRail()
+        renderActiveTab(preserveScroll = true)
+        Toast.makeText(requireContext(), R.string.qu_set_applies_on_reopen, Toast.LENGTH_LONG).show()
+    }
+
+    private var pendingCertPick: ((List<Uri>) -> Unit)? = null
+
+    private val certPickLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        CarReturnPillOverlay.dismiss()
+        val cb = pendingCertPick
+        pendingCertPick = null
+        cb?.invoke(uris.orEmpty())
+    }
+
+    private val panelSectionCallbacks = object : PlusSettingsView.Callbacks {
+        override fun onRailConfigChanged() {
+            if (inPanel) PanelSettingsBridge.notifyChanged()
+        }
+
+        override fun onExtendedSettingsChanged() {
+            if (inPanel) PanelSettingsBridge.notifyChanged()
+        }
+
+        override fun onThemeChanged() {
+            if (inPanel) PanelSettingsBridge.notifyChanged()
+            // The panel's colours changed: draw this tab again with them.
+            view?.post { if (isAdded) renderActiveTab(preserveScroll = true) }
+        }
+
+        override fun onOpenAdvancedSettings() = Unit
+
+        override fun onNightPanelChanged() {
+            if (inPanel) PanelSettingsBridge.notifyChanged()
+        }
+
+        override fun onPickLeapCloudCertFiles(onResult: (List<Uri>) -> Unit) {
+            pendingCertPick = onResult
+            runCatching { certPickLauncher.launch(arrayOf("*/*")) }.onFailure { pendingCertPick = null }
+        }
+    }
+
+    /**
+     * What used to be only in the panel's own settings (Personalización, Servicios, Leapmotor Cloud, 50/50 start
+     * screen, trip card, DEMO, energy price), now here: the panel's rows, only those not already in this screen.
+     */
+    private fun addPanelSection(root: LinearLayout, title: String?, section: PlusSettingsView.Section) {
+        val ctx = requireContext()
+        PanelTheme.syncFromSettings(ctx, settings)
+        if (title != null) {
+            root.addView(TextView(ctx).apply {
+                text = title.uppercase(Locale.getDefault())
+                textSize = 13f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(ACCENT)
+                letterSpacing = 0.08f
+                setPadding(dp(6), dp(4), 0, dp(10))
+            })
+        }
+        val block = runCatching { PlusSettingsView(ctx, settings, panelSectionCallbacks, embedded = section) }
+            .onFailure { com.andrerinas.openheadunit.utils.AppLog.e("[QU-Settings] panel section $section", it) }
+            .getOrNull() ?: return
+        root.addView(block, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(18)
+        })
+    }
+
+    /** What was only in «Ajustes rápidos» (Android Auto's exit menu), which no longer exists on its own. */
+    private fun addProjectionExtrasCard(root: LinearLayout) {
+        addCard(root, getString(R.string.qu_set_card_projection_extra)) { card ->
+            val orientations = resources.getStringArray(R.array.screen_orientation)
+            addActionRow(
+                card,
+                title = getString(R.string.screen_orientation),
+                subtitle = null,
+                valueText = "${orientations.getOrElse(settings.screenOrientation.value) { "" }} ▾",
+            ) {
+                MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+                    .setTitle(R.string.change_screen_orientation)
+                    .setSingleChoiceItems(orientations, settings.screenOrientation.value) { dlg, which ->
+                        settings.screenOrientation = Settings.ScreenOrientation.fromInt(which) ?: Settings.ScreenOrientation.SYSTEM
+                        flashSaved()
+                        // Applied live: the projection re-reads it on this broadcast.
+                        requireContext().sendBroadcast(
+                            Intent(AapService.ACTION_ORIENTATION_CHANGED).setPackage(requireContext().packageName)
+                        )
+                        dlg.dismiss()
+                        renderActiveTab(preserveScroll = true)
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+            addDivider(card)
+            addSwitchRow(
+                card,
+                title = getString(R.string.hud_mirroring),
+                subtitle = getString(R.string.hud_mirroring_description),
+                checked = settings.hudMirroring,
+            ) { on ->
+                settings.hudMirroring = on
+                flashSaved(reconnectNeeded = true)
+                notifyProjection(needsViewRecreate = true)
+            }
+            addDivider(card)
+            addSwitchRow(
+                card,
+                title = getString(R.string.fake_speed_title),
+                subtitle = getString(R.string.fake_speed_description),
+                checked = settings.fakeSpeed,
+            ) { on ->
+                settings.fakeSpeed = on
+                flashSaved()
+                notifyProjection(sensorRefresh = true)
+            }
+            addDivider(card)
+            addActionRow(
+                card,
+                title = getString(R.string.export_logs),
+                subtitle = getString(R.string.export_logs_description),
+                valueText = null,
+            ) { exportLogsNow() }
+        }
+    }
+
+    private fun notifyProjection(needsViewRecreate: Boolean = false, sensorRefresh: Boolean = false) {
+        LocalBroadcastManager.getInstance(requireContext()).sendBroadcast(
+            Intent(QuickSettingsFragment.ACTION_SETTINGS_CHANGED).apply {
+                putExtra(QuickSettingsFragment.EXTRA_NEEDS_VIEW_RECREATE, needsViewRecreate)
+                putExtra(QuickSettingsFragment.EXTRA_SENSOR_REFRESH, sensorRefresh)
+            }
+        )
+    }
+
+    private fun exportLogsNow() {
+        val ctx = requireContext()
+        val level = settings.exporterLogLevel
+        if (level == LogExporter.LogLevel.SILENT) {
+            Toast.makeText(ctx, getString(R.string.failed_export_in_silent_logs), Toast.LENGTH_LONG).show()
+            return
+        }
+        if (settings.logSource == Settings.LogSource.APPLOG_FILE) {
+            if (com.andrerinas.openheadunit.utils.AppLog.isCapturing) {
+                settings.exporterCaptureEnabled = false
+                com.andrerinas.openheadunit.utils.AppLog.init(settings, ctx.applicationContext)
+            }
+        } else if (LogExporter.isCapturing) {
+            LogExporter.stopCapture()
+        }
+        val file = LogExporter.saveLogToPublicFile(ctx, level)
+        if (file != null) {
+            MaterialAlertDialogBuilder(ctx, R.style.DarkAlertDialog)
+                .setTitle(R.string.logs_exported)
+                .setMessage(getString(R.string.log_saved_to, file.absolutePath))
+                .setPositiveButton(R.string.share) { _, _ -> LogExporter.shareLogFile(ctx, file) }
+                .setNegativeButton(R.string.close, null)
+                .show()
+        } else {
+            Toast.makeText(ctx, getString(R.string.failed_export_logs), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun settingsTitle(value: String): String {
+        if (inPanel) return com.headqlink.unit.extended.InterfaceStyle.label(value)
+        if (!HomeLook.companionStyle) return value
+        val skip = LookApplier.leadingEmoji(value)
+        return if (skip in 1 until value.length) value.drop(skip) else value
+    }
+
     private fun addCard(parent: LinearLayout, sectionTitle: String, body: (LinearLayout) -> Unit) {
         val card = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
@@ -3065,7 +3359,7 @@ class QonectaSettingsFragment : Fragment() {
             background = rounded(CARD_BG, OUTLINE, radiusDp = 22, strokeDp = 1)
         }
         card.addView(TextView(requireContext()).apply {
-            text = sectionTitle.uppercase(Locale.getDefault())
+            text = settingsTitle(sectionTitle).uppercase(Locale.getDefault())
             textSize = 13f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(ACCENT)
@@ -3110,7 +3404,7 @@ class QonectaSettingsFragment : Fragment() {
             }
         }
         textCol.addView(TextView(ctx).apply {
-            text = title
+            text = settingsTitle(title)
             textSize = 16.5f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(TEXT_MAIN)
@@ -3158,7 +3452,7 @@ class QonectaSettingsFragment : Fragment() {
             setPadding(0, dp(8), 0, dp(8))
         }
         col.addView(TextView(ctx).apply {
-            text = title
+            text = settingsTitle(title)
             textSize = 16.5f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(TEXT_MAIN)
@@ -3236,7 +3530,7 @@ class QonectaSettingsFragment : Fragment() {
             }
         }
         col.addView(TextView(ctx).apply {
-            text = title
+            text = settingsTitle(title)
             textSize = 16.5f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(TEXT_MAIN)
@@ -3328,7 +3622,7 @@ class QonectaSettingsFragment : Fragment() {
     private fun rounded(fill: Int, stroke: Int, radiusDp: Int, strokeDp: Int, themedCorner: Boolean = false) = GradientDrawable().apply {
         setColor(fill)
         // A plain background gets the theme's corner from LookApplier; one inside a ripple is out of its reach.
-        cornerRadius = dp(radiusDp).toFloat().let { if (themedCorner) HomeLook.corner(it) else it }
+        cornerRadius = dp(radiusDp).toFloat().let { if (panelBrisa) it * 1.15f else if (themedCorner) HomeLook.corner(it) else it }
         if (strokeDp > 0) setStroke(dp(strokeDp), stroke)
     }
 
@@ -3340,12 +3634,30 @@ class QonectaSettingsFragment : Fragment() {
 
     /** Typeface, corners and accent of the home theme over whatever was just built (size stays the settings' own). */
     private fun applyHomeLook() {
+        if (panelBrisa) return
         view?.let { LookApplier.apply(it, scaleText = false) }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
 
+    private val panelBrisa get() = inPanel && arguments?.getBoolean(ARG_BRISA) == true
+    private val CARD_BG get() = if (panelBrisa) PanelFormat.SURFACE else 0xFF0F1722.toInt()
+    private val RAIL_BG get() = if (panelBrisa) PanelFormat.RAIL_BG else 0xFF080D14.toInt()
+    private val SURFACE_HI get() = if (panelBrisa) PanelFormat.SURFACE_HI else 0xFF15202E.toInt()
+    private val OUTLINE get() = if (panelBrisa) PanelFormat.OUTLINE else 0xFF223246.toInt()
+    private val OUTLINE_STRONG get() = if (panelBrisa) PanelFormat.EDGE else 0xFF2E4259.toInt()
+    private val DIVIDER get() = if (panelBrisa) PanelFormat.RAIL_DIVIDER else 0xFF1A2535.toInt()
+        // Follow the home screen's theme (the original turquoise unless the driver picked another).
+    private val ACCENT get() = if (panelBrisa) PanelFormat.ACCENT else LookApplier.accentNow()
+    private val ACCENT_DARK_BG get() = if (panelBrisa) PanelFormat.SURFACE_TOP else LookApplier.accentBgNow()
+    private val ON_ACCENT get() = if (panelBrisa) PanelFormat.TAB_ACTIVE_TEXT else LookApplier.onAccentNow()
+    private fun accentAlpha(alpha: Int): Int = (ACCENT and 0x00FFFFFF) or (alpha shl 24)
+    private val TEXT_MAIN get() = if (panelBrisa) PanelFormat.TEXT else 0xFFEAF2F7.toInt()
+    private val TEXT_DIM get() = if (panelBrisa) PanelFormat.DIM else 0xFF9EB3C7.toInt()
+    private val TEXT_FAINT get() = if (panelBrisa) PanelFormat.FAINT else 0xFF70859B.toInt()
+
     companion object {
+        const val ARG_BRISA = "qset_brisa"
         const val TAB_ESSENTIALS = 0
         const val TAB_CONNECTION = 1
         const val TAB_DISPLAY = 2
@@ -3353,24 +3665,19 @@ class QonectaSettingsFragment : Fragment() {
         const val TAB_ADVANCED = 4
         const val TAB_ABOUT = 5
         const val TAB_EXTENDED = 6
+        const val TAB_LOOK = 7
+        const val TAB_SERVICES = 8
+
+        /** Argument: shown inside the Extended panel (PanelSettingsHost), not on its own screen. */
+        const val ARG_IN_PANEL = "qset_in_panel"
+
+        /** The tab last open in the panel, to come back to it (the panel drops the screen when it hides it). */
+        @Volatile
+        private var lastPanelTab: Int? = null
 
         private const val KEY_ACTIVE_TAB = "qset_active_tab"
         private const val KEY_EXPERT_EXPANDED = "qset_expert_expanded"
 
-        private const val CARD_BG = 0xFF0F1722.toInt()
-        private const val RAIL_BG = 0xFF080D14.toInt()
-        private const val SURFACE_HI = 0xFF15202E.toInt()
-        private const val OUTLINE = 0xFF223246.toInt()
-        private const val OUTLINE_STRONG = 0xFF2E4259.toInt()
-        private const val DIVIDER = 0xFF1A2535.toInt()
-        // Follow the home screen's theme (the original turquoise unless the driver picked another).
-        private val ACCENT: Int get() = LookApplier.accentNow()
-        private val ACCENT_DARK_BG: Int get() = LookApplier.accentBgNow()
-        private val ON_ACCENT: Int get() = LookApplier.onAccentNow()
-        private fun accentAlpha(alpha: Int): Int = (ACCENT and 0x00FFFFFF) or (alpha shl 24)
-        private const val TEXT_MAIN = 0xFFEAF2F7.toInt()
-        private const val TEXT_DIM = 0xFF9EB3C7.toInt()
-        private const val TEXT_FAINT = 0xFF70859B.toInt()
         private const val OK_GREEN = 0xFF3AD29F.toInt()
         private const val WARNING = 0xFFFFB547.toInt()
         private const val ERROR_RED = 0xFFFF6B7A.toInt()

@@ -54,7 +54,9 @@ object CarPhotoStore {
         modelKey.ifBlank { normalize(profileFamily).ifBlank { "c10" } }
 
     /** Photo instead of the C10 3D: every model but the C10, and the C10 too if the driver prefers it or put their own. */
-    fun usePhoto(family: String, photoOnC10: Boolean, own: Boolean = false): Boolean = family != "c10" || photoOnC10 || own
+    /** [ownOffOnC10]: el conductor apagó la foto en los ajustes del coche; su foto propia ya no tapa el 3D del C10 (#209). */
+    fun usePhoto(family: String, photoOnC10: Boolean, own: Boolean = false, ownOffOnC10: Boolean = false): Boolean =
+        family != "c10" || photoOnC10 || (own && !ownOffOnC10)
 
     fun credit(family: String): String = CREDITS[family]?.let { "$it · Wikimedia Commons" } ?: ""
 

@@ -56,6 +56,8 @@ import com.andrerinas.openheadunit.utils.SystemUI
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.headqlink.unit.extended.ConnectionRingView
+import com.headqlink.unit.look.HomeLook
+import com.headqlink.unit.look.CompanionScene
 import com.shilapi.xcertplay.AirPlayPersistence
 import com.shilapi.xcertplay.CarPlayBackgroundSession
 import com.shilapi.xcertplay.CarPlayHostActivity
@@ -187,6 +189,7 @@ class HomeFragment : Fragment() {
         inflater.inflate(R.layout.fragment_home, container, false)
 
     override fun onViewCreated(view: View, state: Bundle?) {
+        requireContext().applicationContext.registerComponentCallbacks(brisaConfiguration)
         applyHomePanelScale(view)
         clearPlaceholderPhoneName()
         val resolvedProtocol = Settings.resolveInitialHomeProtocol(
@@ -562,7 +565,17 @@ class HomeFragment : Fragment() {
         }.onFailure { com.andrerinas.openheadunit.utils.AppLog.w("HomeLook: rebuild failed: ${it.message}") }
     }
 
+    private val brisaConfiguration = object : android.content.ComponentCallbacks {
+        override fun onLowMemory() = Unit
+        override fun onConfigurationChanged(config: android.content.res.Configuration) {
+            if (HomeLook.brisa) view?.let { root ->
+                root.post { if (view === root && HomeLook.brisa) refreshAll(root) }
+            }
+        }
+    }
+
     override fun onDestroyView() {
+        requireContext().applicationContext.unregisterComponentCallbacks(brisaConfiguration)
         homeCustomizer?.detach()
         homeCustomizer = null
         super.onDestroyView()
@@ -965,9 +978,10 @@ class HomeFragment : Fragment() {
         updateHeaderControls(view)
         updateProtocolTabs(view)
         updateConnectionModeButtons(view)
-        rebuildRecentDevicesRow(view)
-        refreshHeroState(view)
+        bindDevices(view)
+        bindHeroState(view)
         homeCustomizer?.afterRefresh()
+        styleBrisa(view)
     }
 
     private fun updateHeaderControls(view: View) {
@@ -996,6 +1010,7 @@ class HomeFragment : Fragment() {
                     else -> R.string.qu_mode_pill_aa_only
                 },
             )
+            if (HomeLook.brisa) isSelected = extOn
             backgroundTintList = ColorStateList.valueOf(if (extOn) ACCENT_DARK_BG else SURFACE_HI)
             strokeColor = ColorStateList.valueOf(if (extOn) ACCENT else OUTLINE_STRONG)
             setTextColor(if (extOn) ACCENT else TEXT_MAIN)
@@ -1012,6 +1027,7 @@ class HomeFragment : Fragment() {
                 compWaiting && compSt.pairedCount > 0 -> "📱 Companion (${compSt.pairedCount})"
                 else -> "📱 Companion"
             }
+            if (HomeLook.brisa) isSelected = compConnected
             backgroundTintList = ColorStateList.valueOf(if (compConnected) ACCENT_DARK_BG else SURFACE_HI)
             strokeColor = ColorStateList.valueOf(if (compConnected) OK_GREEN else if (compWaiting) ACCENT else OUTLINE_STRONG)
             setTextColor(if (compConnected) OK_GREEN else if (compWaiting) ACCENT else TEXT_MAIN)
@@ -1021,6 +1037,7 @@ class HomeFragment : Fragment() {
         val barsVisible = app.settings.fullscreenMode == Settings.FullscreenMode.NONE
         view.findViewById<MaterialButton>(R.id.car_bar_toggle_button)?.apply {
             text = getString(if (barsVisible) R.string.qu_home_bar_on else R.string.qu_home_bar_off)
+            if (HomeLook.brisa) isSelected = barsVisible
             backgroundTintList = ColorStateList.valueOf(if (barsVisible) ACCENT_DARK_BG else SURFACE_HI)
             strokeColor = ColorStateList.valueOf(if (barsVisible) ACCENT else OUTLINE_STRONG)
             setTextColor(if (barsVisible) ACCENT else TEXT_MAIN)
@@ -1028,6 +1045,7 @@ class HomeFragment : Fragment() {
 
         val otaReady = compSt.otaMessage.startsWith("✓")
         view.findViewById<MaterialButton>(R.id.home_files_button)?.apply {
+            if (HomeLook.brisa) isSelected = otaReady
             backgroundTintList = ColorStateList.valueOf(if (otaReady) ACCENT_DARK_BG else SURFACE_HI)
             strokeColor = ColorStateList.valueOf(if (otaReady) ACCENT else OUTLINE_STRONG)
         }
@@ -1039,11 +1057,13 @@ class HomeFragment : Fragment() {
         view.findViewById<MaterialButton>(R.id.cluster_toggle_button)?.apply {
             visibility = if (hasSecondaryDisplay || clusterEnabled) View.VISIBLE else View.GONE
             text = getString(if (clusterEnabled) R.string.qu_cluster_short_on else R.string.qu_cluster_short_off)
+            if (HomeLook.brisa) isSelected = clusterEnabled
             backgroundTintList = ColorStateList.valueOf(if (clusterEnabled) ACCENT_DARK_BG else SURFACE_HI)
             strokeColor = ColorStateList.valueOf(if (clusterEnabled) ACCENT else OUTLINE_STRONG)
             setTextColor(if (clusterEnabled) ACCENT else TEXT_MAIN)
         }
         homeCustomizer?.afterRefresh()
+        styleBrisa(view)
     }
 
     private fun activeAccent(): Int = if (activeProtocol == Protocol.CARPLAY) CP_ACCENT else ACCENT
@@ -1068,7 +1088,12 @@ class HomeFragment : Fragment() {
         }
 
         // Distinct visual card atmosphere for Android Auto (Mint) vs Apple CarPlay (Sapphire Blue)
-        view.findViewById<View>(R.id.hero_connection_card)?.background = GradientDrawable().apply {
+        val hero = view.findViewById<View>(R.id.hero_connection_card)
+        if (HomeLook.brisa && hero != null) {
+            com.headqlink.unit.look.BrisaHome.from(hero).scene(hero, isAa)
+        } else if (HomeLook.companionStyle && hero != null) {
+            if (hero.background !is CompanionScene) hero.background = CompanionScene(hero.context)
+        } else hero?.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(22).toFloat()
             setColor(if (isAa) HERO_AA_BG else HERO_CP_BG)
@@ -1084,6 +1109,7 @@ class HomeFragment : Fragment() {
                 "car" -> getString(R.string.qu_startup_pin_car)
                 else -> getString(R.string.qu_startup_pin_last)
             }
+            if (HomeLook.brisa) isSelected = isPinned
             backgroundTintList = ColorStateList.valueOf(if (isPinned) AMBER_BG else SURFACE_HI)
             strokeColor = ColorStateList.valueOf(if (isPinned) AMBER else OUTLINE)
             setTextColor(if (isPinned) AMBER else TEXT_DIM)
@@ -1518,7 +1544,16 @@ class HomeFragment : Fragment() {
         refreshHeroState(view)
     }
 
+    private fun styleBrisa(view: View) {
+        if (HomeLook.brisa) com.headqlink.unit.look.BrisaHome.from(view).style(view, activeProtocol != Protocol.CARPLAY)
+    }
+
     private fun refreshHeroState(view: View) {
+        bindHeroState(view)
+        styleBrisa(view)
+    }
+
+    private fun bindHeroState(view: View) {
         val pill = view.findViewById<TextView>(R.id.hero_status_pill)
         val badge = view.findViewById<TextView>(R.id.hero_transport_badge)
         val resetWifiBtn = view.findViewById<View>(R.id.hero_reset_wifi_btn)
@@ -1536,12 +1571,14 @@ class HomeFragment : Fragment() {
         val accent = activeAccent()
         resetWifiBtn?.visibility = if (choice == TransportChoice.WIFI_P2P && !manualConnectingActive) View.VISIBLE else View.GONE
         (resetWifiBtn as? MaterialButton)?.iconTint = ColorStateList.valueOf(accent)
-        ring?.accentColor = accent
+        ring?.accentColor = if (HomeLook.brisa) com.headqlink.unit.look.BrisaHome.from(view).accent else accent
         ring?.let { r ->
             // The ring sits on the home screen: its lettering and surfaces follow the home look.
             val look = com.headqlink.unit.look.HomeLook
             val fonts = com.headqlink.unit.look.QFonts
             r.neutral = look.neutral
+            r.lightCaption = HomeLook.brisa && !com.headqlink.unit.look.BrisaHome.dark(view.resources.configuration.uiMode)
+            r.garage = look.companionStyle || look.brisa
             // Once, before any resizing: the size the layout gives it is the one it was drawn for.
             if (r.designSizeDp == 0f) (r.layoutParams?.width ?: 0).takeIf { it > 0 }?.let { r.designSizeDp = it / resources.displayMetrics.density }
             r.setTypefaces(
@@ -1809,7 +1846,8 @@ class HomeFragment : Fragment() {
 
         fun styleTransportPill(btn: MaterialButton?, active: Boolean, label: String) {
             btn ?: return
-            btn.text = if (active) "●  $label" else label
+            btn.text = if (active && !HomeLook.companionStyle && !HomeLook.brisa) "●  $label" else label
+            btn.isSelected = active
             if (active) {
                 btn.backgroundTintList = ColorStateList.valueOf(darkBg)
                 btn.setTextColor(accent)
@@ -1896,6 +1934,11 @@ class HomeFragment : Fragment() {
     }
 
     private fun rebuildRecentDevicesRow(view: View) {
+        bindDevices(view)
+        styleBrisa(view)
+    }
+
+    private fun bindDevices(view: View) {
         val container = view.findViewById<LinearLayout>(R.id.recent_devices_container) ?: return
         container.removeAllViews()
         val isVertical = container.orientation == LinearLayout.VERTICAL
@@ -2053,8 +2096,8 @@ class HomeFragment : Fragment() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = (dp(18) * boost)
-                setColor(if (highlighted) cardDarkBg else CARD_BG)
-                setStroke(
+                setColor(if (HomeLook.brisa) com.headqlink.unit.look.BrisaHome.from(requireView()).device(highlighted) else if (highlighted) cardDarkBg else if (HomeLook.companionStyle) 0xFF121C25.toInt() else CARD_BG)
+                if (!HomeLook.brisa && !HomeLook.companionStyle) setStroke(
                     dp(if (highlighted) 2 else 1),
                     if (highlighted) cardAccent else OUTLINE,
                 )
@@ -2086,7 +2129,12 @@ class HomeFragment : Fragment() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = (dp(14) * boost)
             val iconHighlight = Color.argb(56, Color.red(cardAccent), Color.green(cardAccent), Color.blue(cardAccent))
-            setColor(if (highlighted) iconHighlight else 0xFF1A2534.toInt())
+            setColor(if (HomeLook.brisa) com.headqlink.unit.look.BrisaHome.from(requireView()).material else if (highlighted) iconHighlight else 0xFF1A2534.toInt())
+        }
+        val deviceIcon = if (!HomeLook.brisa) iconRes else when (iconRes) {
+            R.drawable.ic_carplay -> R.drawable.brisa_display
+            R.drawable.ic_android_auto -> R.drawable.brisa_arrow
+            else -> iconRes
         }
         val photoPx = (dp(58) * boost).roundToInt()
         val photo = com.headqlink.unit.look.DriverPhotos.circle(ctx, photoAddress, photoPx)
@@ -2102,11 +2150,12 @@ class HomeFragment : Fragment() {
                     }
                     setPadding(dp(2), dp(2), dp(2), dp(2))
                 }, android.widget.FrameLayout.LayoutParams(photoPx, photoPx))
-                if (iconRes != null) {
+                if (deviceIcon != null) {
                     val badgePx = (dp(22) * boost).roundToInt()
                     addView(ImageView(ctx).apply {
-                        setImageResource(iconRes)
-                        if (tintIcon) imageTintList = ColorStateList.valueOf(if (highlighted) cardAccent else TEXT_MAIN)
+                        setImageResource(deviceIcon)
+                        if (HomeLook.brisa) imageTintList = ColorStateList.valueOf(Color.WHITE)
+                        else if (tintIcon) imageTintList = ColorStateList.valueOf(if (highlighted) cardAccent else TEXT_MAIN)
                         scaleType = ImageView.ScaleType.CENTER_INSIDE
                         val pad = dp(3)
                         setPadding(pad, pad, pad, pad)
@@ -2118,10 +2167,12 @@ class HomeFragment : Fragment() {
                     }, android.widget.FrameLayout.LayoutParams(badgePx, badgePx, Gravity.BOTTOM or Gravity.END))
                 }
             }
-        } else if (iconRes != null) {
+        } else if (deviceIcon != null) {
             ImageView(ctx).apply {
-                setImageResource(iconRes)
-                if (tintIcon) {
+                setImageResource(deviceIcon)
+                if (HomeLook.brisa) {
+                    imageTintList = ColorStateList.valueOf(com.headqlink.unit.look.BrisaHome.from(this).accent)
+                } else if (tintIcon) {
                     imageTintList = ColorStateList.valueOf(if (highlighted) cardAccent else TEXT_MAIN)
                 }
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -2158,7 +2209,7 @@ class HomeFragment : Fragment() {
         )
         textCol.addView(
             TextView(ctx).apply {
-                text = subtitle
+                text = if (HomeLook.companionStyle || HomeLook.brisa) subtitle.drop(com.headqlink.unit.look.LookApplier.leadingEmoji(subtitle)) else subtitle
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * boost)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(if (highlighted) cardAccent else TEXT_DIM)
@@ -2362,7 +2413,7 @@ class HomeFragment : Fragment() {
             val lp = ring.layoutParams
             if (lp != null && lp.width > 0 && lp.height > 0) {
                 val ringScale = (1f + (heroBoost - 1f) * 0.72f).coerceIn(1.0f, 1.32f)
-                lp.width = (lp.width * ringScale).roundToInt()
+                lp.width = (lp.width * ringScale * if (HomeLook.companionStyle || HomeLook.brisa) 1.65f else 1f).roundToInt()
                 lp.height = (lp.height * ringScale).roundToInt()
                 ring.layoutParams = lp
             }

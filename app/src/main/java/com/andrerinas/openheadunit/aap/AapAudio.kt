@@ -36,7 +36,9 @@ internal class AapAudio(
     private val audioQueueCapacity = settings.audioQueueCapacity
     private val enableAudioSink = settings.enableAudioSink
     private val attachHwDspEqualizer = settings.attachHwDspEqualizer
-    private val playbackFocusMode = settings.effectivePlaybackFocusMode
+    // Read each time: it depends on whether this session left the music to the car's Bluetooth, known only
+    // once the services have been announced (ServiceDiscoveryResponse), after this object is built.
+    private val playbackFocusMode get() = settings.effectivePlaybackFocusMode
 
     // Single unified AudioFocusRequest slot guarded by a monotonic generation token.
     // All static, protocol, and dynamic playback focus transitions share this slot so two
@@ -360,7 +362,7 @@ internal class AapAudio(
     }
 
     private fun getMediaGain(): Float {
-        return (1.0f + (mediaVolumeOffset / 100.0f)).coerceIn(0.0f, 2.0f)
+        return AaVolumeGain.gain(mediaVolumeOffset)
     }
 
     fun shouldHonourProtocolFocusRequest(isRelease: Boolean): Boolean {
@@ -474,7 +476,7 @@ internal class AapAudio(
             Channel.ID_AU2 -> navigationVolumeOffset
             else -> 0
         }
-        val gain = (1.0f + (offset / 100.0f)).coerceIn(0.0f, 2.0f)
+        val gain = AaVolumeGain.gain(offset)
 
         // Voice and Navigation benefit from lower latency. Cap the multiplier for those channels.
         val effectiveMultiplier = if (channel == Channel.ID_AUD) {
@@ -643,9 +645,9 @@ internal class AapAudio(
     }
 
     fun updateGains() {
-        val mediaGain = (1.0f + (settings.mediaVolumeOffset / 100.0f)).coerceIn(0.0f, 2.0f)
-        val assistantGain = (1.0f + (settings.assistantVolumeOffset / 100.0f)).coerceIn(0.0f, 2.0f)
-        val navGain = (1.0f + (settings.navigationVolumeOffset / 100.0f)).coerceIn(0.0f, 2.0f)
+        val mediaGain = AaVolumeGain.gain(settings.mediaVolumeOffset)
+        val assistantGain = AaVolumeGain.gain(settings.assistantVolumeOffset)
+        val navGain = AaVolumeGain.gain(settings.navigationVolumeOffset)
 
         audioDecoder.setGain(Channel.ID_AUD, mediaGain)
         audioDecoder.setGain(Channel.ID_AU1, assistantGain)

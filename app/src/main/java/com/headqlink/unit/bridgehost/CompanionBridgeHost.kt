@@ -294,7 +294,8 @@ object CompanionBridgeHost {
         val realBtName = if (hasBtPerm) {
             runCatching { BluetoothHelper.getBluetoothAdapter(app)?.name?.trim() }.getOrNull().orEmpty()
         } else ""
-        val carName = realBtName.ifBlank { settings.vehicleDisplayName.ifBlank { "Leapmotor C10" } }
+        // Sin nombre real, «Leapmotor» a secas: con «Leapmotor C10» un B10 se presentaba como C10 y el móvil buscaba ese.
+        val carName = realBtName.ifBlank { settings.vehicleDisplayName.ifBlank { "Leapmotor" } }
         val localIps = collectLocalIpv4Addresses()
         val qrUri = CompanionQrPayload.encode(
             CompanionQrPayload.Payload(

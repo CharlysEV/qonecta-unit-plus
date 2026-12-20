@@ -74,10 +74,27 @@ class GForceMeterView(context: Context) : View(context) {
     private val chipTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
     }
+    private val finish = DialFinish()
+    private val loc = Locale.getDefault()
+    private val scales = Array(5) { String.format(loc, "%.1f", it * .2f) }
+    private val peaks = Array(4) { "" }
+    private var nowLabel = String.format(loc, "%.2f g", 0f)
+    private var peakLabel = nowLabel
+
+    private fun cacheLabels() {
+        peaks[0] = String.format(loc, "%.2f", maxBrakeG)
+        peaks[1] = String.format(loc, "%.2f", maxRightG)
+        peaks[2] = String.format(loc, "%.2f", maxAccelG)
+        peaks[3] = String.format(loc, "%.2f", maxLeftG)
+        nowLabel = String.format(loc, "%.2f g", hypot(gx, gy))
+        peakLabel = String.format(loc, "%.2f g", peakG)
+    }
+
     private val triPath = Path()
     private val tmpRect = RectF()
 
     fun updateG(lateralG: Float, longitudinalG: Float) {
+        if (trail.isNotEmpty() && gx == lateralG && gy == longitudinalG) return
         gx = lateralG.coerceIn(-1.2f, 1.2f)
         gy = longitudinalG.coerceIn(-1.2f, 1.2f)
         val mag = hypot(gx, gy)
@@ -88,6 +105,7 @@ class GForceMeterView(context: Context) : View(context) {
         if (gx > maxRightG) maxRightG = gx
         if (trail.size >= 24) trail.removeFirst()
         trail.addLast(gx to gy)
+        cacheLabels()
         invalidate()
     }
 
@@ -98,6 +116,7 @@ class GForceMeterView(context: Context) : View(context) {
         maxLeftG = 0f
         maxRightG = 0f
         trail.clear()
+        cacheLabels()
         invalidate()
     }
 
@@ -110,7 +129,6 @@ class GForceMeterView(context: Context) : View(context) {
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        val loc = Locale.getDefault()
         val compact = w < 240f * sf || h < 240f * sf
         val chipH = if (compact) 44f * sf else 56f * sf
         val radarAvailH = (h - chipH - 12f * sf).coerceAtLeast(90f * sf)
@@ -121,8 +139,7 @@ class GForceMeterView(context: Context) : View(context) {
         val scale = radius / MAX_G
 
         // Fondo circular oscuro del radar
-        fillPaint.color = 0x55080D14
-        canvas.drawCircle(cx, cy, radius, fillPaint)
+        finish.base(canvas, cx, cy, radius * 1.055f)
 
         // Anillos 0.2G, 0.4G, 0.6G, 0.8G + etiquetas en diagonal 45° (nunca solapan los ejes)
         for (i in 1..4) {
@@ -132,7 +149,7 @@ class GForceMeterView(context: Context) : View(context) {
             canvas.drawCircle(cx, cy, r, ringPaint)
             if (!compact && (i == 2 || i == 4)) {
                 val diag = r * 0.7071f
-                canvas.drawText(String.format(loc, "%.1f", gVal), cx + diag + 3f * sf, cy - diag - 2f * sf, scalePaint)
+                canvas.drawText(scales[i], cx + diag + 3f * sf, cy - diag - 2f * sf, scalePaint)
             }
         }
         canvas.drawLine(cx - radius, cy, cx + radius, cy, axisPaint)
@@ -151,10 +168,10 @@ class GForceMeterView(context: Context) : View(context) {
         }
 
         // Picos direccionales del viaje (estilo Qonecta+)
-        drawPeakMarker(canvas, cx, cy - min(maxBrakeG, MAX_G) * scale, maxBrakeG, side = 0, loc = loc, compact = compact)
-        drawPeakMarker(canvas, cx, cy + min(maxAccelG, MAX_G) * scale, maxAccelG, side = 2, loc = loc, compact = compact)
-        drawPeakMarker(canvas, cx - min(maxLeftG, MAX_G) * scale, cy, maxLeftG, side = 3, loc = loc, compact = compact)
-        drawPeakMarker(canvas, cx + min(maxRightG, MAX_G) * scale, cy, maxRightG, side = 1, loc = loc, compact = compact)
+        drawPeakMarker(canvas, cx, cy - min(maxBrakeG, MAX_G) * scale, maxBrakeG, side = 0, compact = compact)
+        drawPeakMarker(canvas, cx, cy + min(maxAccelG, MAX_G) * scale, maxAccelG, side = 2, compact = compact)
+        drawPeakMarker(canvas, cx - min(maxLeftG, MAX_G) * scale, cy, maxLeftG, side = 3, compact = compact)
+        drawPeakMarker(canvas, cx + min(maxRightG, MAX_G) * scale, cy, maxRightG, side = 1, compact = compact)
 
         // Estela cometa degradada (segmentos conectados)
         val n = trail.size
@@ -198,11 +215,12 @@ class GForceMeterView(context: Context) : View(context) {
         canvas.drawCircle(px, py, 3.0f * sf, fillPaint)
 
         // 2 fichas inferiores estilo Qonecta+: AHORA | PICO
+        finish.reflect(canvas, cx, cy)
         val chipTop = h - chipH
         val gap = 10f * sf
         val chipW = (w - gap) * 0.5f
-        drawChip(canvas, 0f, chipTop, chipW, chipH, lblNow, String.format(loc, "%.2f g", mag), PanelFormat.ACCENT)
-        drawChip(canvas, chipW + gap, chipTop, chipW, chipH, lblPeak, String.format(loc, "%.2f g", peakG), PanelFormat.AMBER)
+        drawChip(canvas, 0f, chipTop, chipW, chipH, lblNow, nowLabel, PanelFormat.ACCENT)
+        drawChip(canvas, chipW + gap, chipTop, chipW, chipH, lblPeak, peakLabel, PanelFormat.AMBER)
     }
 
     private fun drawPeakMarker(
@@ -211,7 +229,6 @@ class GForceMeterView(context: Context) : View(context) {
         y: Float,
         g: Float,
         side: Int,
-        loc: Locale,
         compact: Boolean,
     ) {
         if (g < 0.04f) return
@@ -242,8 +259,8 @@ class GForceMeterView(context: Context) : View(context) {
         triPath.close()
         fillPaint.color = PanelFormat.AMBER
         canvas.drawPath(triPath, fillPaint)
-        if (!compact && abs(g) >= 0.08f) {
-            val txt = String.format(loc, "%.2f", g)
+        if (!compact && abs(g) >= 0.32f) {
+            val txt = peaks[side]
             when (side) {
                 0 -> {
                     peakValPaint.textAlign = Paint.Align.LEFT

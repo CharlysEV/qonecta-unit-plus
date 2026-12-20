@@ -8,63 +8,14 @@
     android:clipToOutline="true"
     android:orientation="vertical"
     android:paddingStart="12dp"
-    android:paddingTop="10dp"
+    android:paddingTop="7dp"
     android:paddingEnd="12dp"
-    android:paddingBottom="12dp"
+    android:paddingBottom="8dp"
     tools:targetApi="31">
 
     <!-- Cabecera: marca (abre Mi coche) + acceso rápido coche + chip batería/refresh -->
-    <LinearLayout
-        android:id="@+id/qc_w_header"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+    <include layout="@layout/qc_widget_header" />
 
-        <LinearLayout
-            android:id="@+id/qc_w_brand"
-            android:layout_width="0dp"
-            android:layout_height="30dp"
-            android:layout_weight="1"
-            android:background="@drawable/qc_w_press"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/qc_logo" />
-
-            <TextView
-                android:id="@+id/qc_w_brand_text"
-                style="@style/QC.Widget.Label"
-                android:layout_marginStart="6dp"
-                android:text="Qonecta Companion"
-                android:textColor="@color/qc_text_dim"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <ImageView
-            android:id="@+id/qc_w_open_car"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/qc_w_cycle_bg"
-            android:contentDescription="Mi coche"
-            android:padding="5dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/qc_ln_car"
-            android:tint="@color/qc_accent" />
-
-        <TextView
-            android:id="@+id/qc_w_battery_chip"
-            style="@style/QC.Widget.Chip"
-            android:text="C10" />
-    </LinearLayout>
-
-    <!-- Centro: botón grande de conexión + estado + batería / temperatura HV -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -78,7 +29,7 @@
             android:layout_height="wrap_content"
             android:background="@drawable/qc_w_press"
             android:gravity="center"
-            android:minWidth="80dp"
+            android:minWidth="64dp"
             android:orientation="vertical"
             android:paddingStart="4dp"
             android:paddingTop="2dp"
@@ -92,15 +43,17 @@
                 android:layout_weight="1"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
-                android:maxWidth="84dp"
-                android:maxHeight="84dp"
+                android:maxWidth="44dp"
+                android:maxHeight="44dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/qc_w_power_off" />
 
             <TextView
                 android:id="@+id/qc_w_action"
                 style="@style/QC.Widget.Label"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="1dp"
+                android:textSize="10sp"
+                android:letterSpacing="0.04"
                 android:text="CONECTAR"
                 android:textColor="@color/qc_accent" />
         </LinearLayout>
@@ -108,23 +61,26 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/qc_w_title"
+                android:textSize="14sp"
                 style="@style/QC.Widget.Title"
                 android:maxLines="2"
                 android:text="En espera" />
 
             <TextView
                 android:id="@+id/qc_w_detail"
+                android:textSize="11sp"
                 style="@style/QC.Widget.Detail"
                 android:text="Toca para conectar" />
 
             <TextView
                 android:id="@+id/qc_w_extra"
+                android:textSize="11sp"
                 style="@style/QC.Widget.Detail"
                 android:layout_marginTop="2dp"
                 android:maxLines="1"
@@ -137,7 +93,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="36dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         android:background="@drawable/qc_w_seg_track"
         android:orientation="horizontal"
         android:padding="3dp">
@@ -165,7 +121,7 @@
         android:id="@+id/qc_w_car"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -178,12 +134,12 @@
             android:maxLines="1"
             android:text="Coche · Listo"
             android:textColor="@color/qc_text_dim"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <LinearLayout
             android:id="@+id/qc_w_car_row"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="52dp"
             android:layout_marginTop="4dp"
             android:orientation="horizontal">
 
@@ -191,8 +147,8 @@
                 android:id="@+id/qc_w_car_lock"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:background="@drawable/qc_w_seg_off"
                 android:gravity="center"
@@ -235,8 +191,8 @@
                 android:id="@+id/qc_w_car_unlock"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:background="@drawable/qc_w_seg_off"
                 android:gravity="center"
@@ -279,8 +235,8 @@
                 android:id="@+id/qc_w_car_trunk"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:background="@drawable/qc_w_seg_off"
                 android:gravity="center"
@@ -314,8 +270,8 @@
                 android:id="@+id/qc_w_car_climate"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:background="@drawable/qc_w_seg_off"
                 android:gravity="center"
@@ -350,8 +306,8 @@
                 android:id="@+id/qc_w_car_find"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:background="@drawable/qc_w_seg_off"
                 android:gravity="center"
@@ -386,8 +342,8 @@
                 android:id="@+id/qc_w_car_cable"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:background="@drawable/qc_w_seg_off"
                 android:gravity="center"
@@ -423,8 +379,8 @@
                 android:id="@+id/qc_w_car_voice"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:background="@drawable/qc_w_seg_on"
                 android:gravity="center"

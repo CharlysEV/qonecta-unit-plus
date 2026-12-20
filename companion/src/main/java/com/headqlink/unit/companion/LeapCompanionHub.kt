@@ -413,11 +413,12 @@ object LeapCompanionHub {
     /** Aviso honesto: esta pestaña aún enseña datos de ejemplo, no los de tu coche. */
     private fun sampleBanner(ctx: Context, what: String) = TextView(ctx).apply {
         val prefix = tr("⚠️ Datos de ejemplo", "⚠️ Sample preview", "⚠️ Vorschau-Daten", "⚠️ Anteprima di esempio", "⚠️ Dados de demonstração")
-        text = "$prefix · $what"
+        text = prefix.removePrefix("⚠️ ") + "  ·  " + what.replace("⚙️ ", "")
         setTextColor(WARN)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        background = rounded(ctx, 0x1FFFB547, dp(ctx, 12), WARN)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setLineSpacing(0f, 1.12f)
+        background = rounded(ctx, 0x1FFFB547, dp(ctx, 12))
         setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(ctx, 8) }
     }
@@ -847,8 +848,9 @@ object LeapCompanionHub {
         val hero = LookViews.hero(
             activity,
             tabTitle + " · " + tr("30 días", "30 days", "30 Tage", "30 giorni", "30 dias", "30 天"),
+            artwork = if (section == ENERGY_ONLY) R.drawable.qc_energy else R.drawable.qc_trips,
         )
-        if (hero != null) root.addView(hero.view) else root.addView(text(activity, tabTitle, 25f, TEXT, bold = true))
+        root.addView(hero.view)
 
         val prefs = activity.getSharedPreferences("companion_vehicle_state", Context.MODE_PRIVATE)
         val pricing = loadEnergyPricing(activity)
@@ -1001,19 +1003,7 @@ object LeapCompanionHub {
             }
         }
 
-        if (realTrips.isEmpty() && hiddenTripsCount == 0) {
-            root.addView(
-                sampleBanner(
-                    activity,
-                    tr(
-                        "Conecta el móvil a Qonecta Unit en el coche para sincronizar tus viajes reales",
-                        "Connect your phone to Qonecta Unit in the car to sync your real trips",
-                        "Verbinde dein Smartphone mit Qonecta Unit im Fahrzeug, um deine echten Fahrten zu synchronisieren",
-                        "Liga o telemóvel ao Qonecta Unit no carro para sincronizar as tuas viagens reais",
-                    ),
-                )
-            )
-        } else {
+        if (section != ENERGY_ONLY && (realTrips.isNotEmpty() || hiddenTripsCount > 0)) {
             root.addView(text(
                 activity,
                 tr(
@@ -1034,7 +1024,7 @@ object LeapCompanionHub {
         val meanKwh100 = if (totalKm >= 0.2) (totalKwh / totalKm) * 100.0 else 0.0
         val petrolSavedEur = (totalKm * (6.5 / 100.0) * pricing.gasolineEurLiter - totalCostEur).coerceAtLeast(0.0)
         val dieselSavedEur = (totalKm * (5.6 / 100.0) * pricing.dieselEurLiter - totalCostEur).coerceAtLeast(0.0)
-        if (hero != null) {
+        run {
             if (section == ENERGY_ONLY) {
                 val m = ChargeSessionJournal.summarizeLastDays(ChargeSessionJournal.loadSessions(activity), System.currentTimeMillis(), 30)
                 if (m.sessions == 0) {
@@ -1073,7 +1063,7 @@ object LeapCompanionHub {
         )
 
         // Tarjeta 30 días con gráfica de barras en Canvas + comparativa Gasolina y Diésel
-        tripsRoot.addView(card(activity).apply {
+        if (realTrips.isNotEmpty()) tripsRoot.addView(card(activity).apply {
             addView(text(
                 activity,
                 tr(
@@ -1152,7 +1142,7 @@ object LeapCompanionHub {
                 bold = true,
             ).apply { setPadding(0, 0, 0, dp(activity, 6)) })
 
-            addView(
+            if (daily30Kms.any { it > 0f }) addView(
                 CompanionThirtyDayChartView(activity, daily30Kms),
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 110)),
             )
@@ -1380,51 +1370,10 @@ object LeapCompanionHub {
 
     fun buildHomeTab(activity: Activity, root: LinearLayout, onRefresh: () -> Unit) {
         val st = CompanionVehicleState.current
-        val head = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val titleCol = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        titleCol.addView(
-            text(
-                activity,
-                tr("Casa · Home Assistant", "Home · Home Assistant", "Zuhause · Home Assistant", "Casa · Home Assistant", "Casa · Home Assistant"),
-                25f,
-                TEXT,
-                bold = true,
-            )
-        )
-        titleCol.addView(text(
-            activity,
-            if (st.haUrl.isNotBlank() && haError.isNotBlank() && liveHaEntities.isEmpty()) {
-                tr("● Sin conexión con", "● Can't reach", "● Keine Verbindung zu", "● Nessuna connessione a", "● Sem ligação a") + " ${st.haUrl}"
-            } else if (st.haUrl.isNotBlank() && liveHaEntities.isEmpty()) {
-                "● ${st.haUrl}"
-            } else if (st.haUrl.isNotBlank()) {
-                tr("● Conectado a ${st.haUrl}", "● Connected to ${st.haUrl}", "● Verbunden mit ${st.haUrl}", "● Connesso a ${st.haUrl}", "● Ligado a ${st.haUrl}")
-            } else {
-                tr(
-                    "● Domótica inteligente sincronizada con la llegada del C10",
-                    "● Smart home synced with your C10's arrival",
-                    "● Smart Home synchronisiert mit der Ankunft deines C10",
-                    "● Domótica inteligente sincronizada com a chegada do C10",
-                )
-            },
-            13f,
-            when {
-                st.haUrl.isBlank() -> ACCENT
-                haError.isNotBlank() && liveHaEntities.isEmpty() -> WARN
-                liveHaEntities.isEmpty() -> DIM
-                else -> OK
-            },
-        ))
-        head.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(pill(activity, tr("⚙️ Servidor HA", "⚙️ HA Server", "⚙️ HA-Server", "⚙️ Server HA", "⚙️ Servidor HA"), primary = st.haUrl.isBlank()) {
-            showHomeAssistantDialog(activity, onRefresh)
-        })
         val homeHero = LookViews.hero(
             activity,
             tr("Casa · Home Assistant", "Home · Home Assistant", "Zuhause · Home Assistant", "Casa · Home Assistant", "Casa · Home Assistant"),
+            artwork = R.drawable.qc_home,
             headline = when {
                 st.haUrl.isBlank() -> tr("Sin configurar", "Not set up", "Nicht eingerichtet", "Non configurata", "Por configurar", "未设置")
                 haError.isNotBlank() && liveHaEntities.isEmpty() -> tr("Sin conexión", "No connection", "Keine Verbindung", "Nessuna connessione", "Sem ligação", "无连接")
@@ -1442,10 +1391,10 @@ object LeapCompanionHub {
             } else {
                 st.haUrl
             },
-            actionLabel = tr("Servidor", "Server", "Server", "Server", "Servidor", "服务器"),
+            actionLabel = tr("Servidor HA", "HA Server", "HA-Server", "Server HA", "Servidor HA", "服务器"),
             onAction = { showHomeAssistantDialog(activity, onRefresh) },
         )
-        root.addView(homeHero?.view ?: head)
+        root.addView(homeHero.view)
         val haConfigured = st.haUrl.startsWith("http") && st.haToken.isNotBlank()
         if (haConfigured) {
             val haActions = LinearLayout(activity).apply {
@@ -1488,7 +1437,11 @@ object LeapCompanionHub {
                         val entRow = LinearLayout(activity).apply {
                             orientation = LinearLayout.HORIZONTAL
                             gravity = Gravity.CENTER_VERTICAL
-                            background = rounded(activity, if (isOn) 0x1E00E5C7 else BG, dp(activity, 14), if (isOn) ACCENT else OUTLINE)
+                            background = rounded(activity, when {
+                                !isOn -> BG
+                                CompanionLook.isBrisa -> CompanionLook.c.accentSoft
+                                else -> 0x1E00E5C7
+                            }, dp(activity, 14), if (isOn) ACCENT else OUTLINE)
                             setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
                             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                                 bottomMargin = dp(activity, 6)
@@ -1585,11 +1538,19 @@ object LeapCompanionHub {
                     val (key, title, sub) = items[idx]
                     val tile = LinearLayout(activity).apply {
                         orientation = LinearLayout.VERTICAL
-                        background = rounded(activity, BG, dp(activity, 16), OUTLINE)
-                        setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12))
-                        alpha = 0.6f
+                        background = rounded(activity, SURFACE_TOP, dp(activity, 18))
+                        setPadding(dp(activity, 14), dp(activity, 14), dp(activity, 14), dp(activity, 14))
                     }
-                    tile.addView(text(activity, title, 15.5f, TEXT, bold = true))
+                    val kind = when (key) {
+                        "garage_door" -> NavIcon.Kind.CAR
+                        "wallbox_charger" -> NavIcon.Kind.PLUG
+                        "home_climate" -> NavIcon.Kind.SNOW
+                        else -> NavIcon.Kind.POWER
+                    }
+                    tile.addView(text(activity, title.dropWhile { !it.isLetterOrDigit() }, 15f, TEXT, bold = true).apply {
+                        setCompoundDrawablesWithIntrinsicBounds(null,NavIcon(kind,ACCENT,dp(activity,25)),null,null)
+                        compoundDrawablePadding=dp(activity,12)
+                    })
                     tile.addView(text(activity, sub, 12f, DIM).apply {
                         setPadding(0, dp(activity, 4), 0, 0)
                     })
@@ -1657,21 +1618,22 @@ object LeapCompanionHub {
             ?: cd?.socPct?.takeUnless { it.isNaN() }?.roundToInt()
             ?: st.socPct.takeIf { it in 0..100 }
         val liveRange = unit?.rangeKm?.takeUnless { it.isNaN() }?.let { CompanionUnits.distText(it) }
-            ?: cd?.rangeKm?.takeUnless { it.isNaN() }?.roundToInt()
-            ?: st.rangeKm.takeIf { it >= 0 }
+            ?: cd?.rangeKm?.takeUnless { it.isNaN() }?.let { CompanionUnits.distText(it) }
+            ?: st.rangeKm.takeIf { it >= 0 }?.let { CompanionUnits.distText(it.toDouble()) }
         val bridgeConnected = BridgeState.current.phase == BridgeState.Phase.CONNECTED
 
         val routeTitle = tr("Planificador de Ruta EV", "EV Route Planner", "EV-Routenplaner", "Pianificatore di percorsi EV", "Planeador de Rota EV")
         val routeHero = LookViews.hero(
             activity,
             routeTitle,
+            artwork = R.drawable.qc_route,
             headline = if (liveSoc != null && liveRange != null) {
                 "$liveSoc % · $liveRange"
             } else {
                 tr("¿A dónde vamos?", "Where to?", "Wohin geht's?", "Dove andiamo?", "Para onde vamos?", "去哪里？")
             },
         )
-        root.addView(routeHero?.view ?: text(activity, routeTitle, 25f, TEXT, bold = true))
+        root.addView(routeHero.view)
         val statusSummary = when {
             liveSoc != null && liveRange != null -> tr(
                 "🟢 Batería real del C10: $liveSoc% ($liveRange) · Envía cualquier destino al planificador EV del coche o ábrelo en Google Maps.",
@@ -2365,6 +2327,7 @@ object LeapCompanionHub {
     private class CompanionThirtyDayChartView(
         context: Context,
         private val kms: FloatArray,
+        private val unit: String = CompanionUnits.distUnit,
     ) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rect = RectF()
@@ -2374,23 +2337,33 @@ object LeapCompanionHub {
             val w = width.toFloat()
             val h = height.toFloat()
             if (w <= 0f || h <= 0f) return
-            val maxKm = (kms.maxOrNull() ?: 20f).coerceAtLeast(20f)
+            val scale = resources.displayMetrics.density
+            val maxKm = (kms.maxOrNull() ?: 1f).coerceAtLeast(.1f)
+            val maxLabel = if (unit == "kWh") String.format(Locale.getDefault(),"%.1f kWh",maxKm)
+                else CompanionUnits.distText(maxKm.toDouble(),1)
+            paint.shader = null
+            paint.color = DIM
+            paint.textSize = 11f*scale
+            paint.textAlign = Paint.Align.LEFT
+            canvas.drawText(maxLabel,0f,13*scale,paint)
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(tr("Hoy","Today","Heute","Oggi","Hoje","今天"),w,13*scale,paint)
+            val bottom = h-9*scale
+            val base = if (CompanionLook.isBrisa) androidx.core.graphics.ColorUtils.blendARGB(
+                ACCENT, SURFACE, .26f
+            ) else CompanionLook.c.ok
+            val gradient = LinearGradient(0f, 20*scale, 0f, bottom, ACCENT, base, Shader.TileMode.CLAMP)
             val n = kms.size
             val step = w / n
             val barW = (step * 0.62f).coerceAtLeast(4f)
             for (i in 0 until n) {
                 val km = kms[i]
-                val ratio = if (km <= 0.1f) 0.05f else (km / maxKm).coerceIn(0.10f, 1f)
-                val bh = ratio * (h - 22f)
+                val ratio = (km/maxKm).coerceIn(0f,1f)
+                val bh = (ratio*(bottom-20*scale)).coerceAtLeast(2*scale)
                 val bx = i * step + (step - barW) * 0.5f
-                val by = h - 16f - bh
-                paint.color = when {
-                    km <= 0.1f -> OUTLINE
-                    i == n - 1 -> OK
-                    km > 90f -> WARN
-                    else -> ACCENT
-                }
-                rect.set(bx, by, bx + barW, h - 16f)
+                paint.shader = if (km > 0) gradient else null
+                paint.color = OUTLINE
+                rect.set(bx, bottom-bh, bx + barW, bottom)
                 canvas.drawRoundRect(rect, 4f, 4f, paint)
             }
         }
@@ -2882,10 +2855,10 @@ object LeapCompanionHub {
     private fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
     private fun text(ctx: Context, s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
-        text = CompanionUnits.cur(s)
+        text = LookViews.caption(CompanionUnits.cur(s))
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
     private fun rounded(ctx: Context, fill: Int, radius: Int, stroke: Int = Color.TRANSPARENT) = GradientDrawable().apply {
@@ -2896,7 +2869,7 @@ object LeapCompanionHub {
 
     private fun card(ctx: Context) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(ctx, SURFACE, dp(ctx, 20), OUTLINE)
+        background = LookViews.panel(ctx)
         setPadding(dp(ctx, 18), dp(ctx, 16), dp(ctx, 18), dp(ctx, 16))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(ctx, 12)
@@ -2910,16 +2883,17 @@ object LeapCompanionHub {
         amber: Boolean = false,
         onClick: () -> Unit,
     ) = TextView(ctx).apply {
-        text = CompanionUnits.cur(label)
+        text = LookViews.caption(CompanionUnits.cur(label))
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(if (primary || amber) ON_ACCENT else TEXT)
         background = when {
-            amber -> rounded(ctx, WARN, dp(ctx, 24))
-            primary -> rounded(ctx, ACCENT, dp(ctx, 24))
-            else -> rounded(ctx, SURFACE_TOP, dp(ctx, 24), OUTLINE)
+            amber -> rounded(ctx, WARN, dp(ctx, 15))
+            primary -> rounded(ctx, ACCENT, dp(ctx, 15))
+            else -> rounded(ctx, SURFACE_TOP, dp(ctx, 15))
         }
+        applyActionFeedback()
         setPadding(dp(ctx, 10), dp(ctx, 9), dp(ctx, 10), dp(ctx, 9))
         isClickable = true
         setOnClickListener { onClick() }
@@ -2927,9 +2901,9 @@ object LeapCompanionHub {
 
     private fun miniStatBox(ctx: Context, title: String, value: String, sub: String, color: Int) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(ctx, BG, dp(ctx, 14), OUTLINE)
-        setPadding(dp(ctx, 10), dp(ctx, 8), dp(ctx, 10), dp(ctx, 8))
-        addView(text(ctx, title, 10.5f, FAINT, bold = true))
+        background = rounded(ctx, SURFACE_TOP, dp(ctx, 14))
+        setPadding(dp(ctx, 9), dp(ctx, 12), dp(ctx, 9), dp(ctx, 12))
+        addView(text(ctx, title, 10.5f, DIM, bold = true))
         addView(text(ctx, value, 18.5f, color, bold = true).apply { setPadding(0, dp(ctx, 2), 0, dp(ctx, 2)) })
         addView(text(ctx, sub, 11.5f, DIM))
     }
@@ -3000,7 +2974,19 @@ object LeapCompanionHub {
                 ),
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
-            addView(kpiRow)
+            if (monthly.sessions > 0) {
+                addView(kpiRow)
+                val daily = FloatArray(30)
+                val now = System.currentTimeMillis()
+                sessions.forEach { session ->
+                    val age = now - session.endMs
+                    if (age in 0L until 30L * 86_400_000L && session.addedKwh.isFinite() && session.addedKwh > 0) {
+                        daily[29 - (age / 86_400_000L).toInt()] += session.addedKwh.toFloat()
+                    }
+                }
+                if (daily.any { it > 0f }) addView(CompanionThirtyDayChartView(activity, daily, "kWh"),
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 108)))
+            }
 
             if (sessions.isEmpty()) {
                 addView(
@@ -3069,6 +3055,7 @@ object LeapCompanionHub {
                 pill(
                     activity,
                     tr("+ Añadir carga manual", "+ Add manual charge", "+ Ladung manuell erfassen", "+ Aggiungi ricarica manuale", "+ Adicionar carga manual"),
+                    primary = true,
                 ) {
                     showManualChargeDialog(activity, spec, pricing, onRefresh)
                 },

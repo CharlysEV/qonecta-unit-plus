@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -187,13 +189,16 @@ class PlusWebView(
 
         // #109: bigger letters on the page (ABRP's cards); the page's own zoom only enlarges its map.
         textZoomBtn = pillBtn(WebTextZoom.label(textZoom), accent = textZoom != 100) {
-            textZoom = WebTextZoom.next(textZoom)
-            prefs.edit().putInt(KEY_TEXT_ZOOM, textZoom).apply()
-            webView?.settings?.textZoom = textZoom
-            alt?.setTextZoom(textZoom)
+            val next = WebTextZoom.next(textZoom)
+            // #207: on a page it is that site's size; on the shortcuts screen, the size for every other site.
+            val page = currentPageUrl()
+            if (page != null) {
+                rememberSite(page, textZoom = next)
+            } else {
+                prefs.edit().putInt(KEY_TEXT_ZOOM, next).apply()
+            }
+            setTextZoomNow(next)
             if (useAlt && !showingHome) alt?.reload()
-            textZoomBtn.text = WebTextZoom.label(textZoom)
-            stylePill(textZoomBtn, textZoom != 100)
         }
         toolbar.addView(textZoomBtn, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = u(6) })
 
@@ -407,7 +412,12 @@ class PlusWebView(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(u(14), u(14), u(14), u(14))
             isClickable = true
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(tile.c1, tile.c2)).apply {
+            background = if (PanelLook.interfaceStyle) GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(PanelLook.blend(PanelFormat.SURFACE, tile.c1, .16f), PanelFormat.SURFACE)
+            ).apply {
+                cornerRadius = PanelLook.corner(u(20).toFloat())
+            } else GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(tile.c1, tile.c2)).apply {
                 cornerRadius = PanelLook.corner(u(18).toFloat())
                 setStroke(u(1).coerceAtLeast(1), 0x44FFFFFF)
             }
@@ -417,7 +427,16 @@ class PlusWebView(
         card.addView(
             TextView(context).apply {
                 text = tile.title
-                setTextColor(0xFFFFFFFF.toInt())
+                if (PanelLook.interfaceStyle) {
+                    val mark = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(tile.c1)
+                        setBounds(0, 0, u(11), u(11))
+                    }
+                    setCompoundDrawablesRelative(mark, null, null, null)
+                    compoundDrawablePadding = u(9)
+                }
+                setTextColor(if (PanelLook.interfaceStyle) PanelFormat.TEXT else 0xFFFFFFFF.toInt())
                 setScaledTextSize(sf, 17.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
                 maxLines = 1
@@ -427,9 +446,9 @@ class PlusWebView(
         card.addView(
             TextView(context).apply {
                 text = tile.subtitle
-                setTextColor(0xDDFFFFFF.toInt())
+                setTextColor(if (PanelLook.interfaceStyle) PanelFormat.DIM else 0xDDFFFFFF.toInt())
                 setScaledTextSize(sf, 13.5f)
-                maxLines = 1
+                maxLines = if (PanelLook.interfaceStyle) 2 else 1
                 ellipsize = TextUtils.TruncateAt.END
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(4) },
@@ -645,7 +664,7 @@ class PlusWebView(
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                     if (this@PlusWebView.settings.webAdBlockEnabled && PlusAdBlocker.isBlockedUrl(request?.url?.toString())) {
                         val n = blockedCount.incrementAndGet()
-                        post { if (!destroyed) adBlockPill.text = "🛡 $n" }
+                        post { if (!destroyed) adBlockPill.text = InterfaceStyle.label("🛡 $n") }
                         return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                     }
                     return super.shouldInterceptRequest(view, request)
@@ -676,8 +695,39 @@ class PlusWebView(
         return w
     }
 
+    /** The page on screen (null on the shortcuts screen). */
+    private fun currentPageUrl(): String? =
+        if (showingHome) null else urlInput.text?.toString()?.takeIf { it.startsWith("http") }
+
+    private fun setTextZoomNow(z: Int) {
+        textZoom = z
+        webView?.settings?.textZoom = z
+        alt?.setTextZoom(z)
+        textZoomBtn.text = WebTextZoom.label(z)
+        stylePill(textZoomBtn, z != 100)
+    }
+
+    private fun rememberSite(url: String, textZoom: Int? = null, alt: Boolean? = null) {
+        val map = WebSiteMemory.remember(WebSiteMemory.parse(prefs.getString(KEY_SITE_MEMORY, null)), url, textZoom, alt)
+        prefs.edit().putString(KEY_SITE_MEMORY, WebSiteMemory.toJson(map)).apply()
+        AppLog.i("PlusWeb: remembered for ${WebSiteMemory.siteOf(url)}: zoom=${textZoom ?: "-"} firefox=${alt ?: "-"}")
+    }
+
+    /** #207: the letter size and engine this site was last used with, or the general ones. */
+    private fun applySiteChoices(url: String) {
+        val (zoom, wantAlt) = WebSiteMemory.resolve(
+            WebSiteMemory.parse(prefs.getString(KEY_SITE_MEMORY, null)),
+            url,
+            WebTextZoom.valid(prefs.getInt(KEY_TEXT_ZOOM, 100)),
+            prefs.getBoolean(KEY_ALT_ENGINE, false),
+        )
+        if (zoom != textZoom) setTextZoomNow(zoom)
+        if (altFactory != null && wantAlt != useAlt) setEngine(wantAlt)
+    }
+
     private fun openUrl(url: String) {
         if (destroyed) return
+        applySiteChoices(url)
         showingHome = false
         PanelMediaFocus.set(PLAYER, true)
         homeGridScroll.visibility = View.GONE
@@ -711,6 +761,13 @@ class PlusWebView(
 
     private fun showHome() {
         exitFullscreen()
+        // Back on the shortcuts: the general size and engine again (a site's own ones were only for it).
+        if (::textZoomBtn.isInitialized) {
+            val z = WebTextZoom.valid(prefs.getInt(KEY_TEXT_ZOOM, 100))
+            if (z != textZoom) setTextZoomNow(z)
+            val a = prefs.getBoolean(KEY_ALT_ENGINE, false)
+            if (altFactory != null && a != useAlt) setEngine(a)
+        }
         refreshContinueCard()
         showingHome = true
         PanelMediaFocus.set(PLAYER, false)
@@ -836,9 +893,20 @@ class PlusWebView(
     private fun switchEngine(toAlt: Boolean) {
         if (altFactory == null || useAlt == toAlt) return
         exitFullscreen()
-        val current = if (showingHome) null else urlInput.text?.toString()?.takeIf { it.startsWith("http") }
+        val current = currentPageUrl()
+        // #207: on a page it is that site's engine; on the shortcuts screen, the engine for every other site.
+        if (current != null) {
+            rememberSite(current, alt = toAlt)
+        } else {
+            prefs.edit().putBoolean(KEY_ALT_ENGINE, toAlt).apply()
+        }
+        setEngine(toAlt)
+        if (current != null) openUrl(current)
+    }
+
+    private fun setEngine(toAlt: Boolean) {
+        val altFactory = altFactory ?: return
         useAlt = toAlt
-        prefs.edit().putBoolean(KEY_ALT_ENGINE, toAlt).apply()
         engineBtn?.let { stylePill(it, toAlt) }
         // The car's blocker and YouTube quality only act on the WebView.
         adBlockPill.alpha = if (toAlt) 0.35f else 1f
@@ -852,7 +920,6 @@ class PlusWebView(
                 runCatching { e.destroy() }
             }
         }
-        if (current != null) openUrl(current)
     }
 
     private fun removeCustomVideo(notifyPage: Boolean) {
@@ -896,12 +963,16 @@ class PlusWebView(
     private fun updateAdBlockPill() {
         val on = settings.webAdBlockEnabled
         val n = blockedCount.get()
-        adBlockPill.text = if (on) (if (n > 0) "🛡 $n" else "🛡 ON") else "🛡 OFF"
+        adBlockPill.text = InterfaceStyle.label(if (on) (if (n > 0) "🛡 $n" else "🛡 ON") else "🛡 OFF")
+        if (PanelLook.interfaceStyle) InterfaceStyle.leading(adBlockPill, "shield", u(16), adBlockPill.currentTextColor)
         stylePill(adBlockPill, on)
     }
 
     private fun navBtn(label: String, onClick: () -> Unit): TextView = TextView(context).apply {
-        text = label
+        if (PanelLook.interfaceStyle && label == "🏠") {
+            InterfaceStyle.symbol(this, "home", u(20), PanelFormat.TEXT, context.getString(R.string.core_app_name))
+            setPadding(u(9), 0, u(9), 0)
+        } else text = label
         setTextColor(PanelFormat.TEXT)
         setScaledTextSize(sf, 17f)
         gravity = Gravity.CENTER
@@ -916,7 +987,7 @@ class PlusWebView(
     }
 
     private fun pillBtn(label: String, accent: Boolean, onClick: () -> Unit): TextView = TextView(context).apply {
-        text = label
+        text = InterfaceStyle.label(label)
         setScaledTextSize(sf, 14f)
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
         setPadding(u(12), u(8), u(12), u(8))
@@ -927,6 +998,12 @@ class PlusWebView(
 
     private fun stylePill(tv: TextView, accent: Boolean) {
         tv.setTextColor(if (accent) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
+        if (PanelLook.interfaceStyle && tv.text.toString() == "🖥") {
+            InterfaceStyle.symbol(tv, "screen", u(18), tv.currentTextColor, "🖥")
+        }
+        if (PanelLook.interfaceStyle && tv.compoundDrawablesRelative[0] != null) {
+            tv.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(tv.currentTextColor)
+        }
         tv.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = PanelLook.corner(u(16).toFloat())
@@ -957,5 +1034,6 @@ class PlusWebView(
         const val KEY_YT_QUALITY = "yt_quality"
         const val KEY_TEXT_ZOOM = "text_zoom"
         const val KEY_ALT_ENGINE = "alt_engine"
+        const val KEY_SITE_MEMORY = "site_memory"
     }
 }

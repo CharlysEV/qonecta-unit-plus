@@ -38,16 +38,16 @@ import kotlin.math.roundToInt
 class CompanionGamepadActivity : Activity() {
 
     private companion object {
-        const val BG = 0xFF0A0E14.toInt()
-        const val SURFACE = 0xFF121821.toInt()
-        const val SURFACE_HI = 0xFF1A2433.toInt()
-        const val OUTLINE = 0xFF28364A.toInt()
-        const val ACCENT = 0xFF00E5C7.toInt()
-        const val ON_ACCENT = 0xFF03201B.toInt()
-        const val TEXT = 0xFFEAF2F7.toInt()
-        const val DIM = 0xFF9EB0C2.toInt()
-        const val OK = 0xFF4CFF9F.toInt()
-        const val WARN = 0xFFFFB547.toInt()
+        val BG: Int get() = CompanionLook.c.bg
+        val SURFACE: Int get() = CompanionLook.c.surface
+        val SURFACE_HI: Int get() = CompanionLook.c.surfaceTop
+        val OUTLINE: Int get() = CompanionLook.c.outline
+        val ACCENT: Int get() = CompanionLook.c.accent
+        val ON_ACCENT: Int get() = CompanionLook.c.onAccent
+        val TEXT: Int get() = CompanionLook.c.text
+        val DIM: Int get() = CompanionLook.c.dim
+        val OK: Int get() = CompanionLook.c.ok
+        val WARN: Int get() = CompanionLook.c.warn
 
         // Mismos índices ordinales exactos que RetroPad.Btn (0..15)
         const val BIT_UP = 1 shl 0
@@ -112,7 +112,9 @@ class CompanionGamepadActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CompanionLook.applyTheme(this)
         super.onCreate(savedInstanceState)
+        CompanionLook.applyBars(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val dp = resources.displayMetrics.density
@@ -131,7 +133,7 @@ class CompanionGamepadActivity : Activity() {
         }
         connStatusTv = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(u(10), u(5), u(10), u(5))
         }
         topBar.addView(connStatusTv, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
@@ -140,7 +142,7 @@ class CompanionGamepadActivity : Activity() {
 
         physicalBadgeTv = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(DIM)
             setPadding(u(10), u(5), u(10), u(5))
             background = roundBg(SURFACE_HI, u(14), OUTLINE)
@@ -151,7 +153,7 @@ class CompanionGamepadActivity : Activity() {
 
         playerToggleBtn = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(u(12), u(6), u(12), u(6))
             isClickable = true
             setOnClickListener {
@@ -172,7 +174,7 @@ class CompanionGamepadActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(TEXT)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(u(12), u(5), u(12), u(5))
             background = roundBg(SURFACE_HI, u(14), OUTLINE)
             isClickable = true
@@ -444,14 +446,14 @@ class CompanionGamepadActivity : Activity() {
     private fun touchButton(label: String, bit: Int, wide: Boolean = false, accent: Boolean = false): TextView {
         val dp = resources.displayMetrics.density
         val r = (if (wide) 14 else 30) * dp
-        val normalFill = if (accent) 0xFF143832.toInt() else SURFACE
+        val normalFill = if (accent) CompanionLook.c.accentSoft else SURFACE_HI
         val stroke = if (accent) ACCENT else OUTLINE
         return TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
             setTextColor(TEXT)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (wide) 12.5f else 17f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             background = roundBg(normalFill, r.roundToInt(), stroke)
             isClickable = true
             setOnTouchListener { v, ev ->

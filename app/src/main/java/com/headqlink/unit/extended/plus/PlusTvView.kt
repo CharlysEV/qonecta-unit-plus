@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
@@ -93,6 +95,12 @@ class PlusTvView(
     private val movingSafetyBanner: TextView
 
     private var exoPlayer: ExoPlayer? = null
+
+    /** HTTP for the player: follows http→https redirects, waits longer, and goes as VLC with the user's own list. */
+    private val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+        .setAllowCrossProtocolRedirects(true)
+        .setConnectTimeoutMs(XtreamApi.CONNECT_TIMEOUT_MS)
+        .setReadTimeoutMs(30_000)
     /** Official live web players (Atresplayer / Mitele): created on first use, destroyed when TV is left. */
     private var webPlayer: android.webkit.WebView? = null
     private var trackSelector: DefaultTrackSelector? = null
@@ -235,7 +243,7 @@ class PlusTvView(
             setTextColor(0xFFFFFFFF.toInt())
             setScaledTextSize(sf, 16f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-            maxLines = 1
+            maxLines = if (PanelLook.interfaceStyle) 2 else 1
             ellipsize = TextUtils.TruncateAt.END
         }
         topOverlay.addView(playerOverlayTitle, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(8) })
@@ -473,6 +481,10 @@ class PlusTvView(
         }
         hideWebPlayer()
         PanelMediaFocus.set("tv", true)
+        val custom = settings.customIptvUrl.trim()
+        val ownList = custom.isNotBlank() && !custom.equals(TDTCHANNELS_TV_JSON, ignoreCase = true)
+        // TDTChannels keeps the player's usual identity; a user's IPTV list goes as VLC, which providers accept.
+        httpFactory.setUserAgent(if (ownList) XtreamApi.PLAYER_UA else null)
         val p = ensurePlayer()
         try {
             p.setMediaItem(MediaItem.fromUri(url))
@@ -514,7 +526,11 @@ class PlusTvView(
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
+        val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+            androidx.media3.datasource.DefaultDataSource.Factory(appCtx, httpFactory),
+        )
         return ExoPlayer.Builder(appCtx, renderersFactory)
+            .setMediaSourceFactory(mediaSources)
             .setTrackSelector(selector)
             .setAudioAttributes(attrs, true)
             .build()
@@ -736,7 +752,7 @@ class PlusTvView(
                 val loaded = loadedResult.channels
                 if (loaded.isNotEmpty()) {
                     allChannels = loaded
-                    val kind = if (loadedResult.isJson) "JSON" else "M3U"
+                    val kind = if (loadedResult.viaApi) "Xtream API" else if (loadedResult.isJson) "JSON" else "M3U"
                     val srcTag = when {
                         isDefaultTdt && defaultCountry != null -> "TDTChannels ES"
                         isDefaultTdt -> "TDTChannels"
@@ -841,12 +857,45 @@ class PlusTvView(
         } else {
             com.headqlink.unit.bridgehost.UnitHttpBridge.streamLines(
                 urlStr = url,
-                timeoutMs = 15_000,
+                // Some providers only answer to players they know: the list is asked for as VLC.
+                headers = mapOf("User-Agent" to XtreamApi.PLAYER_UA),
+                timeoutMs = XtreamApi.CONNECT_TIMEOUT_MS,
                 maxBytes = MAX_M3U_BYTES,
                 // IPTV panels (get.php?...type=m3u_plus) build the list on request and often take 20-40 s to answer.
                 readTimeoutMs = 60_000,
                 onLine = onLine,
             )
+        }
+        val listFailed = !ok || (isJson != true && out.isEmpty())
+        val xtream = if (localFile == null && listFailed) XtreamApi.parse(url) else null
+        if (xtream != null) {
+            // Many providers block get.php (403) but let players in through their API: same account, same channels.
+            val listWhy = if (!ok) com.headqlink.unit.bridgehost.UnitHttpBridge.lastStreamError else null
+            try {
+                val (channels, cut) = XtreamApi.loadLive(xtream, MAX_M3U_CHANNELS)
+                com.andrerinas.openheadunit.utils.AppLog.i("[QU-Tv] M3U list failed (${listWhy ?: "empty"}); Xtream API gave ${channels.size} channels")
+                if (channels.isNotEmpty()) {
+                    return M3uParseResult(channels = channels, truncated = cut, viaApi = true)
+                }
+            } catch (e: XtreamApi.Failure) {
+                com.andrerinas.openheadunit.utils.AppLog.w("[QU-Tv] Xtream API failed too: ${e.reason}")
+                if (e.account) {
+                    // The server answered about the account itself (Expired, Banned, auth 0): that is the real reason.
+                    return M3uParseResult(
+                        channels = emptyList(),
+                        truncated = false,
+                        errorMsg = context.getString(R.string.qy_tv_account_refused, e.reason),
+                    )
+                }
+                return M3uParseResult(
+                    channels = emptyList(),
+                    truncated = false,
+                    errorMsg = context.getString(R.string.qy_tv_url_failed) +
+                        " (" + (listWhy?.let { "$it · " } ?: "") + "API: ${e.reason})",
+                )
+            } catch (e: Throwable) {
+                com.andrerinas.openheadunit.utils.AppLog.w("[QU-Tv] Xtream API failed: ${e::class.java.simpleName}")
+            }
         }
         if (!ok) {
             return M3uParseResult(
@@ -988,18 +1037,26 @@ class PlusTvView(
             val liveProg = epgGuide?.now(ch.name)?.title
             holder.cat.text = if (!liveProg.isNullOrBlank()) "▶ $liveProg" else ch.category
             holder.cat.setTextColor(if (!liveProg.isNullOrBlank()) PanelFormat.ACCENT else PanelFormat.FAINT)
+            val loader = Glide.with(holder.logo)
+            val fallback = if (PanelLook.interfaceStyle) android.graphics.drawable.InsetDrawable(
+                InterfaceStyle.icon("tv", PanelFormat.DIM), u(10)
+            ) else null
             if (ch.logo.startsWith("http")) {
-                Glide.with(holder.logo).load(ch.logo).fitCenter().into(holder.logo)
+                loader.load(ch.logo).placeholder(fallback).error(fallback).fitCenter().into(holder.logo)
             } else {
-                holder.logo.setImageDrawable(null)
+                loader.clear(holder.logo)
+                holder.logo.setImageDrawable(fallback)
             }
             holder.root.setOnClickListener { startChannel(ch) }
         }
     }
 
     private fun pillBtn(label: String, accent: Boolean, onClick: () -> Unit): TextView = TextView(context).apply {
-        text = label
+        text = InterfaceStyle.label(label)
         setTextColor(if (accent) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
+        if (PanelLook.interfaceStyle && label == "🔍") {
+            InterfaceStyle.symbol(this, "search", u(18), currentTextColor, context.getString(R.string.qy_tv_search_title))
+        }
         setScaledTextSize(sf, 14.5f)
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
         setPadding(u(14), u(8), u(14), u(8))
@@ -1023,6 +1080,8 @@ class PlusTvView(
         val truncated: Boolean,
         val isJson: Boolean = false,
         val errorMsg: String? = null,
+        /** The provider's list was blocked and the channels came from its Xtream API. */
+        val viaApi: Boolean = false,
     )
 
     companion object {
@@ -1089,7 +1148,7 @@ class PlusTvView(
             }
             box.addView(input, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = px(12); bottomMargin = px(12) })
             fun btn(label: String, primary: Boolean, onClick: () -> Unit) = TextView(context).apply {
-                text = label
+                text = InterfaceStyle.label(label)
                 gravity = Gravity.CENTER
                 setTextColor(if (primary) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
                 setScaledTextSize(sf, 15f)
@@ -1208,7 +1267,7 @@ class PlusTvView(
             var dlgRef: AlertDialog? = null
             fun dialogBtn(label: String, primary: Boolean, onClick: () -> Unit): TextView =
                 TextView(context).apply {
-                    text = label
+                    text = InterfaceStyle.label(label)
                     gravity = Gravity.CENTER
                     setTextColor(if (primary) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
                     setScaledTextSize(sf, 15f)

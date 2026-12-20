@@ -24,12 +24,12 @@ class PowerGraphView(context: Context) : View(context) {
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = (1.2f * sf).coerceAtLeast(1.5f)
-        color = 0x22EAF2F7
+        color = PanelFormat.OUTLINE
     }
     private val zeroPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = (1.6f * sf).coerceAtLeast(2f)
-        color = 0x55EAF2F7
+        color = PanelFormat.EDGE
         pathEffect = DashPathEffect(floatArrayOf(10f * sf, 7f * sf), 0f)
     }
     private val posFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -43,7 +43,7 @@ class PowerGraphView(context: Context) : View(context) {
         strokeWidth = (6.5f * sf).coerceIn(7f, 14f)
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
-        color = 0x3800E5C7
+        color = (PanelFormat.ACCENT and 0xffffff) or 0x38000000
     }
     private val posLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -57,7 +57,7 @@ class PowerGraphView(context: Context) : View(context) {
         strokeWidth = (6.5f * sf).coerceIn(7f, 14f)
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
-        color = 0x3820E89A
+        color = (PanelFormat.TAB_ACTIVE_BG and 0xffffff) or 0x38000000
     }
     private val negLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -107,12 +107,12 @@ class PowerGraphView(context: Context) : View(context) {
         shaderBottom = bottomY
         posFill.shader = LinearGradient(
             0f, topY, 0f, zeroY,
-            0x6600E5C7, 0x0800E5C7,
+            (PanelFormat.ACCENT and 0xffffff) or 0x66000000, (PanelFormat.ACCENT and 0xffffff) or 0x08000000,
             Shader.TileMode.CLAMP,
         )
         negFill.shader = LinearGradient(
             0f, zeroY, 0f, bottomY,
-            0x0A20E89A, 0x7020E89A,
+            (PanelFormat.TAB_ACTIVE_BG and 0xffffff) or 0x0A000000, (PanelFormat.TAB_ACTIVE_BG and 0xffffff) or 0x70000000,
             Shader.TileMode.CLAMP,
         )
     }

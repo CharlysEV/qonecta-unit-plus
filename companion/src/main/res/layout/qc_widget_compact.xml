@@ -62,8 +62,8 @@
             android:layout_height="match_parent"
             android:adjustViewBounds="true"
             android:importantForAccessibility="no"
-            android:maxWidth="96dp"
-            android:maxHeight="96dp"
+            android:maxWidth="62dp"
+            android:maxHeight="62dp"
             android:scaleType="fitCenter"
             android:src="@drawable/qc_w_power_off" />
     </FrameLayout>
@@ -71,7 +71,7 @@
     <TextView
         android:id="@+id/qc_w_title"
         style="@style/QC.Widget.Title"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="2dp"
         android:gravity="center"
         android:maxLines="2"
         android:text="En espera"
@@ -83,4 +83,12 @@
         android:gravity="center"
         android:text="Toca para conectar"
         android:textSize="12sp" />
+    <ImageView
+        android:id="@+id/qc_w_level"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="4dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
 </LinearLayout>

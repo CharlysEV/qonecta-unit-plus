@@ -1,5 +1,7 @@
 package com.headqlink.unit.extended.plus
 
+import com.headqlink.unit.extended.InterfaceStyle
+
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -88,7 +90,7 @@ class PlusGamesView(
         )
         for ((kind, label) in specs) {
             val pill = TextView(context).apply {
-                text = label
+                text = InterfaceStyle.label(label)
                 setScaledTextSize(sf, 15.5f)
                 typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
                 setPadding(u(16), u(9), u(16), u(9))

@@ -118,7 +118,7 @@
     <string name="qx_look_header">🎨 Personalização</string>
     <string name="qx_look_sub">Cores, fundo, tamanho, cartões, Night Panel e ambiente. Aplica-se de imediato a todo o Qonecta.</string>
     <string name="qx_accent_card">Cor de destaque</string>
-    <string name="qx_accent_card_desc">8 combinações Qonecta+ ou qualquer cor com a barra arco-íris.</string>
+    <string name="qx_accent_card_desc">%1$d combinações Qonecta+ ou qualquer cor com a barra arco-íris.</string>
     <string name="qx_free_accent_set">🌈 Destaque livre (escolhido)</string>
     <string name="qx_free_accent">🌈 Destaque livre (desliza e solta):</string>
     <string name="qx_bg_card">Fundo</string>

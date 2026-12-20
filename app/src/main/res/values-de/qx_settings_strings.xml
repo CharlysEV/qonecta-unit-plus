@@ -118,7 +118,7 @@
     <string name="qx_look_header">🎨 Personalisierung</string>
     <string name="qx_look_sub">Farben, Hintergrund, Größe, Karten, Night Panel und Ambiente. Gilt sofort für ganz Qonecta.</string>
     <string name="qx_accent_card">Akzentfarbe</string>
-    <string name="qx_accent_card_desc">8 Qonecta+-Kombinationen oder jede Farbe mit dem Regenbogenregler.</string>
+    <string name="qx_accent_card_desc">%1$d Qonecta+-Kombinationen oder jede Farbe mit dem Regenbogenregler.</string>
     <string name="qx_free_accent_set">🌈 Freier Akzent (gewählt)</string>
     <string name="qx_free_accent">🌈 Freier Akzent (schieben und loslassen):</string>
     <string name="qx_bg_card">Hintergrund</string>

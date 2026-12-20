@@ -249,6 +249,7 @@ class HomeCustomizer(
         applyIcons()
         applyCardTranslucency()
         LookApplier.apply(root, scaleText = true)
+        if (HomeLook.companionStyle) CompanionScene.style(root)
         applySizes()
         refitIfChanged()
         overlay?.invalidate()
@@ -497,7 +498,7 @@ class HomeCustomizer(
             val bmp = if (mode == HomeLayout.BG_IMAGE) loadImage(file) else null
             val tinted = (originalRootBackground as? ColorDrawable)?.color ?: ContextCompat.getColor(ctx, R.color.hql_bg)
             val base = if (HomeLook.neutral) LookApplier.grey(tinted) else tinted
-            root.background = HomeBackgroundDrawable(mode, bmp, dim, LookApplier.accent(ctx), base, ctx.resources.displayMetrics.density)
+            root.background = HomeBackgroundDrawable(mode, bmp, dim, LookApplier.accent(ctx), base, ctx.resources.displayMetrics.density, root.resources)
         }
         applyCardTranslucency()
     }

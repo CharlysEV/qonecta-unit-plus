@@ -3006,6 +3006,11 @@ class SettingsFragment : Fragment() {
         val textAssistant = dialogView.findViewById<android.widget.TextView>(R.id.text_assistant_val)
         val textNavigation = dialogView.findViewById<android.widget.TextView>(R.id.text_navigation_val)
 
+        // Up to AaVolumeGain.MAX_PCT (500 %): the bars run 0..250.
+        val barMax = com.andrerinas.openheadunit.aap.AaVolumeGain.MAX_PCT / 2
+        seekMedia.max = barMax
+        seekAssistant.max = barMax
+        seekNavigation.max = barMax
         // Mapping: 0 to 100 on SeekBar -> 0% to 200% Gain. Default is 50 (100% Gain, 0 Offset)
         // Offset = (seekValue - 50) * 2
         // seekValue = (offset / 2) + 50

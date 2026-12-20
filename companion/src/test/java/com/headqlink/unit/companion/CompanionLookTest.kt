@@ -9,6 +9,24 @@ import kotlin.math.pow
 
 /** Every theme must stay readable: the text of each role against the background it is painted on. */
 class CompanionLookTest {
+    @Test
+    fun brisaFollowsNightWithOneSavedId() {
+        val day = CompanionLook.resolve("brisa", false)
+        val night = CompanionLook.resolve("brisa", true)
+        assertEquals("brisa", day.id)
+        assertEquals(day.id, night.id)
+        assertTrue(day.light && !night.light)
+        assertEquals(0xFF005FCC.toInt(), day.accent)
+        assertEquals(0xFF75B6FF.toInt(), night.accent)
+    }
+
+    @Test
+    fun fixedThemesIgnoreNight() {
+        CompanionLook.ALL.filterNot { it.id == "brisa" }.forEach {
+            assertEquals(it, CompanionLook.resolve(it.id, !it.light))
+        }
+    }
+
     private fun lum(color: Int): Double {
         fun ch(v: Int): Double {
             val s = v / 255.0
@@ -25,7 +43,7 @@ class CompanionLookTest {
 
     @Test
     fun everyThemeIsReadable() {
-        for (p in CompanionLook.ALL) {
+        for (p in CompanionLook.ALL + CompanionLook.resolve("brisa", true)) {
             fun check(what: String, fg: Int, bg: Int, atLeast: Double) {
                 val c = contrast(fg, bg)
                 assertTrue("${p.id}: $what ${"%.2f".format(c)} < $atLeast", c >= atLeast)

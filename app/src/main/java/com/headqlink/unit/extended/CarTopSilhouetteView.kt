@@ -41,6 +41,8 @@ class CarTopSilhouetteView(context: Context) : View(context) {
     private var lastW = 0
     private var lastH = 0
 
+    private val pressureText = Array(4) { "" }
+    private val temperatureText = Array(4) { "" }
     private val tyresBar = DoubleArray(4) { Double.NaN }
     private val tyresTempC = DoubleArray(4) { Double.NaN }
     private val tyresWarn = BooleanArray(4) { false }
@@ -71,6 +73,8 @@ class CarTopSilhouetteView(context: Context) : View(context) {
             val w = (warns?.getOrNull(i) == true) || (!b.isNaN() && (b < 2.2 || b > 3.1))
             if (!b.isNaN()) any = true
             if (tyresBar[i].toBits() != b.toBits() || tyresTempC[i].toBits() != t.toBits() || tyresWarn[i] != w) {
+                pressureText[i] = if (b.isNaN()) "" else String.format(Locale.getDefault(), "%.2f", b)
+                temperatureText[i] = if (t.isNaN()) "bar" else "bar · ${t.toInt()}°C"
                 tyresBar[i] = b
                 tyresTempC[i] = t
                 tyresWarn[i] = w
@@ -78,6 +82,7 @@ class CarTopSilhouetteView(context: Context) : View(context) {
             }
         }
         if (hasTyres != any) {
+            bodyShader = null
             hasTyres = any
             changed = true
         }
@@ -90,7 +95,7 @@ class CarTopSilhouetteView(context: Context) : View(context) {
         if (w <= 0f || h <= 0f) return
 
         // Proporción SUV cenital C10 (~1 : 2.15), dejando margen lateral limpio si hay etiquetas TPMS
-        val maxCarW = if (hasTyres) w * 0.44f else w * 0.66f
+        val maxCarW = if (hasTyres) min(w * .44f, (w - 144f * sf).coerceAtLeast(w * .26f)) else w * 0.66f
         val carH = min(h * 0.88f, maxCarW / 0.45f)
         val carW = carH * 0.45f
         val cx = w * 0.5f
@@ -202,10 +207,8 @@ class CarTopSilhouetteView(context: Context) : View(context) {
         val bar = tyresBar[index]
         if (bar.isNaN()) return
         val warn = tyresWarn[index]
-        val temp = tyresTempC[index]
-        val loc = Locale.getDefault()
-        val valStr = String.format(loc, "%.2f", bar)
-        val subStr = if (!temp.isNaN()) "bar · ${temp.toInt()}°C" else "bar"
+        val valStr = pressureText[index]
+        val subStr = temperatureText[index]
 
         val sideAvail = if (isLeft) wheelEdgeX - 8f * sf else (w - wheelEdgeX) - 8f * sf
         if (sideAvail < 48f * sf) return
@@ -219,14 +222,18 @@ class CarTopSilhouetteView(context: Context) : View(context) {
 
         // Línea guía hasta la rueda
         strokePaint.strokeWidth = (1.5f * sf).coerceAtLeast(1.5f)
-        strokePaint.color = if (warn) 0xCCFFB547.toInt() else 0x6600E5C7.toInt()
+        strokePaint.color = if (warn) PanelFormat.AMBER else PanelFormat.ACCENT
         val lineStart = if (isLeft) bx1 else bx0
         canvas.drawLine(lineStart, cy, wheelEdgeX, cy, strokePaint)
 
-        // Píldora oscura de alta legibilidad
+        // Presión y temperatura sobre una pieza elevada
         badgeRect.set(bx0, by0, bx1, by1)
         fillPaint.shader = null
-        fillPaint.color = if (warn) 0xEE2B1E08.toInt() else 0xDD111A26.toInt()
+        fillPaint.color = 0x30000000
+        badgeRect.offset(0f, sf * 2f)
+        canvas.drawRoundRect(badgeRect, 11f * sf, 11f * sf, fillPaint)
+        badgeRect.offset(0f, -sf * 2f)
+        fillPaint.color = PanelFormat.SURFACE_HI
         canvas.drawRoundRect(badgeRect, 11f * sf, 11f * sf, fillPaint)
         strokePaint.color = if (warn) PanelFormat.AMBER else PanelFormat.EDGE
         canvas.drawRoundRect(badgeRect, 11f * sf, 11f * sf, strokePaint)
@@ -239,6 +246,7 @@ class CarTopSilhouetteView(context: Context) : View(context) {
         tyreSubPaint.color = if (warn) PanelFormat.AMBER else PanelFormat.DIM
         tyreSubPaint.textSize = (10.5f * sf).coerceAtMost(badgeW * 0.14f)
         tyreSubPaint.textAlign = Paint.Align.CENTER
+        tyreSubPaint.fit(subStr, badgeW - 5f * sf)
         canvas.drawText(subStr, badgeRect.centerX(), by0 + badgeH * 0.84f, tyreSubPaint)
     }
 

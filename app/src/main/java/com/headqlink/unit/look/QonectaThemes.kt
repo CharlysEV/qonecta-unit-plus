@@ -61,7 +61,17 @@ object QonectaThemes {
             PanelLook.CORNER_CAPSULE, PanelLook.BORDER_NONE, false, 100, PanelLook.ICONS_TEXT),
     )
 
-    fun byId(id: String): Theme? = ALL.firstOrNull { it.id == id }
+    // Se conserva el identificador de las portadas ya configuradas.
+    const val COMPANION = "companion"
+    private val interfaceTheme = Theme(COMPANION, R.string.ql_theme_companion, R.string.ql_theme_companion_desc,
+        "system", "mint", PanelLook.CORNER_ROUNDED, PanelLook.BORDER_STANDARD, false, 100, PanelLook.ICONS_LINE)
+    const val BRISA = "brisa"
+    private val brisaTheme = Theme(BRISA, R.string.ql_theme_brisa, R.string.ql_theme_brisa_desc,
+        "system", "electrico", PanelLook.CORNER_ROUNDED, PanelLook.BORDER_NONE, false, 100, PanelLook.ICONS_LINE)
+    val HOME = ALL + interfaceTheme + brisaTheme
+    val PANEL = ALL + interfaceTheme + brisaTheme
+
+    fun byId(id: String): Theme? = HOME.firstOrNull { it.id == id }
 
     // ------------------------------------------------------------------ home screen
 

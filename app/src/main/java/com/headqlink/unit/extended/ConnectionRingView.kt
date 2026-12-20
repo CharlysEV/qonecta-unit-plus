@@ -1,6 +1,5 @@
 package com.headqlink.unit.extended
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,7 +11,6 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
-import android.view.animation.LinearInterpolator
 import kotlin.math.min
 
 /**
@@ -32,15 +30,16 @@ class ConnectionRingView @JvmOverloads constructor(
         set(value) {
             if (field != value) {
                 field = value
-                updateAnimationState()
                 invalidate()
             }
         }
 
+    private var elapsedLabel = "0 s"
     var elapsedSeconds: Int = 0
         set(value) {
             if (field != value) {
                 field = value
+                elapsedLabel = "$value s"
                 invalidate()
             }
         }
@@ -97,20 +96,7 @@ class ConnectionRingView @JvmOverloads constructor(
             }
         }
 
-    private var sweepAngleDeg: Float = 0f
-    private var pulsePhase: Float = 0f
-
-    private val animator = ValueAnimator.ofFloat(0f, 360f).apply {
-        duration = 2200L
-        repeatCount = ValueAnimator.INFINITE
-        interpolator = LinearInterpolator()
-        addUpdateListener {
-            sweepAngleDeg = it.animatedValue as Float
-            pulsePhase = (sweepAngleDeg / 360f)
-            invalidate()
-        }
-    }
-
+    private val bezel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -182,22 +168,48 @@ class ConnectionRingView @JvmOverloads constructor(
         return v * density * (side / (designSizeDp * density)).coerceIn(0.4f, 3f)
     }
 
-    private fun updateAnimationState() {
-        if (state == State.CONNECTING && isAttachedToWindow) {
-            if (!animator.isStarted) animator.start()
-        } else {
-            if (animator.isStarted) animator.cancel()
+    var lightCaption = false
+    var garage = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
         }
-    }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        updateAnimationState()
+    private val car by lazy { requireNotNull(context.getDrawable(com.andrerinas.openheadunit.R.drawable.qc_c10_studio)) }
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(0f, 0f, 1f, 0xD0000509.toInt(), 0x00000509, Shader.TileMode.CLAMP)
     }
+    private val captionBox = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD908131D.toInt() }
 
-    override fun onDetachedFromWindow() {
-        animator.cancel()
-        super.onDetachedFromWindow()
+    // El coche conserva el mismo punto de entrada que el anillo. Durante el enlace se ve el cronómetro.
+    private fun drawCar(canvas: Canvas, w: Float, h: Float) {
+        val carWidth = min(w, h * 1.48f)
+        val carHeight = carWidth * car.intrinsicHeight / car.intrinsicWidth.coerceAtLeast(1)
+        val left = (w - carWidth) / 2f
+        val top = (h * .96f - carHeight) / 2f
+        val saved = canvas.save()
+        canvas.translate(w * .47f, top + carHeight * .78f)
+        canvas.rotate(-9f)
+        canvas.scale(carWidth * .49f, carHeight * .21f)
+        canvas.drawCircle(0f, 0f, 1f, shadow)
+        canvas.restoreToCount(saved)
+        car.setBounds(left.toInt(), top.toInt(), (left + carWidth).toInt(), (top + carHeight).toInt())
+        car.draw(canvas)
+        val label = listOf(protocolTitle, subtitleText).filter { it.isNotBlank() }.joinToString("  ·  ")
+        subTextPaint.textSize = h * .062f
+        captionBox.color = if (lightCaption) 0xEFFFFFFF.toInt() else 0xD908131D.toInt()
+        subTextPaint.color = if (lightCaption) 0xFF101828.toInt() else Color.WHITE
+        val padding = dp(15f)
+        val measured = subTextPaint.measureText(label)
+        if (measured + 2 * padding > w) {
+            subTextPaint.textSize *= (w - 2 * padding).coerceAtLeast(1f) / measured.coerceAtLeast(1f)
+        }
+        val half = subTextPaint.measureText(label) / 2 + padding
+        val y = h * .90f
+        val radius = h * .09f
+        canvas.drawRoundRect(w / 2 - half, y - radius, w / 2 + half, y + radius, radius, radius, captionBox)
+        canvas.drawText(label, w / 2, y - (subTextPaint.ascent() + subTextPaint.descent()) / 2, subTextPaint)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -206,6 +218,10 @@ class ConnectionRingView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        if (garage && state == State.IDLE) {
+            drawCar(canvas, w, h)
+            return
+        }
         val accent = accentColor
         val r = Color.red(accent)
         val g = Color.green(accent)
@@ -222,6 +238,8 @@ class ConnectionRingView @JvmOverloads constructor(
             lastShaderH = h
             lastShaderState = state
             lastShaderAccent = accent
+            bezel.shader = LinearGradient(cx, cy - maxR, cx, cy + maxR,
+                intArrayOf(0x99ffffff.toInt(), 0x19000000, 0x44ffffff), null, Shader.TileMode.CLAMP)
             glowPaint.shader = RadialGradient(
                 cx,
                 cy,
@@ -287,16 +305,18 @@ class ConnectionRingView @JvmOverloads constructor(
         trackRingPaint.strokeWidth = dp(5.5f)
         trackRingPaint.color = Color.argb(55, r, g, b)
         arcRect.set(cx - maxR, cy - maxR, cx + maxR, cy + maxR)
+        bezel.strokeWidth = dp(10f)
+        canvas.drawOval(arcRect, bezel)
         canvas.drawOval(arcRect, trackRingPaint)
 
-        // 6. Arco activo / giratorio
+        // 6. Arco activo y segundos de conexión
         arcPaint.strokeWidth = dp(6f)
         when (state) {
             State.IDLE -> {
                 canvas.drawArc(arcRect, -90f, 110f, false, arcPaint)
             }
             State.CONNECTING -> {
-                canvas.drawArc(arcRect, sweepAngleDeg - 90f, 125f, false, arcPaint)
+                canvas.drawArc(arcRect, -90f, (elapsedSeconds * 6f).coerceIn(6f, 360f), false, arcPaint)
             }
             State.CONNECTED -> {
                 canvas.drawArc(arcRect, 0f, 360f, false, arcPaint)
@@ -308,7 +328,7 @@ class ConnectionRingView @JvmOverloads constructor(
             State.CONNECTING -> {
                 mainTextPaint.textSize = dp(36f)
                 mainTextPaint.color = Color.WHITE
-                canvas.drawText("${elapsedSeconds} s", cx, cy - dp(4f), mainTextPaint)
+                canvas.drawText(elapsedLabel, cx, cy - dp(4f), mainTextPaint)
 
                 protoTextPaint.textSize = dp(16f)
                 protoTextPaint.color = accent

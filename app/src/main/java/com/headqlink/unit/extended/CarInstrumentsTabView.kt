@@ -66,7 +66,7 @@ class CarInstrumentsTabView(
         }
     }
 
-    private var compactMode = false
+    private var columns = 0
     private var prevSpeedKmh = Double.NaN
     private var prevSampleMs = 0L
     private var filteredLongG = 0f
@@ -94,7 +94,7 @@ class CarInstrumentsTabView(
         // Columna 1: Cuadro Deportivo EV (velocímetro 270° segmentado + arco potencia/regen + volante)
         col1 = LinearLayout(context).apply {
             orientation = VERTICAL
-            background = cardBg()
+            instrumentCard(sf, true)
             setPadding(u(16), u(12), u(16), u(12))
         }
         val c1Head = LinearLayout(context).apply {
@@ -126,6 +126,7 @@ class CarInstrumentsTabView(
         col1.addView(c1Head)
 
         sportDial = SportCockpitDialView(context)
+        sportDial.minimumHeight = u(304)
         col1.addView(sportDial, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
             topMargin = u(4)
         })
@@ -133,7 +134,7 @@ class CarInstrumentsTabView(
         // Columna 2: Medidor de Fuerzas G + Suavidad
         col2 = LinearLayout(context).apply {
             orientation = VERTICAL
-            background = cardBg()
+            instrumentCard(sf, true)
             setPadding(u(16), u(12), u(16), u(12))
         }
         val c2Head = LinearLayout(context).apply {
@@ -159,6 +160,7 @@ class CarInstrumentsTabView(
                 android.widget.Toast.makeText(context, "IMU Pitch/Roll · 0,0°", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+        gMeter.minimumHeight = u(284)
         col2.addView(gMeter, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
             topMargin = u(4)
         })
@@ -167,7 +169,7 @@ class CarInstrumentsTabView(
         // viven en Estado; aquí solo lo que importa al conducir.
         col3 = LinearLayout(context).apply {
             orientation = VERTICAL
-            background = cardBg()
+            instrumentCard(sf, false)
             setPadding(u(16), u(12), u(16), u(12))
         }
         tripTitleTv = sectionLabel(context.getString(R.string.qu_ext_drive_session))
@@ -202,18 +204,19 @@ class CarInstrumentsTabView(
         addView(outerWrap, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    fun setCompactMode(compact: Boolean) {
-        if (compactMode == compact) return
-        compactMode = compact
-        if (compact) {
-            layoutHost.orientation = VERTICAL
-            topPairRow.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, u(365)).apply { bottomMargin = u(12) }
-            col3.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        } else {
-            layoutHost.orientation = HORIZONTAL
-            topPairRow.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 2.17f).apply { marginEnd = u(12) }
-            col3.layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 0.98f)
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val available = MeasureSpec.getSize(widthMeasureSpec)
+        val bar = powerRegenBar.layoutParams as LayoutParams
+        bar.rightMargin = CockpitPolicy.mapClearance(available, resources.displayMetrics.widthPixels)
+        val next = CockpitPolicy.columns(
+            (MeasureSpec.getSize(widthMeasureSpec) / sf).toInt(),
+            (MeasureSpec.getSize(heightMeasureSpec) / sf).toInt(),
+        )
+        if (columns != next) {
+            columns = next
+            arrangeInstruments(layoutHost, topPairRow, col3, columns, sf, false)
         }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
@@ -255,6 +258,7 @@ class CarInstrumentsTabView(
             maxPowerKw = prof.motorPowerKw.toFloat(),
         )
         sportDial.setData(
+            parked = CockpitPolicy.parked(snap.speedKmh, snap.gearCode),
             speedKmh = spd,
             maxSpeedKmh = dispMaxSpd,
             avgSpeedKmh = dispAvgSpd,
@@ -388,9 +392,9 @@ class CarInstrumentsTabView(
     private fun sectionLabel(title: String): TextView = TextView(context).apply {
         text = title.uppercase(Locale.getDefault())
         setTextColor(PanelFormat.FAINT)
-        setScaledTextSize(sf, 12.5f)
+        setScaledTextSize(sf, if (PanelLook.interfaceStyle) 13f else 12.5f)
         typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
-        letterSpacing = 0.08f
+        letterSpacing = if (PanelLook.interfaceStyle) 0.055f else 0.08f
     }
 
     private fun addTelemetryRow(parent: LinearLayout, label: String): Row {
@@ -403,31 +407,23 @@ class CarInstrumentsTabView(
             text = label
             setTextColor(PanelFormat.DIM)
             setScaledTextSize(sf, 14f)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         row.addView(labelTv, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = u(8) })
         val valueTv = TextView(context).apply {
+            fontFeatureSettings = "tnum"
             text = PanelFormat.NONE
             setTextColor(PanelFormat.TEXT)
             setScaledTextSize(sf, 14.5f)
             typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.END
-            maxLines = 1
         }
-        row.addView(valueTv)
+        row.addView(valueTv, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         parent.addView(row)
         val divider = View(context).apply { setBackgroundColor(0x14FFFFFF) }
         parent.addView(divider, LayoutParams(LayoutParams.MATCH_PARENT, u(1).coerceAtLeast(1)))
         return Row(row, divider, labelTv, valueTv)
     }
 
-    private fun cardBg(): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = PanelLook.corner(u(18).toFloat())
-        setColor(PanelFormat.SURFACE)
-        setStroke(u(1).coerceAtLeast(1), PanelFormat.OUTLINE)
-    }
 
     private fun u(v: Int): Int = (v * sf).roundToInt()
 
