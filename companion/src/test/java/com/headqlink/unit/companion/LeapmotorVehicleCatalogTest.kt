@@ -66,6 +66,15 @@ class LeapmotorVehicleCatalogTest {
     }
 
     @Test
+    fun theB10LifeIsInTheCatalogWithItsSmallPack() {
+        val life = LeapmotorVehicleCatalog.findById("b10_life")!!
+        assertEquals("B10", life.family)
+        assertEquals(56.2, life.nominalKwh, 0.01)
+        assertEquals(361, life.wltpRangeKm)
+        assertEquals(CarCloudStore.PROFILE_B10_LIFE, LeapmotorVehicleCatalog.cloudStoreProfileFor("b10_life"))
+    }
+
+    @Test
     fun carCloudStoreCapacitiesAndLeap35StatusPathsWork() {
         assertEquals(39.8, CarCloudStore.capacityFor(CarCloudStore.PROFILE_B03X_PRO, 0.0), 0.01)
         assertEquals(53.0, CarCloudStore.capacityFor(CarCloudStore.PROFILE_B03X_PROMAX, 0.0), 0.01)
@@ -73,6 +82,7 @@ class LeapmotorVehicleCatalogTest {
         assertEquals(67.1, CarCloudStore.capacityFor(CarCloudStore.PROFILE_B05_PROMAX, 0.0), 0.01)
         assertEquals(60.8, CarCloudStore.capacityFor(CarCloudStore.PROFILE_B10_PRO, 0.0), 0.01)
         assertEquals(68.7, CarCloudStore.capacityFor(CarCloudStore.PROFILE_B10_PROMAX, 0.0), 0.01)
+        assertEquals(56.2, CarCloudStore.capacityFor(CarCloudStore.PROFILE_B10_LIFE, 0.0), 0.01)
 
         assertTrue(CarCloudStore.isB03X("B03X"))
         assertTrue(CarCloudStore.isB05("B05"))

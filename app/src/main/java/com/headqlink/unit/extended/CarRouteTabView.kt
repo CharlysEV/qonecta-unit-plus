@@ -48,6 +48,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Height of the route chart / map while the panel is narrow (it was 300 until #212). */
+private const val COMPACT_STAGE_HEIGHT_DP = 220
+
 /**
  * Pestaña **Coche › Ruta** de **Qonecta Unit+** — calcada y mejorada sobre la arquitectura de
  * Qonecta+ (`RouteTab.java`) para mantener 100 % de coherencia visual con toda la sección `Coche`:
@@ -126,6 +129,10 @@ class CarRouteTabView(
     private val kpiEnergyVal: TextView
     private val kpiConsVal: TextView
     private val kpiConsSub: TextView
+    // #212: the arrival battery as a fifth chip while the panel is narrow, where its card sits below the chart.
+    private val kpiArrivalBox: LinearLayout
+    private val kpiArrivalVal: TextView
+    private val kpiArrivalSub: TextView
 
     private val explainRow: LinearLayout
     private val explainLeftTv: TextView
@@ -364,6 +371,15 @@ class CarRouteTabView(
         kpiRow.addView(k2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.05f).apply { marginEnd = u(8) })
         kpiRow.addView(k3, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = u(8) })
         kpiRow.addView(k4, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        val (k5, v5, s5) = createKpiChip(
+            tr("BAT. LLEGADA", "ARRIVAL BATT.", "AKKU ANKUNFT", "BATT. ARRIVO", "BAT. CHEGADA"),
+            showSub = true,
+        )
+        kpiArrivalBox = k5
+        kpiArrivalVal = v5
+        kpiArrivalSub = s5
+        k5.visibility = View.GONE
+        kpiRow.addView(k5, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = u(8) })
         routeCard.addView(kpiRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = u(10)
         })
@@ -669,7 +685,9 @@ class CarRouteTabView(
             val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
             val full = ViewGroup.LayoutParams.MATCH_PARENT
             routeCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
-            centerStage.layoutParams = LinearLayout.LayoutParams(full, u(300)).apply { topMargin = u(6) }
+            // #212: a lower chart and the arrival battery among the chips, so it shows without scrolling.
+            centerStage.layoutParams = LinearLayout.LayoutParams(full, u(COMPACT_STAGE_HEIGHT_DP)).apply { topMargin = u(6) }
+            kpiArrivalBox.visibility = View.VISIBLE
             rightCol.layoutParams = LinearLayout.LayoutParams(full, wrap)
             weatherCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
             batteryCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
@@ -690,6 +708,7 @@ class CarRouteTabView(
             goMapsPill.text = if (settings.preferredNavApp == "waze") "$navLabel (Waze)" else navLabel
         } else {
             moveMainRow(intoScroll = false)
+            kpiArrivalBox.visibility = View.GONE
             mainRow.orientation = LinearLayout.HORIZONTAL
             routeCard.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.85f).apply { marginEnd = u(12) }
             centerStage.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = u(6) }
@@ -1111,6 +1130,9 @@ class CarRouteTabView(
         val arrSoc = sim.finalArrivalSocPct.coerceIn(-40.0, 100.0)
         val arrKwh = (arrSoc.coerceAtLeast(0.0) / 100.0) * nomKwh
         directArrivalTv?.text = directArrivalText(arrSoc.coerceAtLeast(0.0).roundToInt())
+        kpiArrivalVal.text = String.format(loc, "%d %%", arrSoc.coerceAtLeast(0.0).roundToInt())
+        kpiArrivalVal.setTextColor(PanelFormat.levelColor(arrSoc))
+        kpiArrivalSub.text = String.format(loc, "%.1f kWh", arrKwh)
 
         arrivalSocBar.setData(
             soc = arrSoc.coerceIn(0.0, 100.0),

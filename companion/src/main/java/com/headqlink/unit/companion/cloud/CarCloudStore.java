@@ -78,6 +78,7 @@ public final class CarCloudStore {
     public static final String PROFILE_C10_REEV = "c10_reev";
     public static final String PROFILE_B10_PRO = "b10_pro";
     public static final String PROFILE_B10_PROMAX = "b10_promax";
+    public static final String PROFILE_B10_LIFE = "b10_life";
     public static final String PROFILE_B05_PRO = "b05_pro";
     public static final String PROFILE_B05_PROMAX = "b05_promax";
     public static final String PROFILE_B03X_PRO = "b03x_pro";
@@ -87,6 +88,7 @@ public final class CarCloudStore {
     public static final double KWH_C10_REEV = 28.4;
     public static final double KWH_B10_PRO = 60.8;
     public static final double KWH_B10_PROMAX = 68.7;
+    public static final double KWH_B10_LIFE = 56.2;
     public static final double KWH_B05_PRO = 56.2;
     public static final double KWH_B05_PROMAX = 67.1;
     public static final double KWH_B03X_PRO = 39.8;
@@ -214,6 +216,7 @@ public final class CarCloudStore {
         if (PROFILE_C10_REEV.equals(profile)) return KWH_C10_REEV;
         if (PROFILE_B10_PRO.equals(profile)) return KWH_B10_PRO;
         if (PROFILE_B10_PROMAX.equals(profile)) return KWH_B10_PROMAX;
+        if (PROFILE_B10_LIFE.equals(profile)) return KWH_B10_LIFE;
         if (PROFILE_B05_PRO.equals(profile)) return KWH_B05_PRO;
         if (PROFILE_B05_PROMAX.equals(profile)) return KWH_B05_PROMAX;
         if (PROFILE_B03X_PRO.equals(profile)) return KWH_B03X_PRO;
@@ -269,7 +272,7 @@ public final class CarCloudStore {
         if (PROFILE_T03.equals(profile)) return "t03";
         if (PROFILE_B03X_PRO.equals(profile) || PROFILE_B03X_PROMAX.equals(profile)) return "b03x";
         if (PROFILE_B05_PRO.equals(profile) || PROFILE_B05_PROMAX.equals(profile)) return "b05";
-        if (PROFILE_B10_PRO.equals(profile) || PROFILE_B10_PROMAX.equals(profile)) return "b10";
+        if (PROFILE_B10_PRO.equals(profile) || PROFILE_B10_PROMAX.equals(profile) || PROFILE_B10_LIFE.equals(profile)) return "b10";
         if (PROFILE_C10_LIFE.equals(profile) || PROFILE_C10_PROMAX.equals(profile) || PROFILE_C10_REEV.equals(profile)) return "c10";
         return "";
     }

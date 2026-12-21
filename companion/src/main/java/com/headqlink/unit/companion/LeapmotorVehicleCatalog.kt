@@ -225,6 +225,39 @@ object LeapmotorVehicleCatalog {
         tyreBarRearLoaded = 2.5,
     )
 
+    val B10_LIFE = VehicleSpec(
+        id = "b10_life",
+        family = "B10",
+        name = "Leapmotor B10 Life",
+        trim = "Life · 56,2 kWh",
+        nominalKwh = 56.2,
+        wltpRangeKm = 361,
+        wltpKwhPer100 = 15.6,
+        motorKw = 160.0,
+        horsePowerCv = 218,
+        torqueNm = 240,
+        zeroTo100Sec = 7.5,
+        topSpeedKmh = 170,
+        drivetrain = "RWD",
+        obcMaxKw = 11.0,
+        dcMaxKw = 140.0,
+        dcFastLabel = "25 min (10–80%, 140 kW)",
+        acMode2Label = "22 h (0–100%, 3 kW)",
+        acMode3Label = "7 h (0–100%, 11 kW)",
+        weightKg = 1740,
+        dimensionsMm = "4515×1885×1655 mm",
+        wheelbaseMm = 2735,
+        groundClearanceMm = 170,
+        trunkLiters = "430/1700 L",
+        suspension = "McPherson / Multibrazo",
+        brakes = "Disco ventilado / Disco",
+        tyres = "225/50 R18",
+        tyreBarFrontCold = 2.3,
+        tyreBarRearCold = 2.3,
+        tyreBarFrontLoaded = 2.5,
+        tyreBarRearLoaded = 2.5,
+    )
+
     val B10_PROMAX = VehicleSpec(
         id = "b10_promax",
         family = "B10",
@@ -430,6 +463,7 @@ object LeapmotorVehicleCatalog {
         C10_REEV,
         B10_PRO,
         B10_PROMAX,
+        B10_LIFE,
         B05_PRO,
         B05_PROMAX,
         B03X_PRO,
@@ -474,6 +508,7 @@ object LeapmotorVehicleCatalog {
         "c10_reev", "reev" -> CarCloudStore.PROFILE_C10_REEV
         "b10_pro" -> CarCloudStore.PROFILE_B10_PRO
         "b10_promax" -> CarCloudStore.PROFILE_B10_PROMAX
+        "b10_life" -> CarCloudStore.PROFILE_B10_LIFE
         "b05_pro" -> CarCloudStore.PROFILE_B05_PRO
         "b05_promax" -> CarCloudStore.PROFILE_B05_PROMAX
         "b03x_pro" -> CarCloudStore.PROFILE_B03X_PRO
