@@ -31,6 +31,9 @@
     <string name="qz_batt_optimal">🌡️ Akku %1$s °C · Ideal für DC</string>
     <string name="qz_dial_max">MAX</string>
     <string name="qz_chart_battery" formatted="false">Akku %</string>
+    <string name="qz_chart_climb">Steigung</string>
+    <string name="qz_chart_descent">Gefälle</string>
+    <string name="qz_chart_dc_stop">DC-Stopp</string>
     <string name="qz_last_trip_cost">KOSTEN LETZTE FAHRT</string>
     <string name="qz_aq_status">🐠 %1$s Fische · Tippe aufs Wasser, um sie zu füttern</string>
 </resources>

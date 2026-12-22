@@ -42,7 +42,7 @@
     <string name="qup_saved">✅ Geprüft und gespeichert unter %1$s. Öffne den Ordner und tippe auf die Datei, um sie zu installieren.</string>
     <string name="qup_open_folder">Ordner öffnen</string>
     <string name="qup_download_failed">Download fehlgeschlagen (%1$s).</string>
-    <string name="qup_need_wifi">Updates werden nur über WLAN geladen, damit sie nicht das Datenvolumen des Autos verbrauchen. Verbinde das Auto mit dem Hotspot deines Handys und versuch es erneut. Dieses Update hat etwa %1$d MB.</string>
+    <string name="qup_need_wifi">Updates werden nur über WLAN geladen, damit sie nicht das Datenvolumen des Autos verbrauchen. Verbinde das Auto mit dem Hotspot deines Handys und versuch es erneut. Dieses Update hat etwa %1$d MB. Gerade ist das Auto in keinem WLAN mit Internet: Android Auto kabellos ist eine direkte Verbindung zum Handy und gibt dem Auto kein Internet.</string>
     <string name="qup_retry">Erneut versuchen</string>
     <string name="qup_close">Schließen</string>
     <string name="qup_cancel">Abbrechen</string>

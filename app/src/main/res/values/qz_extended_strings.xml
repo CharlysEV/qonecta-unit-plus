@@ -31,6 +31,9 @@
     <string name="qz_batt_optimal">🌡️ Batt %1$s °C · Ideal for DC</string>
     <string name="qz_dial_max">MAX</string>
     <string name="qz_chart_battery" formatted="false">Battery %</string>
+    <string name="qz_chart_climb">Climb</string>
+    <string name="qz_chart_descent">Descent</string>
+    <string name="qz_chart_dc_stop">DC stop</string>
     <string name="qz_last_trip_cost">LAST TRIP COST</string>
     <string name="qz_aq_status">🐠 %1$s fish · Tap the water to feed them</string>
 </resources>

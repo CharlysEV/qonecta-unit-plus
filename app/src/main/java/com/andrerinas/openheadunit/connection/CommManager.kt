@@ -851,6 +851,22 @@ class CommManager(
             gain = true, unsolicited = true, channel = channel))
     }
 
+    /**
+     * The cluster map switch went back on during a connection (#213): show the map again now instead of
+     * at the next connection. Only when the phone already opened the cluster channel in this session.
+     */
+    fun resumeClusterMap(context: Context): Boolean {
+        val transport = _transport ?: return false
+        if (!transport.isChannelStarted(com.andrerinas.openheadunit.aap.protocol.Channel.ID_CLUSTER_VID)) {
+            AppLog.i("[ClusterMap] switched on, but the phone has no cluster channel in this session")
+            return false
+        }
+        AppLog.i("[ClusterMap] switched on during the session - showing it again")
+        com.andrerinas.openheadunit.cluster.ClusterMapController.startForAndroidAuto(context)
+        requestClusterKeyframe()
+        return true
+    }
+
     /** Sends a raw [AapMessage] (e.g. touch event, video focus request) to the phone. */
     fun send(message: AapMessage) {
         if (_connectionState.value is ConnectionState.TransportStarted) {

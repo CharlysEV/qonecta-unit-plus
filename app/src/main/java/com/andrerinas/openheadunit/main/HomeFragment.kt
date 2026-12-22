@@ -335,7 +335,9 @@ class HomeFragment : Fragment() {
             val next = !app.settings.clusterMapEnabled
             app.settings.clusterMapEnabled = next
             if (!next) {
-                ClusterMapController.stop(context = requireContext())
+                ClusterMapController.stop(context = requireContext(), reason = "home-switch")
+            } else {
+                app.commManager.resumeClusterMap(requireContext())
             }
             updateHeaderControls(view)
             Toast.makeText(
@@ -371,7 +373,7 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.exit_button)?.setOnClickListener {
             stopConnectingUi()
             stopCarPlayForAndroidAuto()
-            runCatching { ClusterMapController.stop(context = requireContext()) }
+            runCatching { ClusterMapController.stop(context = requireContext(), reason = "home-exit") }
             runCatching { app.commManager.disconnect(sendByeBye = true, isUserExit = true) }
             runCatching {
                 requireContext().startService(Intent(requireContext(), AapService::class.java).apply {

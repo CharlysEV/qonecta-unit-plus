@@ -121,13 +121,26 @@ class ClusterMapActivity : Activity(), SurfaceHolder.Callback {
         super.onResume()
         hideSystemBars()
         if (!ClusterMapController.isActive) {
+            AppLog.i("[ClusterMap] activity resumed while the map is off - closing")
             finish()
             return
         }
         refreshOverlayUi()
     }
 
+    // #213: the cluster map vanished mid-drive and the report could not tell why; these lines show it.
+    override fun onStart() {
+        super.onStart()
+        AppLog.i("[ClusterMap] activity start")
+    }
+
+    override fun onStop() {
+        AppLog.i("[ClusterMap] activity stop (finishing=$isFinishing)")
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        AppLog.i("[ClusterMap] activity destroy (finishing=$isFinishing)")
         surfaceView?.holder?.removeCallback(this)
         ClusterMapController.onActivityDestroyed(this)
         super.onDestroy()

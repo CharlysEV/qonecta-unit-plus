@@ -40,6 +40,9 @@ object DiagnosticReport {
             appendLine("DiAuto ${context.packageManager.getPackageInfo(context.packageName, 0).versionName} · diagnostic report")
             appendLine("Android=${Build.VERSION.RELEASE}; API=${Build.VERSION.SDK_INT}")
             appendLine("Head unit: ${Build.MANUFACTURER} ${Build.MODEL}; board=${Build.BOARD}; build=${Build.DISPLAY}")
+            // The car's public code on qonecta.app: the admin finds the car and its account from it (21/12).
+            val carCode = com.headqlink.unit.update.UnitUpdateClient.carCode(context)
+            appendLine("Qonecta car: ${carCode.ifBlank { if (com.headqlink.unit.update.UnitUpdateClient.isLinked(context)) "linked (code not received yet)" else "not linked" }}; Leapmotor model setting=${settings.c10Variant.ifBlank { "-" }}")
             appendLine(widevineLine())
             appendLine(com.headqlink.unit.sound.SoundFx.availableEffectsLine())
             appendLine("Wireless mode=${settings.wifiConnectionMode}; native transport=${settings.nativeApTransport}")

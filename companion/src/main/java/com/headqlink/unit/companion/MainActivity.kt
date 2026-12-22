@@ -88,6 +88,12 @@ class MainActivity : Activity() {
     private var lastStateKey: BridgeState.Snapshot? = null
     private val stateListener: (BridgeState.Snapshot) -> Unit = { s ->
         CompanionCloud.setConnectedToUnit(s.phase == BridgeState.Phase.CONNECTED)
+        if (s.phase == BridgeState.Phase.CONNECTED && s.carAppVersion.isNotBlank() &&
+            s.carAppVersion != UnitUpdateNotice.carVersion(this)
+        ) {
+            UnitUpdateNotice.rememberCarVersion(this, s.carAppVersion)
+            maybeShowUnitUpdate()
+        }
         // Foro #122: while pairing, the bridge reports its state again and again; repainting the whole screen each
         // time made it jump up and down and closed the keyboard of the PIN field. Only when something visible changes.
         val key = s.copy(dataRequestsServed = 0, lastDataHost = "", lastRoute = "")
@@ -343,6 +349,7 @@ class MainActivity : Activity() {
         }
         CompanionWidgetUpdater.poke(this)
         maybeOfferCarAssociation()
+        maybeShowUnitUpdate()
         if (waitingInstallPermission &&
             pendingInstallApk?.exists() == true &&
             CompanionAppUpdater.canInstallPackages(this)
@@ -1047,6 +1054,20 @@ class MainActivity : Activity() {
                 )
             } else {
                 ""
+            }
+            val pendingUnit = UnitUpdateNotice.pendingUpdate(this@MainActivity)
+            if (pendingUnit.isNotEmpty()) {
+                addView(text(
+                    tr(
+                        "⬆️ Nueva en qonecta.app: v$pendingUnit (en el coche: v${UnitUpdateNotice.carVersion(this@MainActivity)})",
+                        "⬆️ New on qonecta.app: v$pendingUnit (in the car: v${UnitUpdateNotice.carVersion(this@MainActivity)})",
+                        "⬆️ Neu auf qonecta.app: v$pendingUnit (im Auto: v${UnitUpdateNotice.carVersion(this@MainActivity)})",
+                        "⬆️ Nuova su qonecta.app: v$pendingUnit (in auto: v${UnitUpdateNotice.carVersion(this@MainActivity)})",
+                        "⬆️ Nova em qonecta.app: v$pendingUnit (no carro: v${UnitUpdateNotice.carVersion(this@MainActivity)})",
+                        "⬆️ qonecta.app 有新版本：v$pendingUnit（车上：v${UnitUpdateNotice.carVersion(this@MainActivity)}）",
+                    ),
+                    13f, OK, bold = true,
+                ).apply { setPadding(0, dp(6), 0, 0) })
             }
             addView(text(
                 verInfo + tr(
@@ -2212,6 +2233,38 @@ class MainActivity : Activity() {
             }
             .setNegativeButton(tr("Cerrar", "Close", "Schließen", "Chiudi", "Fechar"), null)
             .show()
+    }
+
+    /** #216: on opening, a notice when the car runs an older Qonecta Unit than qonecta.app (once a day per version). */
+    private fun maybeShowUnitUpdate() {
+        UnitUpdateNotice.check(this) { car, latest ->
+            if (isFinishing || isDestroyed) return@check
+            AlertDialog.Builder(this)
+                .setTitle(tr(
+                    "⬆️ Nueva versión de Qonecta Unit",
+                    "⬆️ New Qonecta Unit version",
+                    "⬆️ Neue Qonecta Unit Version",
+                    "⬆️ Nuova versione di Qonecta Unit",
+                    "⬆️ Nova versão do Qonecta Unit",
+                    "⬆️ Qonecta Unit 新版本",
+                ))
+                .setMessage(tr(
+                    "En el coche: v$car\nEn qonecta.app: v$latest",
+                    "In the car: v$car\nOn qonecta.app: v$latest",
+                    "Im Auto: v$car\nAuf qonecta.app: v$latest",
+                    "In auto: v$car\nSu qonecta.app: v$latest",
+                    "No carro: v$car\nEm qonecta.app: v$latest",
+                    "车上：v$car\nqonecta.app：v$latest",
+                ))
+                .setPositiveButton(tr("Actualizar", "Update", "Aktualisieren", "Aggiorna", "Atualizar", "更新")) { _, _ ->
+                    activeTab = TAB_CONNECT
+                    connectionPage = 1
+                    render()
+                    scrollView.scrollTo(0, 0)
+                }
+                .setNegativeButton(tr("Más tarde", "Later", "Später", "Più tardi", "Mais tarde", "稍后"), null)
+                .show()
+        }
     }
 
     private fun showConfigSyncDialog() {

@@ -688,6 +688,7 @@ class CarRouteTabView(
             // #212: a lower chart and the arrival battery among the chips, so it shows without scrolling.
             centerStage.layoutParams = LinearLayout.LayoutParams(full, u(COMPACT_STAGE_HEIGHT_DP)).apply { topMargin = u(6) }
             kpiArrivalBox.visibility = View.VISIBLE
+            styleKpiChips(compact = true)
             rightCol.layoutParams = LinearLayout.LayoutParams(full, wrap)
             weatherCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
             batteryCard.layoutParams = LinearLayout.LayoutParams(full, wrap).apply { bottomMargin = u(10) }
@@ -709,6 +710,7 @@ class CarRouteTabView(
         } else {
             moveMainRow(intoScroll = false)
             kpiArrivalBox.visibility = View.GONE
+            styleKpiChips(compact = false)
             mainRow.orientation = LinearLayout.HORIZONTAL
             routeCard.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.85f).apply { marginEnd = u(12) }
             centerStage.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = u(6) }
@@ -732,6 +734,16 @@ class CarRouteTabView(
         mapWebView?.postDelayed({
             if (!destroyed) mapWebView?.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
         }, 180L)
+    }
+
+    /** #212: lower chips in the narrow (split) panel, the usual size at full width. */
+    private fun styleKpiChips(compact: Boolean) {
+        for (i in 0 until kpiRow.childCount) {
+            kpiRow.getChildAt(i).setPadding(u(if (compact) 10 else 12), u(if (compact) 5 else 8), u(if (compact) 10 else 12), u(if (compact) 5 else 8))
+        }
+        listOf(kpiRemainVal, kpiEtaVal, kpiEnergyVal, kpiConsVal, kpiArrivalVal).forEach {
+            it.setScaledTextSize(sf, if (compact) 16.5f else 19f)
+        }
     }
 
     /** The chargers list's own scroll: the last child of the chargers card. */
@@ -3439,6 +3451,10 @@ class CarRouteTabView(
             val width = MeasureSpec.getSize(widthMeasureSpec)
             wrapRows = compactMode && width in 1 until u(680)
             if (!wrapRows) return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            if (metrics) {
+                setMeasuredDimension(width, grid(width, false))
+                return
+            }
             val gap = u(6)
             val itemWidth = if (metrics) ((width - gap) / 2).coerceAtLeast(1) else width
             for (i in 0 until childCount) {
@@ -3471,8 +3487,47 @@ class CarRouteTabView(
             return y + height
         }
 
+        /**
+         * #212: the chips in an even grid - 3 per line when there is room (2 on very narrow
+         * panels), the last line shared out to the full width, and every chip as tall as the tallest.
+         */
+        private fun grid(width: Int, place: Boolean): Int {
+            val gap = u(6)
+            val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
+            if (shown.isEmpty()) return 0
+            val cols = if (width >= u(390)) 3 else 2
+            fun widthOf(index: Int): Int {
+                val lineStart = index / cols * cols
+                val inLine = minOf(cols, shown.size - lineStart)
+                return ((width - gap * (inLine - 1)) / inLine).coerceAtLeast(1)
+            }
+            if (!place) {
+                val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                shown.forEachIndexed { i, c -> c.measure(MeasureSpec.makeMeasureSpec(widthOf(i), MeasureSpec.EXACTLY), unspecified) }
+                val tallest = shown.maxOf { it.measuredHeight }
+                shown.forEachIndexed { i, c ->
+                    c.measure(MeasureSpec.makeMeasureSpec(widthOf(i), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.EXACTLY))
+                }
+            }
+            val h = shown.first().measuredHeight
+            val lines = (shown.size + cols - 1) / cols
+            if (place) {
+                shown.forEachIndexed { i, c ->
+                    val line = i / cols
+                    val x = (i - line * cols) * (widthOf(i) + gap)
+                    val y = line * (h + gap)
+                    c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+                }
+            }
+            return lines * h + (lines - 1) * gap
+        }
+
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-            if (wrapRows) lines(r - l, true) else super.onLayout(changed, l, t, r, b)
+            when {
+                !wrapRows -> super.onLayout(changed, l, t, r, b)
+                metrics -> grid(r - l, true)
+                else -> lines(r - l, true)
+            }
         }
     }
 

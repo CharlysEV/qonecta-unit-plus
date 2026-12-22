@@ -31,6 +31,9 @@
     <string name="qz_batt_optimal">🌡️ Bat %1$s °C · Ótima DC</string>
     <string name="qz_dial_max">MÁXIMA</string>
     <string name="qz_chart_battery" formatted="false">Bateria %</string>
+    <string name="qz_chart_climb">Subida</string>
+    <string name="qz_chart_descent">Descida</string>
+    <string name="qz_chart_dc_stop">Paragem DC</string>
     <string name="qz_last_trip_cost">CUSTO DA ÚLTIMA VIAGEM</string>
     <string name="qz_aq_status">🐠 %1$s peixes · Toca na água para os alimentar</string>
 </resources>

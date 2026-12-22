@@ -1821,7 +1821,11 @@ class QonectaSettingsFragment : Fragment() {
                 checked = settings.clusterMapEnabled,
             ) { checked ->
                 settings.clusterMapEnabled = checked
-                if (!checked) ClusterMapController.stop(context = requireContext())
+                if (!checked) {
+                    ClusterMapController.stop(context = requireContext(), reason = "settings-switch")
+                } else {
+                    App.provide(requireContext()).commManager.resumeClusterMap(requireContext())
+                }
                 flashSaved()
                 renderActiveTab(preserveScroll = true)
             }
@@ -2638,7 +2642,8 @@ class QonectaSettingsFragment : Fragment() {
             }
             return
         }
-        val account = com.headqlink.unit.update.UnitUpdateClient.account(ctx).ifBlank { "qonecta.app" }
+        val account = com.headqlink.unit.update.UnitUpdateClient.account(ctx).ifBlank { "qonecta.app" } +
+            com.headqlink.unit.update.UnitUpdateClient.carCode(ctx).let { if (it.isBlank()) "" else " · $it" }
         val last = com.headqlink.unit.update.UnitUpdateClient.lastCheckMs(ctx)
         val lastText = if (last <= 0L) {
             getString(R.string.qup_never)

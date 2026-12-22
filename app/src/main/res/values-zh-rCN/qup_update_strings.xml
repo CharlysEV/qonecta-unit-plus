@@ -42,7 +42,7 @@
     <string name="qup_saved">✅ 已校验并保存到 %1$s。打开文件夹并点按该文件即可安装。</string>
     <string name="qup_open_folder">打开文件夹</string>
     <string name="qup_download_failed">下载失败（%1$s）。</string>
-    <string name="qup_need_wifi">为了不消耗车辆流量，更新只通过 Wi-Fi 下载。请把车辆连接到手机的热点后再试。本次更新约 %1$d MB。</string>
+    <string name="qup_need_wifi">为了不消耗车辆流量，更新只通过 Wi-Fi 下载。请把车辆连接到手机的热点后再试。本次更新约 %1$d MB。车辆目前没有可上网的 Wi-Fi：无线 Android Auto 只是与手机的直连，不会给车辆提供网络。</string>
     <string name="qup_retry">重试</string>
     <string name="qup_close">关闭</string>
     <string name="qup_cancel">取消</string>

@@ -121,7 +121,8 @@ class AapNavigation(
                     val destKey = dests.joinToString(" | ")
                     if (destKey != lastLoggedDestinations) {
                         lastLoggedDestinations = destKey
-                        AppLog.i("[QU-Nav] Android Auto destinations (${dests.size}): ${destKey.ifEmpty { "-" }}")
+                        // Never the address itself: reports are shared on the forum (21/12).
+                        AppLog.i("[QU-Nav] Android Auto destinations: ${dests.size}")
                     }
                     scheduleDebouncedBroadcast(NAV_EVENT_TYPE_STATE)
                     true

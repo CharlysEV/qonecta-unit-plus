@@ -378,6 +378,22 @@ class QrScannerActivity : Activity() {
             ?: return
 
         val parsed = CompanionQrPayload.decode(decodedText)
+        val carLink = if (parsed == null) CarLinkQr.linkUrl(decodedText) else null
+        if (carLink != null && decodedOnce.compareAndSet(false, true)) {
+            // «Vincular este coche» (car ↔ qonecta.app account): it is not the bridge QR, open its page instead.
+            vibrateSuccess()
+            runOnUiThread {
+                Toast.makeText(this, tr(
+                    "Este QR vincula el coche a tu cuenta: se abre qonecta.app. Para emparejar Companion, en el coche: Ajustes › Conexión › «Emparejar móvil (PIN + QR)».",
+                    "This QR links the car to your account: opening qonecta.app. To pair Companion, in the car: Settings › Connection › «Pair phone (PIN + QR)».",
+                    "Dieser QR verknüpft das Auto mit deinem Konto: qonecta.app wird geöffnet. Companion koppeln im Auto: Einstellungen › Verbindung › «Handy koppeln (PIN + QR)».",
+                    "Este QR liga o carro à tua conta: abre-se qonecta.app. Para emparelhar o Companion, no carro: Definições › Ligação › «Emparelhar telemóvel (PIN + QR)».",
+                ), Toast.LENGTH_LONG).show()
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(carLink))) }
+                finish()
+            }
+            return
+        }
         if (parsed == null) {
             runOnUiThread {
                 statusTv.text = tr(

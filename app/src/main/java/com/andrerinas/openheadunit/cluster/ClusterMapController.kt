@@ -261,12 +261,14 @@ object ClusterMapController {
         }
     }
 
-    fun stop(mode: Mode? = null, context: Context? = null) {
+    /** [reason] goes to the log, so a report shows who turned the cluster map off (#213). */
+    fun stop(mode: Mode? = null, context: Context? = null, reason: String = "?") {
         if (mode != null && currentMode != null && currentMode != mode) {
             return
         }
         val previousMode = currentMode
         val wasActive = isActive || activityRef?.get() != null || autoSdkBound
+        if (wasActive) AppLog.i("[ClusterMap] stop(reason=$reason, mode=$mode, was=$previousMode)")
         isActive = false
         currentMode = null
         currentSurface = null

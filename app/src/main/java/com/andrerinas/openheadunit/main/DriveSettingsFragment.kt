@@ -42,7 +42,9 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
             val next = !settings.clusterMapEnabled
             settings.clusterMapEnabled = next
             if (!next) {
-                ClusterMapController.stop(context = requireContext())
+                ClusterMapController.stop(context = requireContext(), reason = "drive-switch")
+            } else {
+                App.provide(requireContext()).commManager.resumeClusterMap(requireContext())
             }
             refreshClusterCard(view)
             Toast.makeText(

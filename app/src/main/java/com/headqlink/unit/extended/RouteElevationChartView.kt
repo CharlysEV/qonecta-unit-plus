@@ -416,10 +416,10 @@ class RouteElevationChartView(context: Context) : View(context) {
             // 5. Leyenda limpia abajo (Subida · Bajada · Batería · Cargador)
             val ly = h - 3f * sf
             var lx = padL
-            lx = drawSwatch(canvas, lx, ly, PanelFormat.RED, "Subida")
-            lx = drawSwatch(canvas, lx, ly, PanelFormat.TAB_ACTIVE_BG, "Bajada")
+            lx = drawSwatch(canvas, lx, ly, PanelFormat.RED, context.getString(R.string.qz_chart_climb))
+            lx = drawSwatch(canvas, lx, ly, PanelFormat.TAB_ACTIVE_BG, context.getString(R.string.qz_chart_descent))
             lx = drawSwatch(canvas, lx, ly, PanelFormat.ACCENT, context.getString(R.string.qz_chart_battery))
-            drawSwatch(canvas, lx, ly, PanelFormat.AMBER, "Parada DC")
+            drawSwatch(canvas, lx, ly, PanelFormat.AMBER, context.getString(R.string.qz_chart_dc_stop))
         }
     }
 

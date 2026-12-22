@@ -36,6 +36,7 @@ object UnitUpdateClient {
     private const val PREFS = "qonecta_unit_update"
     private const val K_TOKEN = "car_token"
     private const val K_ACCOUNT = "account"
+    private const val K_CAR_CODE = "car_code"
     private const val K_LAST_CHECK = "last_check_ms"
     private const val K_LATEST = "latest_version"
     private const val CONNECT_TIMEOUT_MS = 12_000
@@ -99,6 +100,14 @@ object UnitUpdateClient {
 
     fun account(ctx: Context): String = prefs(ctx).getString(K_ACCOUNT, "").orEmpty()
 
+    /** The car's public code on qonecta.app («Q-3F9A1C»), shown in the settings and the report; "" until the hub sends it. */
+    fun carCode(ctx: Context): String = prefs(ctx).getString(K_CAR_CODE, "").orEmpty()
+
+    private fun rememberCarCode(ctx: Context, json: org.json.JSONObject?) {
+        val code = json?.optString("car_code").orEmpty()
+        if (Regex("^Q-[0-9A-F]{6}$").matches(code) && code != carCode(ctx)) prefs(ctx).edit().putString(K_CAR_CODE, code).apply()
+    }
+
     fun lastCheckMs(ctx: Context): Long = prefs(ctx).getLong(K_LAST_CHECK, 0L)
 
     /** Newest version seen on the hub that is newer than this build, or null. */
@@ -124,7 +133,7 @@ object UnitUpdateClient {
     private const val RETRY_OFFLINE_MS = 30L * 60 * 1000
 
     private fun forget(ctx: Context) {
-        prefs(ctx).edit().remove(K_TOKEN).remove(K_ACCOUNT).remove(K_LATEST).remove(K_LAST_CHECK).apply()
+        prefs(ctx).edit().remove(K_TOKEN).remove(K_ACCOUNT).remove(K_CAR_CODE).remove(K_LATEST).remove(K_LAST_CHECK).apply()
     }
 
     /** "core" for the Core build, "unit_plus" for Unit+ Extended (the hub's release editions). */
@@ -200,6 +209,7 @@ object UnitUpdateClient {
                         prefs(ctx).edit()
                             .putString(K_TOKEN, token)
                             .putString(K_ACCOUNT, account)
+                            .putString(K_CAR_CODE, json.optString("car_code"))
                             .remove(K_LATEST)
                             .remove(K_LAST_CHECK)
                             .apply()
@@ -238,6 +248,7 @@ object UnitUpdateClient {
                     Check.Relink
                 }
                 code == 404 -> {
+                    rememberCarCode(ctx, json)
                     markChecked(ctx, null)
                     Check.NoRelease
                 }
@@ -255,6 +266,7 @@ object UnitUpdateClient {
                         account = json.optString("account"),
                     )
                     if (rel.account.isNotBlank()) prefs(ctx).edit().putString(K_ACCOUNT, rel.account).apply()
+                    rememberCarCode(ctx, json)
                     markChecked(ctx, rel.version)
                     if (isNewer(rel.version)) Check.Available(rel) else Check.UpToDate(rel.version)
                 }

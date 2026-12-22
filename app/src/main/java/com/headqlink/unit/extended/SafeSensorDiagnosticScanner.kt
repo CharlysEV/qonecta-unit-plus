@@ -157,7 +157,7 @@ object SafeSensorDiagnosticScanner {
         if (nmea != null) {
             val altPart = if (nmea.altitudeM.isNaN()) "—" else "${String.format(loc, "%.0f", nmea.altitudeM)} m"
             val ageSec = ((System.currentTimeMillis() - nmea.timestampMs).coerceAtLeast(0L)) / 1000L
-            out.appendLine("  NMEA AutoSDK: lat=${String.format(loc, "%.5f", nmea.lat)}, lon=${String.format(loc, "%.5f", nmea.lon)}, alt=$altPart (hace ${ageSec}s)")
+            out.appendLine("  NMEA AutoSDK: con fix · alt=$altPart (hace ${ageSec}s)")
         } else {
             out.appendLine("  NMEA AutoSDK: sin fix todavía")
         }

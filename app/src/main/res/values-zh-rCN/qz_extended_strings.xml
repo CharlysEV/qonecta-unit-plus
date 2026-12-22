@@ -31,6 +31,9 @@
     <string name="qz_batt_optimal">🌡️ 电池 %1$s °C · 直流最佳</string>
     <string name="qz_dial_max">最高</string>
     <string name="qz_chart_battery" formatted="false">电量 %</string>
+    <string name="qz_chart_climb">上坡</string>
+    <string name="qz_chart_descent">下坡</string>
+    <string name="qz_chart_dc_stop">直流快充停靠</string>
     <string name="qz_last_trip_cost">上次行程费用</string>
     <string name="qz_aq_status">🐠 %1$s 条鱼 · 轻点水面喂食</string>
 </resources>
