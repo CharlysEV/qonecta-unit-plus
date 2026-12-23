@@ -744,8 +744,9 @@
   window.addEventListener('resize', resize);
 
   // ---------------------------------------------------------------- color de la carrocería
-  // Los cinco de Leapmotor España: Verde Jade, Blanco Lunar, Negro Metálico, Gris Medianoche y Gris Tierra.
-  var COLORS = ['#123c29', '#e6e8e6', '#121316', '#34393f', '#8c8a82'];
+  // Los cinco de Leapmotor España: Verde Jade, Blanco Lunar, Negro Metálico, Gris Medianoche y Gris Tierra;
+  // y un negro puro, porque con las luces del modelo el metálico se ve gris (22-12).
+  var COLORS = ['#123c29', '#e6e8e6', '#121316', '#34393f', '#8c8a82', '#010102'];
   var colorBox = document.getElementById('colors');
   function setColor(hex, save) {
     paint.color.set(hex);

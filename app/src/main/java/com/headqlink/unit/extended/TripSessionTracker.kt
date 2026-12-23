@@ -495,9 +495,9 @@ class TripSessionTracker {
             cloudAgeMs: Long,
             maxCloudAgeMs: Long = 90_000L,
         ): Double? {
-            val isCharging = chargingStatus == 1 || chargingStatus == 2
-            if (!isCharging || isMoving) return null
+            if (!ChargeState.isCharging(chargingStatus) || isMoving) return null
             if (cloudPowerKw.isNaN() || cloudAgeMs !in 0L..maxCloudAgeMs) return null
+            if (!ChargeState.plausibleCloudKw(chargingStatus, kotlin.math.abs(cloudPowerKw))) return null
             return cloudPowerKw
         }
 

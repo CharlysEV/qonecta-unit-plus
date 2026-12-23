@@ -450,6 +450,11 @@ class Settings(private val context: Context) {
         get() = prefs.getString("qu-car3d-color", "#e6e8e6") ?: "#e6e8e6"
         set(value) { prefs.edit().putString("qu-car3d-color", value).apply() }
 
+    /** Colour of the bundled photo of the car (models shown with a photo, not in 3D): "" as shot, "black" (B10). */
+    var carPhotoPaint: String
+        get() = prefs.getString("qu-car-photo-paint", "") ?: ""
+        set(value) { prefs.edit().putString("qu-car-photo-paint", value).apply() }
+
     /** C10 owners: the official photo of their car instead of the 3D model (the other models always get the photo). */
     var carPhotoOnC10: Boolean
         get() = prefs.getBoolean("qu-car-photo-c10", false)

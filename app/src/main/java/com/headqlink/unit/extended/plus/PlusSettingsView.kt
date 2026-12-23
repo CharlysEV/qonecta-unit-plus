@@ -2347,20 +2347,50 @@ class PlusSettingsView(
         )
         detailCol.addView(styleCard)
 
-        // 4. C10 paint (3D car and drawings)
-        val paintCard = lookCard(context.getString(R.string.qx_paint_card), context.getString(R.string.qx_paint_card_desc))
-        val curPaint = settings.car3dColor.lowercase(Locale.ROOT)
-        addGrid(
-            paintCard,
-            PanelLook.PAINTS.map { p ->
-                lookChip(PanelLook.paintLabel(context, p), curPaint == p.hex3d, intArrayOf(p.swatch)) {
-                    settings.car3dColor = p.hex3d
-                    applyLook()
-                }
-            },
-            if (compactMode) 3 else 5,
+        // 4. Paint: the 3D C10, or the photo of the models that have it in black (B10)
+        val family = com.headqlink.unit.extended.CarPhotoStore.familyFor(
+            com.headqlink.unit.extended.CarPhotoStore.state(context).modelKey,
+            com.headqlink.unit.extended.ChargeLogEngine.resolveProfile(
+                settings.c10Variant,
+                com.headqlink.unit.extended.SafeLeapBatteryProbe.snapshot.value.nominalBatteryKwh,
+                com.headqlink.unit.extended.SafeLeapBatteryProbe.snapshot.value.isReev,
+            ).modelFamily,
         )
-        detailCol.addView(paintCard)
+        if (family == "c10") {
+            val paintCard = lookCard(context.getString(R.string.qx_paint_card), context.getString(R.string.qx_paint_card_desc))
+            val curPaint = settings.car3dColor.lowercase(Locale.ROOT)
+            addGrid(
+                paintCard,
+                PanelLook.PAINTS.map { p ->
+                    lookChip(PanelLook.paintLabel(context, p), curPaint == p.hex3d, intArrayOf(p.swatch)) {
+                        settings.car3dColor = p.hex3d
+                        applyLook()
+                    }
+                },
+                3,
+            )
+            detailCol.addView(paintCard)
+        } else if (com.headqlink.unit.extended.CarPhotoStore.hasBlackPhoto(family)) {
+            val black = com.headqlink.unit.extended.CarPhotoStore.PAINT_BLACK
+            val photoCard = lookCard(
+                context.getString(R.string.qx_paint_photo_card, family.uppercase(Locale.ROOT)),
+                context.getString(R.string.qx_paint_photo_card_desc),
+            )
+            addGrid(
+                photoCard,
+                listOf(
+                    "" to context.getString(R.string.qx_paint_original),
+                    black to context.getString(R.string.qx_paint_deep_black),
+                ).map { (id, label) ->
+                    lookChip(label, settings.carPhotoPaint == id, intArrayOf(if (id == black) 0xFF000000.toInt() else 0xFF7E93AB.toInt())) {
+                        settings.carPhotoPaint = id
+                        applyLook()
+                    }
+                },
+                3,
+            )
+            detailCol.addView(photoCard)
+        }
 
         // 5. Night Panel
         detailCol.addView(

@@ -171,6 +171,7 @@
     <string name="qx_paint_canopy_grey">Gris Canopy</string>
     <string name="qx_paint_tundra_grey">Gris Tierra</string>
     <string name="qx_paint_carbon_black">Negro Carbón</string>
+    <string name="qx_paint_deep_black">Negro</string>
     <string name="qx_hex_hint">#0D1B2A (vacío = tema por defecto)</string>
     <string name="qx_tdt_default">TDTChannels España (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">Este coche no ofrece la pantalla del permiso «Mostrar sobre otras apps». Al arrancar el coche, Unit+ mostrará en su lugar una notificación para abrirse.</string>
@@ -201,4 +202,7 @@
     <string name="qs_fx_bass">Refuerzo de graves</string>
     <string name="qs_fx_wide">Amplitud estéreo</string>
     <string name="qs_fx_loud">Volumen extra</string>
+    <string name="qx_paint_photo_card">🚗 Pintura %1$s</string>
+    <string name="qx_paint_photo_card_desc">Color de la foto del coche en la pestaña Estado. Si Companion manda la foto oficial o la tuya, se ve esa.</string>
+    <string name="qx_paint_original">El de la foto</string>
 </resources>

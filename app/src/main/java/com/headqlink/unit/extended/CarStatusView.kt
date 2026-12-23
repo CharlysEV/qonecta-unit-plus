@@ -317,12 +317,11 @@ class CarStatusView(
             ageColor = if (snap.isDemo) PanelFormat.AMBER else ageCol,
         )
 
-        val isCharging = snap.chargingStatus == 1 || snap.chargingStatus == 2
+        val isCharging = ChargeState.isCharging(snap.chargingStatus)
         val chargeLabel = when (snap.chargingStatus) {
-            1 -> "⚡ ${res.getString(R.string.qu_ext_charging_ac)}"
-            2 -> "⚡ ${res.getString(R.string.qu_ext_charging_dc)}"
-            3 -> "⚡ ${res.getString(R.string.qu_ext_charging_done)}"
-            0 -> "⚡ ${res.getString(R.string.qu_ext_charging_unplugged)}"
+            1, 2 -> "⚡ ${res.getString(R.string.qu_ext_charging_ac)}"
+            3 -> "⚡ ${res.getString(R.string.qu_ext_charging_dc)}"
+            ChargeState.UNPLUGGED -> "⚡ ${res.getString(R.string.qu_ext_charging_unplugged)}"
             else -> "⚡ ${PanelFormat.NONE}"
         }
         setTextIfChanged(chargingStatusView, InterfaceStyle.label(chargeLabel))

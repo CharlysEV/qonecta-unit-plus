@@ -13,4 +13,5 @@
     <string name="qw_batt_unknown">🔋 Bat — (Cloud)</string>
     <string name="qw_batt_cool">🌡️ Bat %1$s °C · Morna</string>
     <string name="qw_batt_hot">🔥 Bat %1$s °C · Quente</string>
+    <string name="qx_charge_measuring">A medir a potência…</string>
 </resources>

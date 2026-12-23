@@ -192,7 +192,7 @@ object VehicleSafetyAlertMonitor {
         unit: UnitTelemetry.Data?,
         remoteClimateActive: Boolean,
     ): ClimateLeftOnEval {
-        if (!isUnattendedParked(cd, unit) || cd == null || cd.pluggedIn) {
+        if (!isUnattendedParked(cd, unit) || cd == null || cd.maybePlugged) {
             return ClimateLeftOnEval(false, false, cd?.socPct ?: Double.NaN, "")
         }
         val active = cd.climateActive == true || (cd.climateActive == null && remoteClimateActive)
@@ -212,7 +212,7 @@ object VehicleSafetyAlertMonitor {
         cd: CompanionCloud.CarData?,
         unit: UnitTelemetry.Data?,
     ): String {
-        if (!isUnattendedParked(cd, unit) || cd == null || cd.pluggedIn || cd.charging) return ""
+        if (!isUnattendedParked(cd, unit) || cd == null || cd.maybePlugged || cd.charging) return ""
         if (cd.socPct.isNaN()) return ""
         val scope = vin.trim().ifBlank { "default" }
         return if (cd.socPct < RESERVE_ALERT_SOC) "$scope|reserve" else ""
@@ -392,7 +392,7 @@ object VehicleSafetyAlertMonitor {
 
         val resvSig = evaluateLowReserve(vin, cd, unit)
         if (resvSig.isEmpty()) {
-            val clearReserve = cd == null || cd.pluggedIn || cd.charging || (!cd.socPct.isNaN() && cd.socPct >= RESERVE_CLEAR_SOC)
+            val clearReserve = cd == null || cd.maybePlugged || cd.charging || (!cd.socPct.isNaN() && cd.socPct >= RESERVE_CLEAR_SOC)
             if (clearReserve) {
                 cancelNotification(ctx, NOTIF_ID_LOW_RESERVE)
                 sp.edit().remove(K_RESV_NOTIF_SIG).apply()

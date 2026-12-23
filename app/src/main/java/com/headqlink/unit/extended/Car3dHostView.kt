@@ -136,12 +136,12 @@ class Car3dHostView(
             unmountWebView()
         }
         val cloudPhoto = st.cloudPhoto
-        val key = if (cloudPhoto != null) "cloud:${st.version}" else "bundled:$family"
+        val key = if (cloudPhoto != null) "cloud:${st.version}" else "bundled:${CarPhotoStore.photoName(family, settings.carPhotoPaint)}"
         if (key != shownPhotoKey) {
             shownPhotoKey = key
-            val bmp = cloudPhoto ?: CarPhotoStore.bundledPhoto(context, family)
+            val bmp = cloudPhoto ?: CarPhotoStore.bundledPhoto(context, family, settings.carPhotoPaint)
             photoView.setImageBitmap(bmp)
-            creditView.text = if (cloudPhoto == null) CarPhotoStore.credit(family) else ""
+            creditView.text = if (cloudPhoto == null) CarPhotoStore.credit(family, settings.carPhotoPaint) else ""
             AppLog.i("[QU-3D] car picture: $key (${if (bmp == null) "none, silhouette" else "${bmp.width}x${bmp.height}"})")
         }
         val hasPicture = photoView.drawable != null

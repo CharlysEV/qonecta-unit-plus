@@ -369,9 +369,10 @@ class CarChargesTabView(
                 live.endSoc,
                 live.addedKwh,
             )
-            subMetricsTv.text = context.getString(
+            val liveKw = if (st.livePowerKw.isNaN()) live.avgKw else st.livePowerKw
+            subMetricsTv.text = if (liveKw.isNaN()) context.getString(R.string.qx_charge_measuring) else context.getString(
                 R.string.qw_live_metrics,
-                if (st.livePowerKw.isNaN()) live.avgKw else st.livePowerKw,
+                liveKw,
                 live.peakKw,
                 live.durationMin,
                 live.estimatedCostEur,

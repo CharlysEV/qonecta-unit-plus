@@ -151,6 +151,7 @@ public class LeapStatusTest {
 
         LeapStatus s = LeapStatus.fromMap(m);
         assertFalse(s.pluggedIn());
+        assertFalse(s.pluggedInOrWaiting());
         assertFalse(s.charging());
 
         // Same REEV really charging: current flows, so the AC input counts again.
@@ -158,13 +159,22 @@ public class LeapStatusTest {
         m.put("chargeRemainTime", 180);
         assertTrue(LeapStatus.fromMap(m).pluggedIn());
 
-        // A BEV keeps trusting the AC input as before: parked with the cable in, waiting for a scheduled charge, looks
-        // exactly like the stuck signal, and the cable button and parking alerts depend on it.
+        // A BEV gets the same stuck signal (#165 of Qonecta+, #219), so it isn't shown as plugged. Waiting for a
+        // scheduled charge looks exactly like it, so the cable button and the parking alerts still count it.
         Map<String, Object> bev = baseSignals();
         bev.put("chargeState", 0);
         bev.put("acInputSlowCharge", 1);
         bev.put("batteryCurrent", 0.1);
+        assertFalse(LeapStatus.fromMap(bev).pluggedIn());
+        assertTrue(LeapStatus.fromMap(bev).pluggedInOrWaiting());
+
+        // Really charging, the BEV is plugged; and driving with the signal stuck it never counts.
+        bev.put("chargeState", 1);
+        bev.put("batteryCurrent", -12.0);
+        bev.put("chargeRemainTime", 240);
         assertTrue(LeapStatus.fromMap(bev).pluggedIn());
+        bev.put("gear", 1);
+        assertFalse(LeapStatus.fromMap(bev).pluggedInOrWaiting());
     }
 
     @Test

@@ -145,7 +145,7 @@ class HomeCarCardView @JvmOverloads constructor(
         battery.box.visibility = if (snap.hasBatteryData) VISIBLE else GONE
         if (snap.hasBatteryData) {
             battery.value.set(NumberFormat.getPercentInstance(locale).format(snap.socPct / 100.0))
-            val charging = snap.chargingStatus == 1 || snap.chargingStatus == 2
+            val charging = com.headqlink.unit.extended.ChargeState.isCharging(snap.chargingStatus)
             battery.label.set(
                 (if (charging) "⚡ " + context.getString(R.string.qhc_charging) else context.getString(R.string.qhc_battery))
                     .uppercase(locale),

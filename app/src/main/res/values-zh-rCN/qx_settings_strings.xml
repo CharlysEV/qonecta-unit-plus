@@ -171,6 +171,7 @@
     <string name="qx_paint_canopy_grey">天幕灰</string>
     <string name="qx_paint_tundra_grey">苔原灰</string>
     <string name="qx_paint_carbon_black">碳黑</string>
+    <string name="qx_paint_deep_black">纯黑</string>
     <string name="qx_hex_hint">#0D1B2A(留空 = 默认主题)</string>
     <string name="qx_tdt_default">TDTChannels 西班牙 (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">此车机未提供“显示在其他应用上层”权限页面。车辆启动时,Unit+ 会改为显示一条通知来打开自己。</string>
@@ -201,4 +202,7 @@
     <string name="qs_fx_bass">低音增强</string>
     <string name="qs_fx_wide">立体声宽度</string>
     <string name="qs_fx_loud">额外音量</string>
+    <string name="qx_paint_photo_card">🚗 %1$s 车漆</string>
+    <string name="qx_paint_photo_card_desc">“状态”标签中车辆照片的颜色。如果 Companion 发送官方照片或您自己的照片，则显示该照片。</string>
+    <string name="qx_paint_original">照片原色</string>
 </resources>

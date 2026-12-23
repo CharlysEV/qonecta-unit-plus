@@ -171,6 +171,7 @@
     <string name="qx_paint_canopy_grey">Grigio Canopy</string>
     <string name="qx_paint_tundra_grey">Grigio Tundra</string>
     <string name="qx_paint_carbon_black">Nero Carbonio</string>
+    <string name="qx_paint_deep_black">Nero</string>
     <string name="qx_hex_hint">#0D1B2A (vuoto = tema predefinito)</string>
     <string name="qx_tdt_default">TDTChannels Spagna (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">Quest\'auto non offre la schermata del permesso «Mostra sopra altre app». All\'avvio dell\'auto, Unit+ mostrerà invece una notifica per aprirsi.</string>
@@ -201,4 +202,7 @@
     <string name="qs_fx_bass">Rinforzo bassi</string>
     <string name="qs_fx_wide">Ampiezza stereo</string>
     <string name="qs_fx_loud">Volume extra</string>
+    <string name="qx_paint_photo_card">🚗 Vernice %1$s</string>
+    <string name="qx_paint_photo_card_desc">Colore della foto dell\'auto nella scheda Stato. Se Companion invia la foto ufficiale o la tua, si vede quella.</string>
+    <string name="qx_paint_original">Come nella foto</string>
 </resources>

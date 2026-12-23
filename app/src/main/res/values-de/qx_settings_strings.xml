@@ -171,6 +171,7 @@
     <string name="qx_paint_canopy_grey">Canopy-Grau</string>
     <string name="qx_paint_tundra_grey">Tundragrau</string>
     <string name="qx_paint_carbon_black">Karbonschwarz</string>
+    <string name="qx_paint_deep_black">Schwarz</string>
     <string name="qx_hex_hint">#0D1B2A (leer = Standarddesign)</string>
     <string name="qx_tdt_default">TDTChannels Spanien (tv.json + EPG)</string>
     <string name="qx_startup_no_overlay">Dieses Auto bietet den Berechtigungsbildschirm „Über anderen Apps anzeigen“ nicht an. Beim Start des Autos zeigt Unit+ stattdessen eine Benachrichtigung zum Öffnen.</string>
@@ -201,4 +202,7 @@
     <string name="qs_fx_bass">Bassverstärkung</string>
     <string name="qs_fx_wide">Stereobreite</string>
     <string name="qs_fx_loud">Extra-Lautstärke</string>
+    <string name="qx_paint_photo_card">🚗 %1$s-Lackierung</string>
+    <string name="qx_paint_photo_card_desc">Farbe des Autofotos im Tab Status. Sendet Companion das offizielle oder dein eigenes Foto, wird dieses gezeigt.</string>
+    <string name="qx_paint_original">Wie auf dem Foto</string>
 </resources>

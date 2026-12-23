@@ -58,6 +58,8 @@ object PanelLook {
         Paint("canopy_grey", "Gris Canopy", 0xFF79838C.toInt(), "#34393f"),
         Paint("tundra_grey", "Gris Tierra", 0xFF8C8A82.toInt(), "#8c8a82"),
         Paint("carbon_black", "Negro Carbón", 0xFF2B3138.toInt(), "#121316"),
+        // The 3D model's lights turn carbon grey: a black car needs a true black.
+        Paint("deep_black", "Negro", 0xFF000000.toInt(), "#010102"),
     )
 
     /** Accent name in the app language (the [AccentPreset.label] is the Spanish original). */
@@ -81,6 +83,7 @@ object PanelLook {
         "canopy_grey" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_paint_canopy_grey)
         "tundra_grey" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_paint_tundra_grey)
         "carbon_black" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_paint_carbon_black)
+        "deep_black" -> ctx.getString(com.andrerinas.openheadunit.R.string.qx_paint_deep_black)
         else -> p.label
     }
 

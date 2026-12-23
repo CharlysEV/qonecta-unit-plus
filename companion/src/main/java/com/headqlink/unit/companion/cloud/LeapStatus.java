@@ -469,11 +469,11 @@ final class LeapStatus {
     }
 
     /**
-     * C10 REEV (#104): la nube deja {@code acInputSlowCharge} a true con el cable quitado, mientras el propio coche
+     * C10 REEV y eléctrico (#104, #165 de Qonecta+, #219): la nube deja {@code acInputSlowCharge} a true con el cable quitado, mientras el propio coche
      * dice «no conectado» (chargeState 0), sin tiempo restante y sin corriente. En ese caso la señal CA no vale.
      */
-    private boolean reevStuckAcInput() {
-        if (!reev() || !Boolean.TRUE.equals(acCharge) || Boolean.TRUE.equals(dcCharge)) return false;
+    private boolean stuckAcInput() {
+        if (!Boolean.TRUE.equals(acCharge) || Boolean.TRUE.equals(dcCharge)) return false;
         if (chargeState == null || chargeState != 0) return false;
         if (!Double.isNaN(chargeRemainMin) && chargeRemainMin > 0.0) return false;
         return Double.isNaN(batteryCurrent) || Math.abs(batteryCurrent) < 1.0;
@@ -488,10 +488,19 @@ final class LeapStatus {
     /** Enchufado: entrada de CA/CC activa, estado de conexión chargeState 1..4 o tiempo restante > 0 con el coche parado. */
     boolean pluggedIn() {
         if (driving()) return false;
-        if (reevStuckAcInput()) return false;
+        if (stuckAcInput()) return false;
         if (Boolean.TRUE.equals(acCharge) || Boolean.TRUE.equals(dcCharge)) return true;
         if (chargeState != null && chargeState >= 1 && chargeState <= 4) return true;
         return !Double.isNaN(chargeRemainMin) && chargeRemainMin > 0.0;
+    }
+
+    /**
+     * Enchufado, o quizá esperando la carga programada: un eléctrico con el cable puesto y sin cargar puede mandar lo
+     * mismo que la señal CA atascada. Para el botón del cable y los avisos de aparcado; lo que se enseña usa pluggedIn().
+     */
+    boolean pluggedInOrWaiting() {
+        if (pluggedIn()) return true;
+        return !driving() && !reev() && Boolean.TRUE.equals(acCharge);
     }
 
     /**

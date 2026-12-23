@@ -985,7 +985,7 @@ object CompanionBridgeHost {
         }
         putNum("cabinC", cabinAvg)
         putNum("extC", snap.effectiveExteriorTempC)
-        o.put("charging", snap.chargingStatus == 1 || snap.chargingStatus == 2)
+        o.put("charging", com.headqlink.unit.extended.ChargeState.isCharging(snap.chargingStatus))
         o.put("gear", snap.gearCode)
         putNum("tripKm", snap.session.tripDistanceKm)
         o.put("tripDurationSec", snap.session.tripDurationSec)

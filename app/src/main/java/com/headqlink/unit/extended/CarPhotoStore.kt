@@ -58,7 +58,20 @@ object CarPhotoStore {
     fun usePhoto(family: String, photoOnC10: Boolean, own: Boolean = false, ownOffOnC10: Boolean = false): Boolean =
         family != "c10" || photoOnC10 || (own && !ownOffOnC10)
 
-    fun credit(family: String): String = CREDITS[family]?.let { "$it · Wikimedia Commons" } ?: ""
+    const val PAINT_BLACK = "black"
+
+    /** Models whose bundled photo also comes in black: the same picture with the body repainted (CC BY-SA allows it). */
+    fun hasBlackPhoto(family: String): Boolean = family == "b10"
+
+    /** Asset name of the bundled photo in the chosen paint. */
+    fun photoName(family: String, paint: String): String =
+        if (paint == PAINT_BLACK && hasBlackPhoto(family)) "${family}_black" else family
+
+    /** The licence asks to say when the picture was changed. */
+    fun credit(family: String, paint: String = ""): String {
+        val base = CREDITS[family]?.let { "$it · Wikimedia Commons" } ?: return ""
+        return if (photoName(family, paint) != family) "$base · colour modified" else base
+    }
 
     fun state(ctx: Context): State {
         ensureLoaded(ctx)
@@ -110,10 +123,11 @@ object CarPhotoStore {
         AppLog.i("[CarPhoto] ${if (own) "own" else "official"} picture ${bmp.width}x${bmp.height} (${bytes.size / 1024} KB) model=${_state.value.modelKey}")
     }
 
-    fun bundledPhoto(ctx: Context, family: String): Bitmap? = synchronized(bundled) {
+    fun bundledPhoto(ctx: Context, family: String, paint: String = ""): Bitmap? = synchronized(bundled) {
         if (family !in MODELS) return null
-        bundled.getOrPut(family) {
-            runCatching { ctx.assets.open("car_photos/$family.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+        val name = photoName(family, paint)
+        bundled.getOrPut(name) {
+            runCatching { ctx.assets.open("car_photos/$name.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull()
         }
     }
 

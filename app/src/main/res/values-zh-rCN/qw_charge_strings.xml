@@ -13,4 +13,5 @@
     <string name="qw_batt_unknown">🔋 电池 — (云端)</string>
     <string name="qw_batt_cool">🌡️ 电池 %1$s °C · 偏凉</string>
     <string name="qw_batt_hot">🔥 电池 %1$s °C · 偏热</string>
+    <string name="qx_charge_measuring">正在测量功率…</string>
 </resources>

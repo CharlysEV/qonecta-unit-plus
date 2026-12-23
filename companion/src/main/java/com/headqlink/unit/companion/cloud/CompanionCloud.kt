@@ -59,6 +59,8 @@ object CompanionCloud {
         val tyreWarn: List<Boolean>,
         val charging: Boolean,
         val pluggedIn: Boolean,
+        /** [pluggedIn], or an electric car that may be waiting for its scheduled charge (cable button, parking alerts). */
+        val maybePlugged: Boolean = pluggedIn,
         val chargePowerKw: Double,
         val carTimeMs: Long,
         val dcPlugged: Boolean = false,
@@ -285,6 +287,7 @@ object CompanionCloud {
                 tyreWarn = (0..3).map { s.tyreWarning(it) },
                 charging = s.charging(),
                 pluggedIn = s.pluggedIn(),
+                maybePlugged = s.pluggedInOrWaiting(),
                 chargePowerKw = s.powerKw(),
                 carTimeMs = s.carTimeMs,
                 dcPlugged = s.dcPlugged(),
@@ -334,6 +337,7 @@ object CompanionCloud {
                 .put("tyreWarn", JSONArray().apply { d.tyreWarn.forEach { put(it) } })
                 .put("charging", d.charging)
                 .put("pluggedIn", d.pluggedIn)
+                .put("maybePlugged", d.maybePlugged)
                 .put("chargePowerKw", numOrNull(d.chargePowerKw))
                 .put("carTimeMs", d.carTimeMs)
                 .put("dcPlugged", d.dcPlugged)
@@ -394,6 +398,7 @@ object CompanionCloud {
                 tyreWarn = warn,
                 charging = o.optBoolean("charging", false),
                 pluggedIn = o.optBoolean("pluggedIn", false),
+                maybePlugged = o.optBoolean("maybePlugged", o.optBoolean("pluggedIn", false)),
                 chargePowerKw = dbl("chargePowerKw"),
                 carTimeMs = o.optLong("carTimeMs", 0L),
                 dcPlugged = o.optBoolean("dcPlugged", false),

@@ -119,7 +119,7 @@ object CompanionCarOrders {
 
     fun cableShown(c: Context): Boolean {
         val cd = CompanionCloud.current.data ?: return false
-        return (cd.pluggedIn || cd.charging || cd.chargeCompleted) && isCableSupported(c)
+        return (cd.maybePlugged || cd.charging || cd.chargeCompleted) && isCableSupported(c)
     }
 
     private fun parseLockFields(raw: String): LongArray? {

@@ -616,7 +616,7 @@ object ChargeLogEngine {
     private var activeStartKwh = Double.NaN
     private var lastSoc = Double.NaN
     private var lastKwh = Double.NaN
-    private var lastSampleMs = 0L
+    private val meter = ChargePowerMeter()
     private var peakKw = 0.0
     private var liveKw = Double.NaN
     private val activeCurve = LinkedHashMap<Int, Double>()
@@ -674,8 +674,8 @@ object ChargeLogEngine {
         val activeProfile = resolveProfile(variantOverride, snap.nominalBatteryKwh, snap.isReev)
         if (snap.isDemo) return demoState(nowMs, activeProfile)
 
-        val charging = snap.chargingStatus == 1 || snap.chargingStatus == 2
-        val isDc = snap.chargingStatus == 2
+        val charging = ChargeState.isCharging(snap.chargingStatus)
+        val isDc = ChargeState.isDc(snap.chargingStatus)
         val soc = snap.socPct
         val kwh = if (!snap.usableBatteryKwh.isNaN()) snap.usableBatteryKwh
         else if (!soc.isNaN() && !snap.nominalBatteryKwh.isNaN()) (soc / 100.0) * snap.nominalBatteryKwh
@@ -684,7 +684,7 @@ object ChargeLogEngine {
         val cloudPowerKw = com.headqlink.unit.bridgehost.CompanionBridgeHost.cloudEnrich.value
             ?.takeIf { it.isFresh(nowMs) && (nowMs - it.receivedAtMs) <= 90_000L && !it.cloudPowerKw.isNaN() }
             ?.let { abs(it.cloudPowerKw) }
-            ?.takeIf { it >= 1.2 }
+            ?.takeIf { ChargeState.plausibleCloudKw(snap.chargingStatus, it) }
 
         if (charging && !soc.isNaN()) {
             if (activeId == 0L) {
@@ -693,39 +693,24 @@ object ChargeLogEngine {
                 activeIsDc = isDc
                 activeStartSoc = soc
                 activeStartKwh = kwh
-                lastSoc = soc
-                lastKwh = kwh
-                lastSampleMs = nowMs
-                peakKw = cloudPowerKw ?: if (isDc) 45.0 else 7.2
-                liveKw = peakKw
+                peakKw = 0.0
+                liveKw = Double.NaN
+                meter.reset()
                 activeCurve.clear()
-                activeCurve[soc.toInt().coerceIn(0, 100)] = liveKw
-            } else {
-                activeIsDc = activeIsDc || isDc
-                if (cloudPowerKw != null) {
-                    liveKw = cloudPowerKw.coerceIn(1.2, 220.0)
-                    peakKw = max(peakKw, liveKw)
-                    activeCurve[soc.toInt().coerceIn(0, 100)] = liveKw
-                }
-                val dtHours = (nowMs - lastSampleMs) / 3_600_000.0
-                if (dtHours >= 15.0 / 3600.0 && !kwh.isNaN() && !lastKwh.isNaN()) {
-                    val dkwh = kwh - lastKwh
-                    if (dkwh > 0.02) {
-                        val estKw = (dkwh / dtHours).coerceIn(1.5, 220.0)
-                        if (cloudPowerKw == null) {
-                            liveKw = if (liveKw.isNaN()) estKw else (liveKw * 0.6 + estKw * 0.4)
-                            peakKw = max(peakKw, liveKw)
-                            activeCurve[soc.toInt().coerceIn(0, 100)] = liveKw
-                        }
-                        lastKwh = kwh
-                        lastSampleMs = nowMs
-                    }
-                }
-                lastSoc = soc
             }
+            activeIsDc = activeIsDc || isDc
+            // What the car itself gains comes first; the cloud only fills in while there is nothing measured yet.
+            val measuredKw = meter.add(nowMs, kwh)
+            liveKw = if (!measuredKw.isNaN()) measuredKw else cloudPowerKw ?: Double.NaN
+            if (!liveKw.isNaN()) {
+                peakKw = max(peakKw, liveKw)
+                activeCurve[soc.toInt().coerceIn(0, 100)] = liveKw
+            }
+            lastSoc = soc
+            lastKwh = kwh
             val added = if (!kwh.isNaN() && !activeStartKwh.isNaN()) (kwh - activeStartKwh).coerceAtLeast(0.0) else 0.0
             val durH = max(1.0 / 60.0, (nowMs - activeStartMs) / 3_600_000.0)
-            val avg = if (added > 0.1) (added / durH).coerceIn(1.0, 200.0) else liveKw.takeIf { !it.isNaN() } ?: 7.0
+            val avg = if (added > 0.1) (added / durH).coerceIn(0.0, 400.0) else liveKw
             val price = resolvePrice(activeIsDc, context)
             val live = ChargeSession(
                 id = activeId,
@@ -745,17 +730,19 @@ object ChargeLogEngine {
             // Fin de carga: guardar si añadió al menos 1,0 kWh o 2% SoC
             val endKwh = if (!kwh.isNaN()) kwh else lastKwh
             val added = if (!endKwh.isNaN() && !activeStartKwh.isNaN()) (endKwh - activeStartKwh).coerceAtLeast(0.0) else 0.0
-            val dSoc = if (!lastSoc.isNaN() && !activeStartSoc.isNaN()) abs(lastSoc - activeStartSoc) else 0.0
+            // The car may have slept through the charge: the level now is the real end, not the last one seen.
+            val endSoc = listOf(soc, lastSoc, activeStartSoc).filter { !it.isNaN() }.maxOrNull() ?: activeStartSoc
+            val dSoc = if (!activeStartSoc.isNaN()) abs(endSoc - activeStartSoc) else 0.0
             if (added >= 1.0 || dSoc >= 2.0) {
                 val durH = max(1.0 / 60.0, (nowMs - activeStartMs) / 3_600_000.0)
-                val avg = (added / durH).coerceIn(1.5, 200.0)
+                val avg = (added / durH).coerceIn(0.0, 400.0)
                 val finished = ChargeSession(
                     id = activeId,
                     startTimeMs = activeStartMs,
                     endTimeMs = nowMs,
                     isDc = activeIsDc,
                     startSoc = activeStartSoc,
-                    endSoc = if (!lastSoc.isNaN()) lastSoc else activeStartSoc,
+                    endSoc = endSoc,
                     addedKwh = added,
                     peakKw = max(peakKw, avg),
                     avgKw = avg,
