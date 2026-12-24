@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qdp_title">Photo du conducteur</string>
+    <string name="qdp_message">Choisissez une photo pour le conducteur de %1$s. Elle peut se trouver sur une clé USB ou dans Téléchargements.</string>
+    <string name="qdp_pick">Choisir une photo</string>
+    <string name="qdp_remove">Supprimer la photo</string>
+    <string name="qdp_saved">Photo enregistrée</string>
+    <string name="qdp_failed">Impossible de lire cette image</string>
+</resources>
