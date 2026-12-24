@@ -2289,14 +2289,14 @@ class MainActivity : Activity() {
             }
         }
         val haUrlEt = field("🏠 Home Assistant URL", "https://tu-casa.ui.nabu.casa", st.haUrl)
-        val haTokEt = field("🔑 Home Assistant Token", "Token de larga duración", st.haToken, isSecret = true)
-        val iptvEt = field("📺 IPTV M3U URL (vacío = TDTChannels)", "https://.../lista.m3u8", sp.getString("custom_iptv_url", "").orEmpty())
+        val haTokEt = field("🔑 Home Assistant Token", tr("Token de larga duración", "Long-lived access token", "Langlebiges Zugriffstoken", "Token di lunga durata", "Token de longa duração", "长期访问令牌"), st.haToken, isSecret = true)
+        val iptvEt = field(tr("📺 IPTV M3U URL (vacío = TDTChannels)", "📺 IPTV M3U URL (empty = TDTChannels)", "📺 IPTV-M3U-URL (leer = TDTChannels)", "📺 URL M3U IPTV (vuoto = TDTChannels)", "📺 URL M3U IPTV (vazio = TDTChannels)", "📺 IPTV M3U 地址（留空 = TDTChannels）"), "https://.../lista.m3u8", sp.getString("custom_iptv_url", "").orEmpty())
         val radioEt = field(
             "📻 " + tr("Radio: tu lista M3U (pestaña «Mi lista»)", "Radio: your M3U list (\"My list\" tab)", "Radio: deine M3U-Liste (Reiter „Meine Liste“)", "Radio: la tua lista M3U (scheda «La mia lista»)", "Rádio: a tua lista M3U (separador «A minha lista»)"),
             "https://.../radio.m3u",
             sp.getString("custom_radio_m3u_url", "").orEmpty(),
         )
-        val railEt = field("🎨 Color barra lateral (#RRGGBB, vacío = tema)", "#0D1B2A", sp.getString("extended_rail_color_hex", "").orEmpty())
+        val railEt = field(tr("🎨 Color barra lateral (#RRGGBB, vacío = tema)", "🎨 Side bar colour (#RRGGBB, empty = theme)", "🎨 Farbe der Seitenleiste (#RRGGBB, leer = Design)", "🎨 Colore barra laterale (#RRGGBB, vuoto = tema)", "🎨 Cor da barra lateral (#RRGGBB, vazio = tema)", "🎨 侧边栏颜色（#RRGGBB，留空 = 跟随主题）"), "#0D1B2A", sp.getString("extended_rail_color_hex", "").orEmpty())
 
         AlertDialog.Builder(this)
             .setTitle("🛋️ " + tr("Configurar C10 desde el sofá", "Configure C10 from the couch", "C10 vom Sofa einrichten", "Configura la C10 dal divano", "Configurar C10 do sofá"))

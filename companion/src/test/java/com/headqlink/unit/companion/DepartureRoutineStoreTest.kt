@@ -45,4 +45,21 @@ class DepartureRoutineStoreTest {
         assertEquals(30, c2.get(Calendar.MINUTE))
         assertTrue(trigFri > friEvening.timeInMillis)
     }
+
+    /** Forum #223: with the app in English the reminder still ended in Spanish. */
+    @Test
+    fun reminderIsAllInTheAppLanguage() {
+        try {
+            val parts = listOf("SoC 85 %", "Cabin 29°C")
+            val bodies = listOf("es", "en", "de", "it", "pt", "zh").associateWith {
+                CompanionI18n.prefCode = it
+                DepartureRoutineStore.bodyWithCarData("C10", parts)
+            }
+            assertEquals("C10: SoC 85 % · Cabin 29°C. Tap to start climate or defrost.", bodies["en"])
+            assertEquals(6, bodies.values.toSet().size)
+            bodies.filterKeys { it != "es" }.values.forEach { assertTrue(it, "encender" !in it) }
+        } finally {
+            CompanionI18n.prefCode = ""
+        }
+    }
 }

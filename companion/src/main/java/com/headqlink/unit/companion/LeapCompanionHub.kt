@@ -1800,8 +1800,8 @@ object LeapCompanionHub {
                     )
                     Toast.makeText(
                         activity,
-                        if (sentNow) "🚗 Destino «$label» enviado al C10 (cartel flotante activo)"
-                        else "📌 Destino «$label» guardado en cola para el C10",
+                        if (sentNow) tr("🚗 Destino «$label» enviado al C10 (cartel flotante activo)", "🚗 Destination «$label» sent to the C10 (floating card on)", "🚗 Ziel «$label» an den C10 gesendet (schwebende Karte aktiv)", "🚗 Destinazione «$label» inviata alla C10 (scheda mobile attiva)", "🚗 Destino «$label» enviado para o C10 (cartão flutuante ativo)", "🚗 目的地「$label」已发送到 C10（悬浮卡片已开启）")
+                        else tr("📌 Destino «$label» guardado en cola para el C10", "📌 Destination «$label» queued for the C10", "📌 Ziel «$label» für den C10 vorgemerkt", "📌 Destinazione «$label» in coda per la C10", "📌 Destino «$label» em fila para o C10", "📌 目的地「$label」已排队，等待发送到 C10"),
                         Toast.LENGTH_LONG,
                     ).show()
                 }
@@ -1839,7 +1839,7 @@ object LeapCompanionHub {
                     }
                     runCatching { activity.startActivity(intent) }.onFailure {
                         runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wazeUri))) }
-                            .onFailure { Toast.makeText(activity, "⚠️ Waze no está instalado", Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(activity, tr("⚠️ Waze no está instalado", "⚠️ Waze is not installed", "⚠️ Waze ist nicht installiert", "⚠️ Waze non è installato", "⚠️ O Waze não está instalado", "⚠️ 未安装 Waze"), Toast.LENGTH_SHORT).show() }
                     }
                 } else {
                     val uriStr = if (stopText.isNotBlank()) {
@@ -2042,8 +2042,8 @@ object LeapCompanionHub {
                             )
                             Toast.makeText(
                                 activity,
-                                if (sentNow) "🚗 Ruta «${route.name}» enviada al C10"
-                                else "📌 Ruta «${route.name}» en cola para el C10",
+                                if (sentNow) tr("🚗 Ruta «${route.name}» enviada al C10", "🚗 Route «${route.name}» sent to the C10", "🚗 Route «${route.name}» an den C10 gesendet", "🚗 Percorso «${route.name}» inviato alla C10", "🚗 Rota «${route.name}» enviada para o C10", "🚗 路线「${route.name}」已发送到 C10")
+                                else tr("📌 Ruta «${route.name}» en cola para el C10", "📌 Route «${route.name}» queued for the C10", "📌 Route «${route.name}» für den C10 vorgemerkt", "📌 Percorso «${route.name}» in coda per la C10", "📌 Rota «${route.name}» em fila para o C10", "📌 路线「${route.name}」已排队，等待发送到 C10"),
                                 Toast.LENGTH_LONG,
                             ).show()
                         },
@@ -2064,7 +2064,7 @@ object LeapCompanionHub {
                                 }
                                 runCatching { activity.startActivity(intent) }.onFailure {
                                     runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wazeUri))) }
-                                        .onFailure { Toast.makeText(activity, "⚠️ Waze no está instalado", Toast.LENGTH_SHORT).show() }
+                                        .onFailure { Toast.makeText(activity, tr("⚠️ Waze no está instalado", "⚠️ Waze is not installed", "⚠️ Waze ist nicht installiert", "⚠️ Waze non è installato", "⚠️ O Waze não está instalado", "⚠️ 未安装 Waze"), Toast.LENGTH_SHORT).show() }
                                 }
                             } else {
                                 val dest = NavPoint(route.lat, route.lon, route.destination.ifBlank { route.name })

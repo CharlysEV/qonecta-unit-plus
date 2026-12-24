@@ -127,6 +127,19 @@ object DepartureRoutineStore {
         )
     }
 
+    /** Text of the reminder when the car's battery or cabin temperature is known, all of it in the app's language (#223). */
+    internal fun bodyWithCarData(family: String, metaParts: List<String>): String {
+        val data = metaParts.joinToString(" · ")
+        return tr(
+            "$family: $data. Toca para encender el clima o desempañar.",
+            "$family: $data. Tap to start climate or defrost.",
+            "$family: $data. Tippe, um Klima oder Entfrosten zu starten.",
+            "$family: $data. Tocca per avviare il clima o lo sbrinamento.",
+            "$family: $data. Toca para ligar o clima ou o desembaciamento.",
+            "$family：$data。点按即可打开空调或除雾。",
+        )
+    }
+
     internal fun onAlarmFired(ctx: Context) {
         val app = ctx.applicationContext
         CompanionI18n.init(app)
@@ -161,14 +174,15 @@ object DepartureRoutineStore {
             "⏰ Abfahrt $timeStr · Vorklimatisieren?",
             "⏰ Partenza alle $timeStr · Pre-climatizzare?",
             "⏰ Saída às $timeStr · Pré-climatizar?",
+            "⏰ $timeStr 出发 · 提前开空调？",
         )
         val metaParts = ArrayList<String>(2)
         if (cd != null && !cd.socPct.isNaN()) metaParts += "SoC ${cd.socPct.roundToInt()} %"
         if (cd != null && !cd.interiorTempC.isNaN()) {
-            metaParts += tr("Interior ${cd.interiorTempC.roundToInt()} °C", "Cabin ${cd.interiorTempC.roundToInt()}°C", "Innen ${cd.interiorTempC.roundToInt()} °C", "Interno ${cd.interiorTempC.roundToInt()} °C", "Habitáculo ${cd.interiorTempC.roundToInt()} °C")
+            metaParts += tr("Interior ${cd.interiorTempC.roundToInt()} °C", "Cabin ${cd.interiorTempC.roundToInt()}°C", "Innen ${cd.interiorTempC.roundToInt()} °C", "Interno ${cd.interiorTempC.roundToInt()} °C", "Habitáculo ${cd.interiorTempC.roundToInt()} °C", "车内 ${cd.interiorTempC.roundToInt()} °C")
         }
         val body = if (metaParts.isNotEmpty()) {
-            "${spec.family}: ${metaParts.joinToString(" · ")}. Toca para encender el clima o desempañar."
+            bodyWithCarData(spec.family, metaParts)
         } else {
             tr(
                 "Activa la climatización o desempañado de tu ${spec.family} antes de salir.",
@@ -176,6 +190,7 @@ object DepartureRoutineStore {
                 "Starte Klima oder Entfrosten vor der Abfahrt.",
                 "Attiva clima o sbrinamento prima di partire.",
                 "Liga o clima ou desembaciamento antes de sair.",
+                "出发前为 ${spec.family} 打开空调或除雾。",
             )
         }
 
@@ -198,12 +213,12 @@ object DepartureRoutineStore {
         if (CompanionCloud.canSendOrders(app)) {
             builder.addAction(
                 0,
-                tr("❄️ Clima", "❄️ Climate", "❄️ Klima", "❄️ Clima", "❄️ Clima"),
+                tr("❄️ Clima", "❄️ Climate", "❄️ Klima", "❄️ Clima", "❄️ Clima", "❄️ 空调"),
                 CompanionCarOrders.tapOrderPending(app, "climate", RC_ACT_CLIMATE),
             )
             builder.addAction(
                 0,
-                tr("🌫️ Desempañar", "🌫️ Defrost", "🌫️ Entfrosten", "🌫️ Sbrina", "🌫️ Desembaciar"),
+                tr("🌫️ Desempañar", "🌫️ Defrost", "🌫️ Entfrosten", "🌫️ Sbrina", "🌫️ Desembaciar", "🌫️ 除雾"),
                 CompanionCarOrders.tapOrderPending(app, "defrost", RC_ACT_DEFROST),
             )
         }

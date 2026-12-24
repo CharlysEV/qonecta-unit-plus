@@ -108,10 +108,31 @@ object VehicleReportExporter {
             val soc = if (cd.socPct.isNaN()) "—" else "${fmt(cd.socPct, 1)} %"
             val rng = if (cd.rangeKm.isNaN()) "—" else "${fmt(cd.rangeKm, 0)} km"
             val odo = if (cd.odometerKm.isNaN()) "—" else "${fmt(cd.odometerKm, 0)} km"
-            lines += "Batería: $soc · Autonomía: $rng · Odómetro: $odo"
+            lines += CompanionI18n.tr(
+                "Batería: $soc · Autonomía: $rng · Odómetro: $odo",
+                "Battery: $soc · Range: $rng · Odometer: $odo",
+                "Batterie: $soc · Reichweite: $rng · Kilometerstand: $odo",
+                "Batteria: $soc · Autonomia: $rng · Contachilometri: $odo",
+                "Bateria: $soc · Autonomia: $rng · Odómetro: $odo",
+                "电量: $soc · 续航: $rng · 里程: $odo",
+            )
         }
-        lines += "Cargas (30 d): ${monthly.sessions} sesiones (${monthly.acCount} CA / ${monthly.dcCount} CC) · +${fmt(monthly.totalKwh, 1)} kWh · ${fmt(monthly.totalCostEur, 2)} €"
-        lines += "Viajes: ${trips.tripCount} trayectos · ${fmt(trips.totalKm, 1)} km · ${fmt(avg, 1)} kWh/100 · ${fmt(trips.totalCostEur, 2)} €"
+        lines += CompanionI18n.tr(
+                "Cargas (30 d): ${monthly.sessions} sesiones (${monthly.acCount} CA / ${monthly.dcCount} CC) · +${fmt(monthly.totalKwh, 1)} kWh · ${fmt(monthly.totalCostEur, 2)} €",
+                "Charging (30 d): ${monthly.sessions} sessions (${monthly.acCount} AC / ${monthly.dcCount} DC) · +${fmt(monthly.totalKwh, 1)} kWh · ${fmt(monthly.totalCostEur, 2)} €",
+                "Ladevorgänge (30 T): ${monthly.sessions} Sitzungen (${monthly.acCount} AC / ${monthly.dcCount} DC) · +${fmt(monthly.totalKwh, 1)} kWh · ${fmt(monthly.totalCostEur, 2)} €",
+                "Ricariche (30 gg): ${monthly.sessions} sessioni (${monthly.acCount} AC / ${monthly.dcCount} DC) · +${fmt(monthly.totalKwh, 1)} kWh · ${fmt(monthly.totalCostEur, 2)} €",
+                "Carregamentos (30 d): ${monthly.sessions} sessões (${monthly.acCount} CA / ${monthly.dcCount} CC) · +${fmt(monthly.totalKwh, 1)} kWh · ${fmt(monthly.totalCostEur, 2)} €",
+                "充电（30 天）: ${monthly.sessions} 次 (${monthly.acCount} 交流 / ${monthly.dcCount} 直流) · +${fmt(monthly.totalKwh, 1)} kWh · ${fmt(monthly.totalCostEur, 2)} €",
+            )
+        lines += CompanionI18n.tr(
+                "Viajes: ${trips.tripCount} trayectos · ${fmt(trips.totalKm, 1)} km · ${fmt(avg, 1)} kWh/100 · ${fmt(trips.totalCostEur, 2)} €",
+                "Trips: ${trips.tripCount} trips · ${fmt(trips.totalKm, 1)} km · ${fmt(avg, 1)} kWh/100 · ${fmt(trips.totalCostEur, 2)} €",
+                "Fahrten: ${trips.tripCount} Fahrten · ${fmt(trips.totalKm, 1)} km · ${fmt(avg, 1)} kWh/100 · ${fmt(trips.totalCostEur, 2)} €",
+                "Viaggi: ${trips.tripCount} tragitti · ${fmt(trips.totalKm, 1)} km · ${fmt(avg, 1)} kWh/100 · ${fmt(trips.totalCostEur, 2)} €",
+                "Viagens: ${trips.tripCount} trajetos · ${fmt(trips.totalKm, 1)} km · ${fmt(avg, 1)} kWh/100 · ${fmt(trips.totalCostEur, 2)} €",
+                "行程: ${trips.tripCount} 次 · ${fmt(trips.totalKm, 1)} km · ${fmt(avg, 1)} kWh/100 · ${fmt(trips.totalCostEur, 2)} €",
+            )
         return lines.joinToString("\n")
     }
 
@@ -153,7 +174,7 @@ object VehicleReportExporter {
         val summary = buildTextSummary(spec, cd, sessions, trips, System.currentTimeMillis())
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Qonecta Resumen · ${spec.name}")
+            putExtra(Intent.EXTRA_SUBJECT, CompanionI18n.tr("Qonecta Resumen · ${spec.name}", "Qonecta Summary · ${spec.name}", "Qonecta Übersicht · ${spec.name}", "Qonecta Riepilogo · ${spec.name}", "Qonecta Resumo · ${spec.name}", "Qonecta 摘要 · ${spec.name}"))
             putExtra(Intent.EXTRA_TEXT, summary)
         }
         activity.startActivity(

@@ -291,14 +291,14 @@ class QrScannerActivity : Activity() {
                     cameraDevice = null
                     Log.w(TAG, "Camera error=$error")
                     runOnUiThread {
-                        Toast.makeText(this@QrScannerActivity, "Error al abrir la cámara ($error)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@QrScannerActivity, tr("Error al abrir la cámara ($error)", "Could not open the camera ($error)", "Kamera konnte nicht geöffnet werden ($error)", "Impossibile aprire la fotocamera ($error)", "Não foi possível abrir a câmara ($error)", "无法打开相机（$error）"), Toast.LENGTH_SHORT).show()
                         finish()
                     }
                 }
             }, bgHandler)
         } catch (e: Exception) {
             Log.w(TAG, "openCamera failed: ${e.message}")
-            Toast.makeText(this, "No se pudo iniciar la cámara: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("No se pudo iniciar la cámara: ${e.message}", "Could not start the camera: ${e.message}", "Kamera konnte nicht gestartet werden: ${e.message}", "Impossibile avviare la fotocamera: ${e.message}", "Não foi possível iniciar a câmara: ${e.message}", "无法启动相机：${e.message}"), Toast.LENGTH_LONG).show()
             finish()
         }
     }
