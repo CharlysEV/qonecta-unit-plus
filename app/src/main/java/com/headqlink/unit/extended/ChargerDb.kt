@@ -126,6 +126,8 @@ object ChargerDb {
     private fun isDc(tags: JSONObject): Boolean =
         listOf("socket:type2_combo", "socket:ccs", "socket:chademo", "socket:tesla_supercharger")
             .any { tags.optString(it).isNotBlank() } ||
+            // Only a guess by network when the sockets are not mapped: a street post with just Type 2 is slow.
+            tags.optString("socket:type2").isBlank() && tags.optString("socket:type2_cable").isBlank() &&
             FAST_NETWORKS.containsMatchIn(tags.optString("operator") + " " + tags.optString("brand") + " " + tags.optString("name"))
 
     fun toOverpassJson(list: List<Entry>): String {

@@ -11,6 +11,7 @@
         </intent>
         <package android:name="com.google.android.projection.gearhead" />
         <package android:name="com.leapmotor.autosdk.server" />
+        <package android:name="com.leapmotor.wallpaper" />
         <intent>
             <action android:name="com.leapmotor.autosdk.server.action.AUTOSDK_SERVICE" />
         </intent>
@@ -39,6 +40,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Only to give the car back its factory wallpaper, when the driver asks for it. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

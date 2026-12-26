@@ -42,6 +42,13 @@
     <string name="ql_bg_image">Your picture</string>
     <string name="ql_bg_pick">Choose a picture…</string>
     <string name="ql_bg_pick_hint">From a USB stick or the car\'s storage.</string>
+    <string name="ql_bg_car_reset">Car\'s factory wallpaper</string>
+    <string name="ql_bg_car_reset_title">Restore the car\'s factory wallpaper?</string>
+    <string name="ql_bg_car_reset_msg">It removes the picture you set as the car\'s wallpaper. The Qonecta background does not change.</string>
+    <string name="ql_bg_car_reset_done">Factory wallpaper requested. Go to the car\'s home screen to check it.</string>
+    <string name="ql_bg_car_reset_failed">The car did not allow the wallpaper to be restored.</string>
+    <string name="ql_bg_car_reset_yes">Restore</string>
+    <string name="ql_bg_car_reset_no">Cancel</string>
     <string name="ql_bg_dim" formatted="true">Darken: %1$d %%</string>
     <string name="ql_bg_failed">Could not open that picture.</string>
     <string name="ql_bg_no_picker">The car has no file picker for pictures.</string>

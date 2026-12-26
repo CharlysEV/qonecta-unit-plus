@@ -42,6 +42,13 @@
     <string name="ql_bg_image">La tua immagine</string>
     <string name="ql_bg_pick">Scegli un\'immagine…</string>
     <string name="ql_bg_pick_hint">Da una chiavetta USB o dalla memoria dell\'auto.</string>
+    <string name="ql_bg_car_reset">Sfondo di fabbrica dell\'auto</string>
+    <string name="ql_bg_car_reset_title">Ripristinare lo sfondo di fabbrica dell\'auto?</string>
+    <string name="ql_bg_car_reset_msg">Toglie l\'immagine che hai messo come sfondo dell\'auto. Lo sfondo di Qonecta non cambia.</string>
+    <string name="ql_bg_car_reset_done">Sfondo di fabbrica richiesto. Vai alla home dell\'auto per controllare.</string>
+    <string name="ql_bg_car_reset_failed">L\'auto non ha permesso di ripristinare lo sfondo.</string>
+    <string name="ql_bg_car_reset_yes">Ripristina</string>
+    <string name="ql_bg_car_reset_no">Annulla</string>
     <string name="ql_bg_dim" formatted="true">Scurisci: %1$d %%</string>
     <string name="ql_bg_failed">Impossibile aprire l\'immagine.</string>
     <string name="ql_bg_no_picker">L\'auto non ha un selettore di file per le immagini.</string>

@@ -42,6 +42,13 @@
     <string name="ql_bg_image">你的图片</string>
     <string name="ql_bg_pick">选择图片…</string>
     <string name="ql_bg_pick_hint">来自 U 盘或车机存储。</string>
+    <string name="ql_bg_car_reset">恢复车机出厂壁纸</string>
+    <string name="ql_bg_car_reset_title">恢复车机的出厂壁纸？</string>
+    <string name="ql_bg_car_reset_msg">将移除您设为车机壁纸的图片。Qonecta 的背景不会改变。</string>
+    <string name="ql_bg_car_reset_done">已请求恢复出厂壁纸，请到车机主屏幕查看。</string>
+    <string name="ql_bg_car_reset_failed">车机不允许恢复壁纸。</string>
+    <string name="ql_bg_car_reset_yes">恢复</string>
+    <string name="ql_bg_car_reset_no">取消</string>
     <string name="ql_bg_dim" formatted="true">调暗:%1$d %%</string>
     <string name="ql_bg_failed">无法打开该图片。</string>
     <string name="ql_bg_no_picker">车机没有图片文件选择器。</string>

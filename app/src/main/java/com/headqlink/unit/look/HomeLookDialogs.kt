@@ -271,6 +271,13 @@ object HomeLookDialogs {
                 setPadding(0, dp(context, 6), 0, 0)
             })
 
+            // Only where Leapmotor's wallpaper app is: removes a picture set from the car's gallery (#224).
+            if (hasCarWallpaper(context)) {
+                content.addView(chip(context, context.getString(R.string.ql_bg_car_reset), false) {
+                    confirmFactoryWallpaper(context)
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 16) })
+            }
+
             if (current != HomeLayout.BG_NONE) {
                 val label = sectionTitle(context, R.string.ql_bg_title).apply {
                     text = context.getString(R.string.ql_bg_dim, HomeLayout.dimPct(context))
@@ -304,6 +311,31 @@ object HomeLookDialogs {
             .show()
             .also { tintButtons(it) }
     }
+
+    /**
+     * A picture set from the car's gallery replaces whatever drew the home wallpaper, and Leapmotor's app
+     * may then no longer be able to bring its own back (#224). This asks Android for the factory one.
+     */
+    private fun confirmFactoryWallpaper(context: Context) {
+        MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
+            .setTitle(R.string.ql_bg_car_reset_title)
+            .setMessage(R.string.ql_bg_car_reset_msg)
+            .setNegativeButton(R.string.ql_bg_car_reset_no, null)
+            .setPositiveButton(R.string.ql_bg_car_reset_yes) { _, _ ->
+                val app = context.applicationContext
+                val before = CarWallpaper.describe(app)
+                val ok = runCatching { android.app.WallpaperManager.getInstance(app).clearWallpaper() }
+                com.andrerinas.openheadunit.utils.AppLog.i("CarWallpaper: factory asked, before=$before, after=${CarWallpaper.describe(app)}, error=${ok.exceptionOrNull()}")
+                android.widget.Toast.makeText(app, if (ok.isSuccess) R.string.ql_bg_car_reset_done else R.string.ql_bg_car_reset_failed, android.widget.Toast.LENGTH_LONG).show()
+            }
+            .show()
+            .also { tintButtons(it) }
+    }
+
+    /** Whether the unit has Leapmotor's own wallpaper app (seen on the C10). */
+    private fun hasCarWallpaper(context: Context): Boolean = runCatching {
+        context.packageManager.getPackageInfo("com.leapmotor.wallpaper", 0)
+    }.isSuccess
 
     private fun backgroundTile(c: Context, mode: String, labelRes: Int, selected: Boolean, onClick: () -> Unit): View {
         val col = LinearLayout(c).apply {

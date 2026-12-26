@@ -46,6 +46,40 @@ class ChargerDbTest {
     }
 
     @Test
+    fun ownNetworkIsNotCutFromTheRouteInGermany() {
+        // Forum #227: with EnBW as ⭐, the Stuttgart → Köln route showed hardly any of its stations.
+        val prefs = com.headqlink.unit.bridge.ChargerPreferences.withNetworkState(
+            com.headqlink.unit.bridge.ChargerPreferences.Config.EMPTY, "enbw", com.headqlink.unit.bridge.ChargerPreferences.STATE_PREFERRED,
+        )
+        val route = listOf(
+            EvRouteEngine.GeoPoint(48.7758, 9.1829), EvRouteEngine.GeoPoint(49.0069, 8.4037), EvRouteEngine.GeoPoint(49.4875, 8.4660),
+            EvRouteEngine.GeoPoint(49.9929, 8.2473), EvRouteEngine.GeoPoint(50.3569, 7.5890), EvRouteEngine.GeoPoint(50.9375, 6.9603),
+        )
+        val plain = EvRouteEngine.builtInCorridorChargers(route, 370.0, com.headqlink.unit.bridge.ChargerPreferences.Config.EMPTY)
+        val mine = EvRouteEngine.builtInCorridorChargers(route, 370.0, prefs)
+        fun enbw(l: List<EvRouteEngine.ChargerStop>) = l.count { "enbw" in (it.operator + it.name).lowercase() }
+        println("EnBW without/with preference: ${enbw(plain)} / ${enbw(mine)}, total ${plain.size} / ${mine.size}")
+        assertTrue("EnBW ${enbw(mine)}", enbw(mine) >= 15)
+        assertTrue(enbw(mine) > enbw(plain))
+        // The rest stay as an alternative, in every stretch of the route.
+        assertTrue(mine.size - enbw(mine) >= 10)
+        assertTrue(mine.last().distanceAlongKm > 300.0)
+        // Without preferences nothing is lost against the old limit.
+        assertTrue(plain.size in 10..40)
+    }
+
+    @Test
+    fun streetPostsWithOnlyType2AreNotFastChargers() {
+        fun e(vararg t: Pair<String, String>) = ChargerDb.Entry(48.0, 9.0, JSONObject().apply { t.forEach { put(it.first, it.second) } })
+        val all = listOf(
+            e("operator" to "EnBW", "socket:type2" to "2"),
+            e("operator" to "EnBW"),
+            e("operator" to "Stadtwerke", "socket:type2" to "2", "socket:type2_combo" to "1"),
+        )
+        assertEquals(all.drop(1), ChargerDb.select(all, listOf(EvRouteEngine.GeoPoint(48.0, 9.0)), 5.0, dcOnly = true))
+    }
+
+    @Test
     fun outputIsReadableByTheOverpassParser() {
         val json = ChargerDb.overpassJsonAround(listOf(EvRouteEngine.GeoPoint(40.4168, -3.7038)), 15.0, dcOnly = true)
         val route = listOf(EvRouteEngine.GeoPoint(40.40, -3.75), EvRouteEngine.GeoPoint(40.45, -3.65))

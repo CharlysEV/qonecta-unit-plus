@@ -490,7 +490,7 @@ object EvRouteEngine {
         // 2-3 and 5 depend only on the route shape, so they run in parallel.
         val elevationsF = async { fetchElevations(points) }
         val weatherF = async { fetchDestWeather(dest.lat, dest.lon) }
-        val chargersF = async { fetchCorridorChargers(points, distanceKm) }
+        val chargersF = async { fetchCorridorChargers(points, distanceKm, chargerPrefs) }
 
         // 2. Elevación en ruta (Open-Meteo Elevation API, hasta 48 puntos)
         val lookupsStartedMs = android.os.SystemClock.elapsedRealtime()
@@ -525,7 +525,7 @@ object EvRouteEngine {
         val chargers = runCatching { chargersF.get(remainingMs(CHARGER_BUDGET_MS), ms) }.getOrElse {
             chargersF.cancel(true)
             AppLog.w("[QU-Route] charger search gave up after ${CHARGER_BUDGET_MS} ms: ${it.javaClass.simpleName}")
-            offlineCorridorChargers(points, distanceKm)
+            builtInCorridorChargers(points, distanceKm, chargerPrefs)
         }
         AppLog.i("[QU-Route] lookups done in ${android.os.SystemClock.elapsedRealtime() - lookupsStartedMs} ms · ${"%.0f".format(Locale.ROOT, distanceKm)} km · chargers=${chargers.size} · elevation=${elevations.size} · weather=${weather != null}")
         val nomBat = if (!nominalKwh.isNaN() && nominalKwh > 20.0) nominalKwh else DEFAULT_BATTERY_KWH
@@ -1028,8 +1028,15 @@ object EvRouteEngine {
         }
     }
 
-    fun fetchCorridorChargers(points: List<GeoPoint>, distanceKm: Double): List<ChargerStop> {
+    fun fetchCorridorChargers(
+        points: List<GeoPoint>,
+        distanceKm: Double,
+        prefs: com.headqlink.unit.bridge.ChargerPreferences.Config = com.headqlink.unit.bridge.ChargerPreferences.Config.EMPTY,
+    ): List<ChargerStop> {
         if (points.size < 2) return emptyList()
+        // The public servers only return a sample around a few points of the route, so a driver's own
+        // network could be missing from it (#227: EnBW in Germany). The built-in list covers it all.
+        val builtInF = async { builtInCorridorChargers(points, distanceKm, prefs) }
         val fractions = when {
             distanceKm < 150.0 -> listOf(0.55)
             distanceKm <= 320.0 -> listOf(0.32, 0.68)
@@ -1053,11 +1060,11 @@ object EvRouteEngine {
                 val latS = String.format(Locale.ROOT, "%.4f", pt.lat)
                 val lonS = String.format(Locale.ROOT, "%.4f", pt.lon)
                 append("nwr[\"amenity\"=\"charging_station\"][\"socket:type2_combo\"](around:$radiusM,$latS,$lonS);")
-                append("nwr[\"amenity\"=\"charging_station\"][\"operator\"~\"IONITY|Tesla|Zunder|Iberdrola|Wenea|Repsol|Endesa|Fastned|Powerdot|Moeve|Cepsa|Allego|Shell|BP|Acciona|Total\",i](around:$radiusM,$latS,$lonS);")
+                append("nwr[\"amenity\"=\"charging_station\"][\"operator\"~\"IONITY|Tesla|Zunder|Iberdrola|Wenea|Repsol|Endesa|Fastned|Powerdot|Moeve|Cepsa|Allego|Shell|BP|Acciona|Total|EnBW|Aral|Electra|Atlante\",i](around:$radiusM,$latS,$lonS);")
             }
             append(");out center 90;")
         }
-        val fastF = async { queryOverpassChargers(fastUnion, points, distanceKm) }
+        val fastF = async { queryOverpassChargers(fastUnion, points, distanceKm, prefs) }
 
         // Respaldo amplio por si las estaciones en OSM no tienen etiqueta CCS explícita
         val broadUnion = buildString {
@@ -1070,28 +1077,65 @@ object EvRouteEngine {
             append(");out center 60;")
         }
         // The broad fallback starts at the same time instead of after the CCS search has timed out.
-        val broadF = async { queryOverpassChargers(broadUnion, points, distanceKm) }
+        val broadF = async { queryOverpassChargers(broadUnion, points, distanceKm, prefs) }
         val fastChargers = runCatching { fastF.get() }.getOrDefault(emptyList())
+        val builtIn = runCatching { builtInF.get() }.getOrDefault(emptyList())
         if (fastChargers.size >= 4) {
             broadF.cancel(true)
-            return fastChargers
+            return distributeCorridorChargers(fastChargers + builtIn, distanceKm, prefs)
         }
         val broadChargers = runCatching { broadF.get() }.getOrDefault(emptyList())
-        val merged = (fastChargers + broadChargers)
-            .sortedByDescending { it.powerKw }
-        if (merged.isEmpty()) return offlineCorridorChargers(points, distanceKm)
-        return distributeCorridorChargers(merged, distanceKm)
+        return distributeCorridorChargers(fastChargers + broadChargers + builtIn, distanceKm, prefs)
     }
 
-    /** Overpass no contesta: cargadores rápidos de la lista interna (España y Portugal) junto a la ruta. */
-    private fun offlineCorridorChargers(points: List<GeoPoint>, distanceKm: Double): List<ChargerStop> {
-        val json = ChargerDb.overpassJsonAround(downsample(points, 250), radiusKm = 12.0, dcOnly = true)
-        val offline = parseOverpassChargers(json, points, distanceKm)
-        AppLog.w("[QU-Route] Overpass without answer, ${offline.size} chargers from the built-in list")
-        return distributeCorridorChargers(offline.sortedByDescending { it.powerKw }, distanceKm)
+    /** Fast chargers of the built-in list next to the route. The route points can be tens of km apart, so fill the gaps. */
+    internal fun builtInCorridorChargers(
+        points: List<GeoPoint>,
+        distanceKm: Double,
+        prefs: com.headqlink.unit.bridge.ChargerPreferences.Config,
+    ): List<ChargerStop> {
+        val dense = densify(points, maxGapKm = 6.0)
+        val json = ChargerDb.overpassJsonAround(dense, radiusKm = 8.0, dcOnly = true)
+        val found = parseOverpassChargers(json, dense, distanceKm, prefs)
+        AppLog.i("[QU-Route] ${found.size} chargers from the built-in list")
+        return found
     }
 
-    private fun queryOverpassChargers(query: String, points: List<GeoPoint>, distanceKm: Double): List<ChargerStop> {
+    /** The plan with the stations of the networks just marked ⭐, which its list may have left out. Reads files: not for the main thread. */
+    fun withOwnNetworks(plan: RoutePlan, prefs: com.headqlink.unit.bridge.ChargerPreferences.Config): RoutePlan =
+        if (!prefs.hasPreferredNetworks || plan.points.size < 2) {
+            plan
+        } else {
+            plan.copy(
+                chargers = distributeCorridorChargers(
+                    plan.chargers + builtInCorridorChargers(plan.points, plan.distanceKm, prefs), plan.distanceKm, prefs,
+                ),
+            )
+        }
+
+    /** Adds points so that no two neighbours are more than [maxGapKm] apart. */
+    internal fun densify(points: List<GeoPoint>, maxGapKm: Double): List<GeoPoint> {
+        if (points.size < 2) return points
+        val out = ArrayList<GeoPoint>(points.size * 2)
+        for (i in 0 until points.lastIndex) {
+            val a = points[i]
+            val b = points[i + 1]
+            val steps = kotlin.math.ceil(haversineKm(a.lat, a.lon, b.lat, b.lon) / maxGapKm).toInt().coerceIn(1, 200)
+            for (k in 0 until steps) {
+                val t = k.toDouble() / steps
+                out.add(GeoPoint(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t))
+            }
+        }
+        out.add(points.last())
+        return out
+    }
+
+    private fun queryOverpassChargers(
+        query: String,
+        points: List<GeoPoint>,
+        distanceKm: Double,
+        prefs: com.headqlink.unit.bridge.ChargerPreferences.Config,
+    ): List<ChargerStop> {
         val encoded = URLEncoder.encode(query, "UTF-8")
         val endpoints = listOf(
             "https://overpass-api.de/api/interpreter?data=$encoded",
@@ -1103,7 +1147,7 @@ object EvRouteEngine {
         val pending = endpoints.map { url ->
             done.submit {
                 val raw = com.headqlink.unit.bridgehost.UnitHttpBridge.get(urlStr = url, timeoutMs = 12_000)
-                if (raw == null) emptyList() else parseOverpassChargers(raw, points, distanceKm)
+                if (raw == null) emptyList() else parseOverpassChargers(raw, points, distanceKm, prefs)
             }
         }
         try {
@@ -1122,6 +1166,7 @@ object EvRouteEngine {
         rawJson: String,
         points: List<GeoPoint>,
         distanceKm: Double,
+        prefs: com.headqlink.unit.bridge.ChargerPreferences.Config = com.headqlink.unit.bridge.ChargerPreferences.Config.EMPTY,
     ): List<ChargerStop> {
         if (points.size < 2 || rawJson.isBlank()) return emptyList()
         val elems = runCatching { JSONObject(rawJson).optJSONArray("elements") }.getOrNull() ?: return emptyList()
@@ -1165,17 +1210,31 @@ object EvRouteEngine {
             val candidate = ChargerStop(name = name, operator = op, lat = cLat, lon = cLon, powerKw = kw, distanceAlongKm = realAlongKm)
             if (dupIdx < 0) {
                 all.add(candidate)
-            } else if (candidate.powerKw > all[dupIdx].powerKw) {
+            } else if (betterOf(prefs, candidate, all[dupIdx])) {
                 all[dupIdx] = candidate
             }
         }
-        return distributeCorridorChargers(all, distanceKm)
+        return distributeCorridorChargers(all, distanceKm, prefs)
     }
 
-    private fun distributeCorridorChargers(items: List<ChargerStop>, distanceKm: Double): List<ChargerStop> {
+    private fun isPreferred(prefs: com.headqlink.unit.bridge.ChargerPreferences.Config, c: ChargerStop): Boolean =
+        com.headqlink.unit.bridge.ChargerPreferences.effectiveState(prefs, c.lat, c.lon, c.operator, c.name) == com.headqlink.unit.bridge.ChargerPreferences.STATE_PREFERRED
+
+    /** Two stations side by side: the driver's own network stays, then the more powerful one. */
+    private fun betterOf(prefs: com.headqlink.unit.bridge.ChargerPreferences.Config, a: ChargerStop, b: ChargerStop): Boolean {
+        val pa = isPreferred(prefs, a)
+        return if (pa != isPreferred(prefs, b)) pa else a.powerKw > b.powerKw
+    }
+
+    internal fun distributeCorridorChargers(
+        items: List<ChargerStop>,
+        distanceKm: Double,
+        prefs: com.headqlink.unit.bridge.ChargerPreferences.Config,
+    ): List<ChargerStop> {
         if (items.isEmpty()) return emptyList()
+        val preferred = items.filterTo(HashSet()) { isPreferred(prefs, it) }
         val dedup = ArrayList<ChargerStop>(items.size)
-        for (c in items.sortedByDescending { it.powerKw }) {
+        for (c in items.sortedWith(compareByDescending<ChargerStop> { it in preferred }.thenByDescending { it.powerKw })) {
             if (dedup.none { haversineKm(it.lat, it.lon, c.lat, c.lon) < 0.35 }) {
                 dedup.add(c)
             }
@@ -1192,9 +1251,20 @@ object EvRouteEngine {
         for (b in 0 until bucketCount) {
             val lo = (distanceKm * b) / bucketCount
             val hi = (distanceKm * (b + 1)) / bucketCount
+            val candidates = dedup.filter { it.distanceAlongKm >= max(lo, skipStartKm) && it.distanceAlongKm <= hi }
+                .sortedByDescending { it.powerKw }
+            // The driver's own networks get places of their own: picking only by power left them out (#227).
+            val own = ArrayList<ChargerStop>(10)
+            for (c in candidates) {
+                if (c !in preferred || c.powerKw <= 22.0) continue
+                if (own.count { abs(it.distanceAlongKm - c.distanceAlongKm) < 15.0 } >= 3) continue
+                own.add(c)
+                if (own.size >= 10) break
+            }
+            picked.addAll(own)
             val inStretch = ArrayList<ChargerStop>(10)
-            for (c in dedup.filter { it.distanceAlongKm >= max(lo, skipStartKm) && it.distanceAlongKm <= hi }
-                .sortedByDescending { it.powerKw }) {
+            for (c in candidates) {
+                if (c in preferred && c.powerKw > 22.0) continue
                 // At most 2 per 15 km, so the list spreads along the route instead of one town.
                 if (inStretch.count { abs(it.distanceAlongKm - c.distanceAlongKm) < 15.0 } >= 2) continue
                 inStretch.add(c)
@@ -1205,7 +1275,7 @@ object EvRouteEngine {
         }
         return picked.distinctBy { "${it.name}|${it.distanceAlongKm.roundToInt()}" }
             .sortedBy { it.distanceAlongKm }
-            .take(40)
+            .take(80)
     }
 
     fun fetchFastChargersNear(
@@ -1225,7 +1295,7 @@ object EvRouteEngine {
             val q = if (dcOnly) {
                 "[out:json][timeout:12];(" +
                     "nwr[\"amenity\"=\"charging_station\"][\"socket:type2_combo\"](around:$radiusM,$latS,$lonS);" +
-                    "nwr[\"amenity\"=\"charging_station\"][\"operator\"~\"IONITY|Tesla|Zunder|Wenea|Fastned|Powerdot|Moeve|Electra|Atlante|Allego\",i](around:$radiusM,$latS,$lonS);" +
+                    "nwr[\"amenity\"=\"charging_station\"][\"operator\"~\"IONITY|Tesla|Zunder|Wenea|Fastned|Powerdot|Moeve|Electra|Atlante|Allego|EnBW|Aral\",i](around:$radiusM,$latS,$lonS);" +
                     ");out center 150;"
             } else {
                 "[out:json][timeout:12];nwr[\"amenity\"=\"charging_station\"](around:$radiusM,$latS,$lonS);out center 150;"

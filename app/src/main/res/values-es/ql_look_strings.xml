@@ -42,6 +42,13 @@
     <string name="ql_bg_image">Tu imagen</string>
     <string name="ql_bg_pick">Elegir imagen…</string>
     <string name="ql_bg_pick_hint">Desde un pendrive USB o la memoria del coche.</string>
+    <string name="ql_bg_car_reset">Volver al fondo de fábrica del coche</string>
+    <string name="ql_bg_car_reset_title">¿Volver al fondo de fábrica del coche?</string>
+    <string name="ql_bg_car_reset_msg">Quita la imagen que hayas puesto como fondo del coche. El fondo de Qonecta no cambia.</string>
+    <string name="ql_bg_car_reset_done">Fondo de fábrica pedido. Ve a la pantalla de inicio del coche para comprobarlo.</string>
+    <string name="ql_bg_car_reset_failed">El coche no ha dejado restaurar el fondo.</string>
+    <string name="ql_bg_car_reset_yes">Restaurar</string>
+    <string name="ql_bg_car_reset_no">Cancelar</string>
     <string name="ql_bg_dim" formatted="true">Oscurecer: %1$d %%</string>
     <string name="ql_bg_failed">No se ha podido abrir esa imagen.</string>
     <string name="ql_bg_no_picker">El coche no tiene selector de archivos para imágenes.</string>

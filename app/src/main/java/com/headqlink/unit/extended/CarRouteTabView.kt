@@ -775,8 +775,9 @@ class CarRouteTabView(
             lastConfigSyncVersion = syncVer
             refreshNavAppUi()
             currentPlan?.let { existing ->
-                val updated = EvRouteEngine.rerankPlan(existing, settings.loadChargerPreferences(), selectedStops.firstOrNull())
+                val updated = replan(existing, settings.loadChargerPreferences())
                 applyPlan(updated, publishToBus = true)
+                addOwnNetworksToPlan()
                 return
             }
         }
@@ -1515,7 +1516,7 @@ class CarRouteTabView(
         val others = nonAvoidedOthers
             .filter { it.powerKw >= chargerMinKw }
             .filter { !onlyPreferredNetworks || com.headqlink.unit.bridge.ChargerPreferences.effectiveState(prefs, it.lat, it.lon, it.operator, it.name) == com.headqlink.unit.bridge.ChargerPreferences.STATE_PREFERRED }
-            .take(12)
+            .take(24)
 
         if (others.isNotEmpty()) {
             chargersListCol.addView(TextView(context).apply {
@@ -1946,9 +1947,33 @@ class CarRouteTabView(
         settings.saveChargerPreferences(next)
         lastConfigSyncVersion = CompanionBridgeHost.configSyncVersion.value
         currentPlan?.let { existing ->
-            val updated = EvRouteEngine.rerankPlan(existing, next, selectedStops.firstOrNull())
+            val updated = replan(existing, next)
             applyPlan(updated, publishToBus = true)
+            addOwnNetworksToPlan()
         } ?: renderChargersList(null)
+    }
+
+    /** New stops for the new preferences, unless the driver picked them by hand: then those stay. */
+    private fun replan(plan: EvRouteEngine.RoutePlan, prefs: com.headqlink.unit.bridge.ChargerPreferences.Config): EvRouteEngine.RoutePlan =
+        if (manualStopsEdited) {
+            EvRouteEngine.recomputeWithSelectedStops(plan, selectedStops.toList(), prefs)
+        } else {
+            EvRouteEngine.rerankPlan(plan, prefs, null)
+        }
+
+    /** After changing the ⭐ networks with a route open: its list was made with the old ones (#227). */
+    private fun addOwnNetworksToPlan() {
+        val shown = currentPlan ?: return
+        val prefs = settings.loadChargerPreferences()
+        if (!prefs.hasPreferredNetworks) return
+        ioExecutor.execute {
+            val wider = runCatching { EvRouteEngine.withOwnNetworks(shown, prefs) }.getOrNull() ?: return@execute
+            mainHandler.post {
+                if (!destroyed && currentPlan == shown && wider.chargers != shown.chargers) {
+                    applyPlan(replan(wider, prefs), publishToBus = true)
+                }
+            }
+        }
     }
 
     private fun showStationActionDialog(c: EvRouteEngine.ChargerStop) {
@@ -2097,6 +2122,7 @@ class CarRouteTabView(
                 accent = isStopSelected(c) || plan.recommendedStop?.name == c.name,
             ) {
                 selectedStops = mutableListOf(c)
+                manualStopsEdited = true
                 dlg?.dismiss()
                 applyPlan(EvRouteEngine.rerankPlan(plan, prefs, c), publishToBus = true)
             }
@@ -2106,6 +2132,7 @@ class CarRouteTabView(
         box.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, u(240)))
         box.addView(pillButton(tr("Automático (según ⭐ redes)", "Automatic (by ⭐ networks)", "Automatisch (nach ⭐-Netzen)", "Automatico (secondo reti ⭐)", "Automático (segundo redes ⭐)"), accent = false) {
             selectedStops.clear()
+            manualStopsEdited = false
             dlg?.dismiss()
             applyPlan(EvRouteEngine.rerankPlan(plan, prefs, null), publishToBus = true)
         })

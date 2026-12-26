@@ -99,6 +99,7 @@ object CarProbe {
 
         section(out, "Pantallas") { describeDisplays(app) }
         section(out, "Navegadores y tiendas") { describeBrowsers(pm) }
+        section(out, "Fondo del coche") { "  " + com.headqlink.unit.look.CarWallpaper.describe(app) + "\n" }
         section(out, "Apps del lanzador") { launcherApps(pm).joinToString("") { "  $it\n" } }
 
         val report = out.toString()
