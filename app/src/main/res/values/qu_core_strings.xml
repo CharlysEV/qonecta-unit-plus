@@ -106,7 +106,7 @@
     <string name="core_live_p2p_turn_on_wifi">Turn on car Wi-Fi to connect</string>
 
     <!-- Donations dialog (Ko-fi + PayPal) -->
-    <string name="core_donate_dialog_title">☕ Support Qonecta Unit Extended</string>
+    <string name="core_donate_dialog_title">Support Qonecta Unit Extended</string>
     <string name="core_donate_dialog_intro">Independently developed by CharlysEV for the Leapmotor community.\nIf Qonecta Unit Extended improves your daily drives, you can buy a coffee or support development by scanning either QR code with your phone:</string>
     <string name="core_donate_kofi_card">☕ Buy a coffee on Ko-fi</string>
     <string name="core_donate_paypal_card">💙 Donate via PayPal</string>
@@ -225,7 +225,7 @@
     <string name="cp_btn_bt_settings">Car Bluetooth settings</string>
     <string name="cp_btn_wifi_help">Wireless help &amp; CarPlay Wi-Fi reset</string>
     <string name="cp_sec_diag">Diagnostics, testing &amp; about</string>
-    <string name="cp_btn_donate">☕ Support the project (PayPal)</string>
+    <string name="cp_btn_donate">❤️ Support the project (Ko-fi / PayPal)</string>
     <string name="cp_btn_demo">Simulate iPhone (Video demo)</string>
     <string name="cp_btn_save_report">Save diagnostic report</string>
     <string name="cp_btn_saving_report">Saving report…</string>

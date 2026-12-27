@@ -108,17 +108,16 @@ internal class GarageView(ctx: Context, header: LinearLayout) : LinearLayout(ctx
         val status = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         status.addView(link, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (onSupport != null) {
-            val support = label(tr("Apoyar", "Support", "Unterstützen", "Sostieni", "Apoiar", "支持"), 12f).apply {
-                gravity = Gravity.CENTER
-                minimumHeight = dp(44)
-                compoundDrawablePadding = dp(6)
-                setPadding(dp(8), 0, dp(4), 0)
-                setCompoundDrawablesWithIntrinsicBounds(
-                    NavIcon(NavIcon.Kind.HEART, if (brisa) palette.accent else 0xFFFFA0B2.toInt(), dp(18)), null, null, null)
-                applyActionFeedback()
-                setOnClickListener { onSupport() }
+            val support = MyCarTab.supportPill(context as android.app.Activity, null, onSupport)
+            if (!brisa) {
+                support.setTextColor(ink)
+                support.background = GradientDrawable().apply {
+                    setColor(0x66301420)
+                    cornerRadius = dp(20).toFloat()
+                    setStroke(dp(1), 0xB3FF6B81.toInt())
+                }
             }
-            status.addView(support)
+            status.addView(support, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)))
         }
         addView(status, inset())
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }

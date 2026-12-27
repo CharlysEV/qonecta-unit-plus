@@ -361,6 +361,14 @@ class HomeFragment : Fragment() {
             }
         }
 
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.home_coffee_button)?.apply {
+            icon = com.headqlink.unit.look.BeatingHeart(0xFFFF6B81.toInt(), (21 * resources.displayMetrics.density).toInt())
+            // On a narrow window the heart stays alone, so the name of the app and the other buttons keep their place.
+            if (resources.configuration.screenWidthDp < 1180) {
+                text = ""
+                iconPadding = 0
+            }
+        }
         view.findViewById<View>(R.id.home_coffee_button)?.setOnClickListener {
             activeDialog?.dismiss()
             activeDialog = SupportDonationsDialog.show(requireContext())
@@ -707,7 +715,7 @@ class HomeFragment : Fragment() {
         } else {
             // Whether the car is linked to a qonecta.app account (and so updates itself), at a glance.
             val linked = com.headqlink.unit.update.UnitUpdateClient.isLinked(requireContext())
-            badge.text = "v${BuildConfig.VERSION_NAME} · " +
+            badge.text = "v${BuildConfig.VERSION_NAME.substringBefore('-')} " +
                 if (linked) "✓ " + getString(R.string.qup_badge_linked) else "🔗 " + getString(R.string.qup_link_btn)
             // Tapping the version looks for a new one right now (linking the car first if it isn't); supporting the
             // project stays on the ☕ button and in Settings.

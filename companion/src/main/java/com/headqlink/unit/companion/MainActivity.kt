@@ -415,7 +415,8 @@ class MainActivity : Activity() {
                 }
             }
             tabBtn.isSelected = selected
-            bottomBar.addView(tabBtn, LinearLayout.LayoutParams(0, dp(56), 1f).apply {
+            tabBtn.minHeight = dp(56) // taller with Android's large text, so the letters are not cut
+            bottomBar.addView(tabBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 leftMargin = dp(3)
                 rightMargin = dp(3)
             })
@@ -1408,8 +1409,8 @@ class MainActivity : Activity() {
             ).apply { setPadding(0, dp(10), 0, 0) })
 
             addView(row(
-                pill("💙 PayPal") { openExternalUrl("https://www.paypal.me/CharlysEV") },
-                *(if (KOFI_ENABLED) arrayOf<View>(pill("☕ Ko-fi") { openExternalUrl("https://ko-fi.com/charlysev") }) else emptyArray()),
+                pill("💙 PayPal") { openExternalUrl(SupportLook.PAYPAL_URL) },
+                *(if (KOFI_ENABLED) arrayOf<View>(pill("☕ Ko-fi") { openExternalUrl(SupportLook.KOFI_URL) }) else emptyArray()),
             ).apply { setPadding(0, dp(8), 0, 0) })
 
             addView(TextView(this@MainActivity).apply {
@@ -1718,35 +1719,44 @@ class MainActivity : Activity() {
         }
         box.addView(text(
             tr(
-                "☕ Apoyar Qonecta · por CharlysEV",
-                "☕ Support Qonecta · by CharlysEV",
-                "☕ Qonecta unterstützen · von CharlysEV",
-                "☕ Apoiar o Qonecta · por CharlysEV",
+                "Apoyar Qonecta · por CharlysEV",
+                "Support Qonecta · by CharlysEV",
+                "Qonecta unterstützen · von CharlysEV",
+                "Sostieni Qonecta · di CharlysEV",
+                "Apoiar o Qonecta · por CharlysEV",
+                "支持 Qonecta · 作者 CharlysEV",
             ),
-            19f, WARN, bold = true,
-        ))
+            19f, SupportLook.text, bold = true,
+        ).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            compoundDrawablePadding = dp(10)
+            setCompoundDrawablesWithIntrinsicBounds(BeatingHeart(SupportLook.heart, dp(28)), null, null, null)
+        })
         box.addView(text(
             tr(
-                "Qonecta Unit y Qonecta Companion se desarrollan de forma abierta e independiente para que disfrutes al máximo tu Leapmotor C10 sin suscripciones ni bloqueos.\n\nSi te gusta el proyecto y quieres invitar a un café o echar una mano:",
-                "Qonecta Unit and Qonecta Companion are built openly and independently so you can get the most out of your Leapmotor C10 with zero subscriptions or lock-ins.\n\nIf you enjoy the project and want to buy a coffee or support development:",
-                "Qonecta Unit und Qonecta Companion werden offen und unabhängig entwickelt, damit du deinen Leapmotor C10 ohne Abos voll ausschöpfen kannst.\n\nWenn dir das Projekt gefällt und du einen Kaffee spendieren möchtest:",
-                "O Qonecta Unit e o Qonecta Companion são desenvolvidos de forma aberta e independente para aproveitares ao máximo o teu Leapmotor C10 sem subscrições.\n\nSe gostas do projeto e queres oferecer um café:",
+                "Qonecta Unit y Companion son gratis, sin anuncios y sin suscripciones.\n\nSi te sirven, un aporte del tamaño que quieras ayuda a que sigan creciendo:",
+                "Qonecta Unit and Companion are free, with no ads and no subscriptions.\n\nIf they are useful to you, a contribution of any size helps them keep growing:",
+                "Qonecta Unit und Companion sind kostenlos, ohne Werbung und ohne Abo.\n\nWenn sie dir helfen, bringt jeder Beitrag, egal wie groß, das Projekt weiter:",
+                "Qonecta Unit e Companion sono gratis, senza pubblicità e senza abbonamenti.\n\nSe ti sono utili, un contributo della cifra che vuoi li aiuta a crescere:",
+                "O Qonecta Unit e o Companion são grátis, sem anúncios e sem subscrições.\n\nSe te são úteis, um contributo do valor que quiseres ajuda-os a continuar a crescer:",
+                "Qonecta Unit 和 Companion 完全免费，没有广告，也没有订阅。\n\n如果它们对你有帮助，无论金额多少，你的支持都能帮助项目继续成长：",
             ),
             14f, TEXT,
         ).apply { setPadding(0, dp(8), 0, dp(14)) })
 
-        box.addView(pill(
-            tr("💙 Apoyar por PayPal", "💙 Support via PayPal", "💙 Über PayPal unterstützen", "💙 Sostieni con PayPal", "💙 Apoiar via PayPal"),
-            primary = true,
-        ) { openExternalUrl("https://www.paypal.me/CharlysEV") }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
-
         if (KOFI_ENABLED) box.addView(pill(
-            tr("☕ Invitar a un café en Ko-fi", "☕ Buy me a coffee on Ko-fi", "☕ Auf Ko-fi einen Kaffee spendieren", "☕ Offrimi un caffè su Ko-fi", "☕ Oferecer um café no Ko-fi"),
-        ) { openExternalUrl("https://ko-fi.com/charlysev") }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+            tr("☕ Invitar a un café en Ko-fi", "☕ Buy a coffee on Ko-fi", "☕ Einen Kaffee auf Ko-fi spendieren", "☕ Offri un caffè su Ko-fi", "☕ Oferecer um café no Ko-fi", "☕ 在 Ko-fi 请杯咖啡"),
+            primary = true,
+        ) { openExternalUrl(SupportLook.KOFI_URL) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        box.addView(pill("🌐 qonecta.app · Descargas y Foro") {
+        box.addView(pill(
+            tr("💙 Aportar por PayPal", "💙 Contribute with PayPal", "💙 Mit PayPal beitragen", "💙 Contribuisci con PayPal", "💙 Contribuir por PayPal", "💙 通过 PayPal 支持"),
+            primary = true,
+        ) { openExternalUrl(SupportLook.PAYPAL_URL) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+
+        box.addView(pill("🌐 " + tr("qonecta.app · Descargas y foro", "qonecta.app · Downloads and forum", "qonecta.app · Downloads und Forum", "qonecta.app · Download e forum", "qonecta.app · Descargas e fórum", "qonecta.app · 下载与论坛")) {
             openExternalUrl("https://qonecta.app")
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)).apply { topMargin = dp(8) })
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
         val dlg = AlertDialog.Builder(this)
             .setView(box)

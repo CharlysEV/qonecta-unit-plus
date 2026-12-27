@@ -106,7 +106,7 @@
     <string name="core_live_p2p_turn_on_wifi">请开启车机 Wi-Fi 以连接</string>
 
     <!-- Donations dialog (Ko-fi + PayPal) -->
-    <string name="core_donate_dialog_title">☕ 支持 Qonecta Unit Extended</string>
+    <string name="core_donate_dialog_title">支持 Qonecta Unit Extended</string>
     <string name="core_donate_dialog_intro">由 CharlysEV 为零跑（Leapmotor）车主社区独立开发。\n如果 Qonecta Unit Extended 让您的日常驾驶更顺心，欢迎用手机扫描下方任意二维码请开发者喝杯咖啡或赞助开发：</string>
     <string name="core_donate_kofi_card">☕ 在 Ko-fi 请我喝杯咖啡</string>
     <string name="core_donate_paypal_card">💙 通过 PayPal 赞助</string>
@@ -225,7 +225,7 @@
     <string name="cp_btn_bt_settings">车机蓝牙设置</string>
     <string name="cp_btn_wifi_help">无线帮助与重置 CarPlay Wi-Fi</string>
     <string name="cp_sec_diag">诊断、测试与关于</string>
-    <string name="cp_btn_donate">☕ 支持项目（PayPal）</string>
+    <string name="cp_btn_donate">❤️ 支持项目（Ko-fi / PayPal）</string>
     <string name="cp_btn_demo">模拟 iPhone（视频演示）</string>
     <string name="cp_btn_save_report">保存诊断报告</string>
     <string name="cp_btn_saving_report">正在保存报告…</string>

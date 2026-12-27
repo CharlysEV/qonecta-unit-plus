@@ -79,6 +79,10 @@
     <string name="qx_maps_battery">🔋 Batería del coche en Google Maps</string>
     <string name="qx_maps_battery_desc">Maps calcula con qué batería llegas y dónde cargar (solo eléctricos). Se aplica al volver a conectar Android Auto.</string>
     <string name="qx_maps_battery_now">Maps la está recibiendo: %1$d %%</string>
+    <string name="qx_carplay_battery">🧪 Batería del coche en Apple Maps (CarPlay)</string>
+    <string name="qx_carplay_battery_desc">Experimental, solo eléctricos: le pasa la batería al iPhone. Se aplica al volver a conectar CarPlay; si deja de conectar, apágalo.</string>
+    <string name="qx_carplay_battery_now">El iPhone la está recibiendo: %1$d %%</string>
+    <string name="qx_carplay_battery_refused">El iPhone no lo ha aceptado y CarPlay sigue sin ello. Apágalo y enciéndelo para volver a probar.</string>
     <string name="qx_tv_title">TV / IPTV (M3U o JSON)</string>
     <string name="qx_sensor_probe">🔬 Sonda de sensores (solo lectura)</string>
     <string name="qx_sensor_probe_desc">Audita AutoSDK, IMU/Barómetro/Temp y catálogo VHAL pasivo en 1 toque</string>

@@ -327,8 +327,13 @@ class LeapCarPlayActivity : ComponentActivity() {
                 isAllCaps = false
                 textSize = 16f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(WARNING)
-                background = rippleRounded(SURFACE_TOP, WARNING, radiusDp = 18, strokeDp = 2)
+                setTextColor(0xFFFFB3BF.toInt())
+                background = rippleRounded(0xFF33202E.toInt(), 0xFFFF6B81.toInt(), radiusDp = 18, strokeDp = 2)
+                gravity = Gravity.CENTER
+                compoundDrawablePadding = dp(8)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    com.headqlink.unit.look.BeatingHeart(0xFFFF6B81.toInt(), dp(21)), null, null, null,
+                )
                 setPadding(dp(16), 0, dp(16), 0)
                 stateListAnimator = null
                 setOnClickListener {

@@ -3474,6 +3474,7 @@ class CarPlayHostActivity : FragmentActivity() {
             savePairRecord = { record -> AirPlayPersistence.saveLockdownRecord(this, record) },
             clearPairRecord = { AirPlayPersistence.clearLockdownRecord(this) },
             locationProvider = locationProvider,
+            vehicleProvider = com.headqlink.unit.aa.CarPlayBattery(this),
         )
         controller = next
         CarPlayBackgroundSession.store(next, renderer, size.width, size.height, this) { completion ->

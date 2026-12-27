@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.andrerinas.openheadunit.utils.QrCodeGenerator
+import com.headqlink.unit.look.BeatingHeart
 import kotlin.math.roundToInt
 
 /**
@@ -21,8 +22,9 @@ import kotlin.math.roundToInt
  */
 object SupportDonationsDialog {
 
-    const val PAYPAL_URL = "https://www.paypal.me/CharlysEV"
-    const val KOFI_URL = "https://ko-fi.com/charlysev"
+    /** Through qonecta.app, which sends on to PayPal or Ko-fi and only adds one to the day's count for this app. */
+    const val PAYPAL_URL = "https://qonecta.app/aportar/paypal?de=unit"
+    const val KOFI_URL = "https://qonecta.app/aportar/kofi?de=unit"
 
     /** Ko-fi was off from 2026-12-02 while the page was being verified; back on 2026-12-14 (page live again). */
     const val KOFI_ENABLED = true
@@ -30,6 +32,8 @@ object SupportDonationsDialog {
 
     private const val CARD_BG = 0xFF101924.toInt()
     private const val INNER_CARD_BG = 0xFF152231.toInt()
+    private const val HEART = 0xFFFF6B81.toInt()
+    private const val HEART_TEXT = 0xFFFFC2CB.toInt()
     private const val KOFI_AMBER = 0xFFFFB547.toInt()
     private const val PAYPAL_TEAL = 0xFF00E5C7.toInt()
     private const val TEXT_PRIMARY = 0xFFEAF2F7.toInt()
@@ -47,7 +51,7 @@ object SupportDonationsDialog {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(26).toFloat()
                 setColor(CARD_BG)
-                setStroke(dp(2), KOFI_AMBER)
+                setStroke(dp(2), HEART)
             }
         }
 
@@ -55,7 +59,10 @@ object SupportDonationsDialog {
             text = context.getString(com.andrerinas.openheadunit.R.string.core_donate_dialog_title)
             textSize = 26f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setTextColor(KOFI_AMBER)
+            setTextColor(HEART_TEXT)
+            gravity = Gravity.CENTER_VERTICAL
+            compoundDrawablePadding = dp(12)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(BeatingHeart(HEART, dp(34)), null, null, null)
         })
 
         root.addView(TextView(context).apply {

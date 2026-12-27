@@ -47,7 +47,7 @@ class UsbAttachPolicyTest {
 
     @Test
     fun donationLinksPointToKofiAndPaypal() {
-        org.junit.Assert.assertEquals("https://ko-fi.com/charlysev", com.andrerinas.openheadunit.main.SupportDonationsDialog.KOFI_URL)
-        org.junit.Assert.assertEquals("https://www.paypal.me/CharlysEV", com.andrerinas.openheadunit.main.SupportDonationsDialog.PAYPAL_URL)
+        org.junit.Assert.assertEquals("https://qonecta.app/aportar/kofi?de=unit", com.andrerinas.openheadunit.main.SupportDonationsDialog.KOFI_URL)
+        org.junit.Assert.assertEquals("https://qonecta.app/aportar/paypal?de=unit", com.andrerinas.openheadunit.main.SupportDonationsDialog.PAYPAL_URL)
     }
 }

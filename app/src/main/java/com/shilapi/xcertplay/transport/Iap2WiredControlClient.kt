@@ -27,6 +27,7 @@ class Iap2WiredControlClient(
         availableCurrentMilliAmps: Int,
         timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
         locationProvider: Iap2LocationProvider? = null,
+        vehicleProvider: Iap2VehicleProvider? = null,
         onIncoming: (Iap2Frame) -> Unit = {},
         onProgress: (String) -> Unit = {},
     ): Iap2WiredControlResult {
@@ -38,7 +39,8 @@ class Iap2WiredControlClient(
         }
 
         val deadlineNanos = Iap2ControlDeadline(timeoutMillis)
-        Iap2IdentificationClient(session).identify(identification, requireRemaining(deadlineNanos))
+        val vehicleLink = Iap2VehicleLink(vehicleProvider, onProgress = onProgress)
+        vehicleLink.identify(Iap2IdentificationClient(session), identification, requireRemaining(deadlineNanos))
         onProgress("iap2 identification accepted")
         var stage = Iap2WiredControlStage.IDENTIFIED
         mfi.run(session, requireRemaining(deadlineNanos), onProgress)
@@ -65,7 +67,8 @@ class Iap2WiredControlClient(
                     locationSentLogged = true
                     onProgress("iap2 tx=0xfffb location-information")
                 }
-                val pollTimeout = if (locationActive) {
+                vehicleLink.next()?.let { send(it, deadlineNanos) }
+                val pollTimeout = if (locationActive || vehicleLink.active) {
                     min(remaining, LOCATION_POLL_INTERVAL_MILLIS)
                 } else {
                     remaining
@@ -120,6 +123,10 @@ class Iap2WiredControlClient(
                         locationProvider?.stop()
                     }
 
+                    Iap2VehicleMessages.START_VEHICLE_STATUS_UPDATES,
+                    Iap2VehicleMessages.STOP_VEHICLE_STATUS_UPDATES,
+                    -> vehicleLink.handle(incoming)
+
                     else -> {
                         onProgress("iap2 rx=0x${incoming.messageId.toString(16).padStart(4, '0')}")
                         onIncoming(incoming)
@@ -128,6 +135,7 @@ class Iap2WiredControlClient(
                 }
             }
         } finally {
+            vehicleLink.close()
             locationProvider?.stop()
         }
     }

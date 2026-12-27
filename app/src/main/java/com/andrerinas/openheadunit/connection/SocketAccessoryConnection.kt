@@ -18,6 +18,8 @@ class SocketAccessoryConnection(private val ip: String, private val port: Int, p
     @Volatile private var output: OutputStream? = null
     @Volatile private var input: DataInputStream? = null
     private var transport: Socket
+    private val useFixedWindow = connectionCount.getAndIncrement() % 2 == 1
+
     // Only true for genuine Nearby tunnels, where the handshake's AA-16.4+ settle delay
     // and stale-byte drain must be skipped because every byte from the start matters.
     // Regular WirelessServer-accepted sockets (Hotspot/WiFi Direct/Headunit Server) and
@@ -66,10 +68,17 @@ class SocketAccessoryConnection(private val ip: String, private val port: Int, p
             // and streaming (long timeouts) both work correctly on the same socket.
             try { transport.soTimeout = timeout } catch (_: Exception) {}
             if (readFully) {
-                inp.readFully(buf, 0, length)
+                // readFully by hand, to see each piece arrive: that is what LinkMeter measures the radio's silences by.
+                var got = 0
+                while (got < length) {
+                    val n = inp.read(buf, got, length - got)
+                    if (n < 0) throw java.io.EOFException()
+                    com.andrerinas.openheadunit.utils.LinkMeter.onBytes(n)
+                    got += n
+                }
                 length
             } else {
-                inp.read(buf, 0, length)
+                inp.read(buf, 0, length).also { if (it > 0) com.andrerinas.openheadunit.utils.LinkMeter.onBytes(it) }
             }
         } catch (e: SocketTimeoutException) {
             // With raw DataInputStream (no BufferedInputStream), timeout during
@@ -230,10 +239,18 @@ class SocketAccessoryConnection(private val ip: String, private val port: Int, p
 
         // Keep TCP queues bounded for projection. Large default buffers can hide Wi-Fi
         // jitter but also allow old video data to accumulate before the decoder.
-        try { transport.receiveBufferSize = LOW_LATENCY_SOCKET_BUFFER_BYTES } catch (_: Exception) {}
+        // Lab (23/12): every other connection leaves the receive window to the kernel. A fixed one switches off its
+        // auto-tuning, and with the C10 scanning the round trip grows enough for the fixed window to be what caps
+        // the picture. The log says which one ran, to compare them on real drives.
+        val fixedWindow = !com.andrerinas.openheadunit.BuildConfig.CAR_LAB || useFixedWindow
+        if (fixedWindow) {
+            try { transport.receiveBufferSize = LOW_LATENCY_SOCKET_BUFFER_BYTES } catch (_: Exception) {}
+        }
         try { transport.sendBufferSize = LOW_LATENCY_SOCKET_BUFFER_BYTES } catch (_: Exception) {}
 
         if (!beforeConnect) {
+            com.andrerinas.openheadunit.utils.LinkMeter.reset()
+            AppLog.i("LinkMeter: receive window=${if (fixedWindow) "fixed" else "auto"}")
             AppLog.i(
                 "Socket low-latency options: tcpNoDelay=%s, recvBuf=%d, sendBuf=%d",
                 transport.tcpNoDelay,
@@ -244,6 +261,7 @@ class SocketAccessoryConnection(private val ip: String, private val port: Int, p
     }
 
     companion object {
+        private val connectionCount = java.util.concurrent.atomic.AtomicInteger()
         private const val DEF_BUFFER_LENGTH = 131080
         private const val LOW_LATENCY_SOCKET_BUFFER_BYTES = 256 * 1024
     }

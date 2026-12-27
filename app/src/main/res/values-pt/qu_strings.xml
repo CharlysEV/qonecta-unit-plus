@@ -55,9 +55,9 @@
     <string name="qu_cluster_toast_on">Segundo ecrã ativado (aplica-se na próxima ligação).</string>
     <string name="qu_cluster_toast_off">Segundo ecrã desativado.</string>
 
-    <string name="qu_support_donate_button">☕ Apoiar</string>
+    <string name="qu_support_donate_button">Apoiar</string>
     <string name="qu_support_donate_title">☕ Apoiar o projeto</string>
-    <string name="qu_support_donate_desc">Doar por PayPal (código QR)</string>
+    <string name="qu_support_donate_desc">Oferecer um café no Ko-fi ou doar por PayPal (códigos QR)</string>
 
     <!-- Qonecta Unit Extended (Fase 1: barra lateral do condutor + Carro › Estado) -->
     <string name="qu_ext_nav_auto">Auto</string>

@@ -404,7 +404,6 @@ class HomeCustomizer(
         "carbar" -> R.drawable.ql_bar
         "cluster" -> R.drawable.ql_cluster
         "files" -> R.drawable.ql_folder
-        "coffee" -> R.drawable.ql_coffee
         "settings" -> R.drawable.ql_tune
         "exit" -> R.drawable.ql_power
         else -> 0
@@ -412,15 +411,16 @@ class HomeCustomizer(
 
     private fun textOnlyLabel(key: String): Int = when (key) {
         "files" -> R.string.ql_btn_files
-        "coffee" -> R.string.ql_btn_coffee
         else -> 0
     }
 
-    /** The coffee button is amber as decoration, not to say anything: the sober theme takes it away. */
+    /** The support button is pink as decoration, not to say anything: the sober theme takes it away (it still beats). */
     private fun soberCoffee() {
         if (!HomeLook.neutral) return
         val b = v(R.id.home_coffee_button) as? MaterialButton ?: return
         b.setTextColor(LookApplier.grey(b.currentTextColor))
+        b.backgroundTintList = b.backgroundTintList?.let { ColorStateList.valueOf(LookApplier.grey(it.defaultColor)) }
+        if (b.icon is BeatingHeart) b.icon = BeatingHeart(b.currentTextColor, b.iconSize)
         b.strokeColor = b.strokeColor?.let { ColorStateList.valueOf(LookApplier.grey(it.defaultColor)) }
     }
 
@@ -436,6 +436,7 @@ class HomeCustomizer(
                 if (style == PanelLook.ICONS_TEXT) textOnlyLabel(key).takeIf { it != 0 }?.let { ctx.getString(it) }.orEmpty() else ""
             }
             if (b.text?.toString() != label) b.text = label
+            if (key == "coffee" && style != PanelLook.ICONS_TEXT) continue // the heart is the same in every style
             when (style) {
                 PanelLook.ICONS_LINE -> {
                     val res = lineIcon(key)

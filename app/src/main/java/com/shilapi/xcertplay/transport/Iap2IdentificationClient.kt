@@ -50,6 +50,8 @@ data class Iap2IdentificationConfig(
     val wireless: Iap2WirelessIdentification? = null,
     /** Advertises and enables iAP2 LocationInformation from the accessory to the phone. */
     val locationInformationEnabled: Boolean = false,
+    /** Introduces the electric car behind this accessory, for Apple Maps; dropped if the phone refuses it. */
+    val electricVehicle: Iap2ElectricVehicle? = null,
 ) {
     constructor(
         name: String,
@@ -119,9 +121,13 @@ sealed class Iap2IdentificationException(message: String) : IOException(message)
  * CarPlay, subscription, power, media, or UI service.
  */
 class Iap2IdentificationClient(private val session: Iap2Session) {
-    /** Waits for link negotiation, then completes the 1D00/1D01/1D02 exchange. */
+    /**
+     * Waits for link negotiation, then completes the 1D00/1D01/1D02 exchange. A rejection with the car in it is
+     * answered once with the same identification without the car. Returns whether the car was accepted.
+     */
     @Throws(IphoneUsbException::class, Iap2IdentificationException::class)
-    fun identify(config: Iap2IdentificationConfig, timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS) {
+    fun identify(config: Iap2IdentificationConfig, timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS): Boolean {
+        var offered = config
         require(timeoutMillis in 1..MAXIMUM_TIMEOUT_MILLIS) {
             "timeoutMillis must be in 1..$MAXIMUM_TIMEOUT_MILLIS"
         }
@@ -134,11 +140,13 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
             val frame = session.recv(remainingMillis(deadlineNanos))
                 ?: throw IphoneUsbException.TimedOut("Timed out waiting for iAP2 identification")
             when (frame.messageId) {
-                START_IDENTIFICATION -> session.send(identificationInformation(config), remainingMillis(deadlineNanos))
-                IDENTIFICATION_ACCEPTED -> return
+                START_IDENTIFICATION -> session.send(identificationInformation(offered), remainingMillis(deadlineNanos))
+                IDENTIFICATION_ACCEPTED -> return offered.electricVehicle != null
                 IDENTIFICATION_REJECTED -> {
                     val rejected = Iap2BodyReader.of(frame).list().mapTo(LinkedHashSet()) { it.id }
-                    throw Iap2IdentificationException.Rejected(rejected)
+                    if (offered.electricVehicle == null) throw Iap2IdentificationException.Rejected(rejected)
+                    offered = offered.copy(electricVehicle = null)
+                    session.send(identificationInformation(offered), remainingMillis(deadlineNanos))
                 }
                 else -> throw Iap2IdentificationException.UnexpectedMessage(frame.messageId)
             }
@@ -158,15 +166,21 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
         /** Builds the smallest honest LIVI-compatible wired or wireless IdentificationInformation. */
         fun identificationInformation(config: Iap2IdentificationConfig): Iap2Frame {
             val wireless = config.wireless
-            val sentMessages = if (config.locationInformationEnabled) {
+            val vehicle = config.electricVehicle
+            var sentMessages = if (config.locationInformationEnabled) {
                 MESSAGES_SENT_BY_ACCESSORY + LOCATION_INFORMATION
             } else {
                 MESSAGES_SENT_BY_ACCESSORY
             }
-            val receivedMessages = if (config.locationInformationEnabled) {
+            var receivedMessages = if (config.locationInformationEnabled) {
                 MESSAGES_RECEIVED_FROM_PHONE + START_LOCATION_INFORMATION + STOP_LOCATION_INFORMATION
             } else {
                 MESSAGES_RECEIVED_FROM_PHONE
+            }
+            if (vehicle != null) {
+                sentMessages += Iap2VehicleMessages.VEHICLE_STATUS_UPDATE
+                receivedMessages = receivedMessages + Iap2VehicleMessages.START_VEHICLE_STATUS_UPDATES +
+                    Iap2VehicleMessages.STOP_VEHICLE_STATUS_UPDATES
             }
             return Iap2Messages.build(Iap2Endpoints.IDENTIFICATION_INFORMATION) {
                 string(0, config.name)
@@ -227,6 +241,7 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
                         void(5)
                     }
                 }
+                if (vehicle != null) Iap2VehicleMessages.describe(this, vehicle)
                 if (config.locationInformationEnabled) {
                     group(22) {
                         u16(0, 0)

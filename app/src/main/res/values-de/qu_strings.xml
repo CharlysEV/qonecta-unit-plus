@@ -55,9 +55,9 @@
     <string name="qu_cluster_toast_on">Zweitbildschirm aktiviert (gilt ab der nächsten Verbindung).</string>
     <string name="qu_cluster_toast_off">Zweitbildschirm deaktiviert.</string>
 
-    <string name="qu_support_donate_button">☕ Unterstützen</string>
+    <string name="qu_support_donate_button">Spenden</string>
     <string name="qu_support_donate_title">☕ Projekt unterstützen</string>
-    <string name="qu_support_donate_desc">Per PayPal spenden (QR-Code)</string>
+    <string name="qu_support_donate_desc">Kaffee über Ko-fi ausgeben oder per PayPal spenden (QR-Codes)</string>
 
     <!-- Qonecta Unit Extended (Phase 1: Fahrerseiten-Leiste + Fahrzeug › Status) -->
     <string name="qu_ext_nav_auto">Auto</string>

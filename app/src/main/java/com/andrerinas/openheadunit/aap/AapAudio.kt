@@ -14,6 +14,7 @@ import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.aap.protocol.proto.Control
 import com.andrerinas.openheadunit.decoder.AudioDecoder
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.LinkMeter
 import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.andrerinas.openheadunit.utils.Settings
 import com.headqlink.unit.extended.plus.PanelMediaFocus
@@ -486,7 +487,9 @@ internal class AapAudio(
         }
         val isWireless = isWirelessProvider()
         val coexActive = AapService.wifiCoexistenceWarning.value != null
-        val cushionMs = settings.wirelessMediaCushionMs
+        val chosenCushionMs = settings.wirelessMediaCushionMs
+        val cushionMs = if (channel == Channel.ID_AUD && isWireless) LinkMeter.musicReserveMs(chosenCushionMs) else chosenCushionMs
+        if (cushionMs != chosenCushionMs) AppLog.i("AapAudio: the music dropped out with a $chosenCushionMs ms reserve; this track starts with $cushionMs ms")
         val minBufferMs = mediaMinBufferDurationMs(
             channel = channel,
             isWireless = isWireless,

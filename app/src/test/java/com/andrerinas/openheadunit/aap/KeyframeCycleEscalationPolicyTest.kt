@@ -476,4 +476,77 @@ class KeyframeCycleEscalationPolicyTest {
             )
         )
     }
+
+    @Test
+    fun `isolated losses minutes apart always find a cycle`() {
+        // The C10's drive of 22-12: main-screen losses at 17:43:20, 17:47:57, 17:59:03 and 18:06:19.
+        // Under the per-session cap the fourth had none left and stayed broken.
+        var used = 0
+        var last = 0L
+        var base = 0L
+        for (breakAt in listOf(1_000_000L, 1_277_000L, 1_943_000L, 2_379_000L)) {
+            val budget = KeyframeCycleEscalationPolicy.refundCycles(used, base, breakAt)
+            used = budget.cyclesUsed
+            val now = breakAt + KeyframeCycleEscalationPolicy.ESCALATE_AFTER_UNREPAIRED_MS
+            assertEquals(
+                KeyframeCycleEscalationPolicy.Action.CYCLE_FOCUS,
+                KeyframeCycleEscalationPolicy.decide(now, breakAt, used, last, breakAt)
+            )
+            used++
+            last = now
+            base = now
+        }
+    }
+
+    @Test
+    fun `losses closer than the refund still run out of cycles`() {
+        val refund = KeyframeCycleEscalationPolicy.CYCLE_REFUND_MS
+        val budget = KeyframeCycleEscalationPolicy.refundCycles(3, 1_000L, 1_000L + refund - 1)
+        assertEquals(3, budget.cyclesUsed)
+        assertEquals(1_000L, budget.refundBaseMs)
+    }
+
+    @Test
+    fun `the same healthy stretch is never refunded twice`() {
+        val refund = KeyframeCycleEscalationPolicy.CYCLE_REFUND_MS
+        val first = KeyframeCycleEscalationPolicy.refundCycles(3, 1_000L, 1_000L + refund + 5_000L)
+        assertEquals(2, first.cyclesUsed)
+        val second = KeyframeCycleEscalationPolicy.refundCycles(
+            first.cyclesUsed, first.refundBaseMs, 1_000L + refund + 9_000L
+        )
+        assertEquals(2, second.cyclesUsed)
+    }
+
+    @Test
+    fun `a refund never goes below an untouched budget`() {
+        val refund = KeyframeCycleEscalationPolicy.CYCLE_REFUND_MS
+        assertEquals(0, KeyframeCycleEscalationPolicy.refundCycles(1, 1_000L, 1_000L + 9 * refund).cyclesUsed)
+        assertEquals(0, KeyframeCycleEscalationPolicy.refundCycles(0, 0L, 5_000L).cyclesUsed)
+    }
+
+    @Test
+    fun emptyScreenDoesNotWaitTheMinuteNorSpendTheBudget() {
+        // 23/12: cycle 5 s ago, three spent, nothing on screen.
+        val max = KeyframeCycleEscalationPolicy.MAX_CYCLES_PER_SESSION
+        assertEquals(
+            KeyframeCycleEscalationPolicy.Action.CYCLE_FOCUS,
+            KeyframeCycleEscalationPolicy.decide(100_000, 90_000, max, 94_900, 0L, pictureGoneCycles = 0)
+        )
+        assertEquals(
+            KeyframeCycleEscalationPolicy.Action.NUDGE,
+            KeyframeCycleEscalationPolicy.decide(100_000, 90_000, max, 94_900, 0L, pictureGoneCycles = 1)
+        )
+        assertEquals(
+            KeyframeCycleEscalationPolicy.Action.NUDGE,
+            KeyframeCycleEscalationPolicy.decide(100_000, 90_000, max, 94_900, 0L)
+        )
+    }
+
+    @Test
+    fun emptyScreenWaitsGrowUpToTheNormalMinute() {
+        assertEquals(
+            listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L),
+            (0..5).map { KeyframeCycleEscalationPolicy.pictureGoneCooldownMs(it) }
+        )
+    }
 }

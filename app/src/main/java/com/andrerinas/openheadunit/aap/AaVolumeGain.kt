@@ -12,8 +12,8 @@ object AaVolumeGain {
     /** Lab builds: up to 500 %, through the look-ahead limiter (PeakLimiter). */
     const val LAB_MAX_PCT = 500
 
-    /** Public builds keep the 200 % that was proven in the car until the limiter is tested there. */
-    const val PUBLIC_MAX_PCT = 200
+    /** Public builds: 300 % since 0.6.188, at the driver's request; same soft knee the lab has been driven with. */
+    const val PUBLIC_MAX_PCT = 300
 
     val MAX_PCT: Int get() = if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) LAB_MAX_PCT else PUBLIC_MAX_PCT
 

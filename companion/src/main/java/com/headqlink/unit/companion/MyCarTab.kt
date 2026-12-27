@@ -204,7 +204,8 @@ object MyCarTab {
             }, LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 48)))
         }
         if (!garage && onOpenSupport != null) {
-            tool(NavIcon.Kind.HEART, tr("Apoyar", "Support", "Unterstützen", "Sostieni", "Apoiar", "支持"), onOpenSupport)
+            headerRow.addView(supportPill(activity, if (tiles) ink else null, onOpenSupport), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(activity, 40)).apply { rightMargin = dp(activity, 4) })
         }
         if (!CompanionCloud.unitIsMaster && cloudReady && !refreshingCloud) {
             tool(NavIcon.Kind.REFRESH, tr("Actualizar", "Refresh", "Aktualisieren", "Aggiorna", "Atualizar", "刷新")) {
@@ -873,6 +874,23 @@ object MyCarTab {
     }
 
     /** Botón redondo «⚙️» de las cabeceras (Coche y Conexión). */
+    /** «Support the project»: a beating heart with its word (the icon alone went unseen). [ink] is the colour on a tinted header. */
+    fun supportPill(activity: Activity, ink: Int?, onClick: () -> Unit): TextView = TextView(activity).apply {
+        val heart = ink ?: SupportLook.heart
+        text = tr("Apoyar", "Support", "Spenden", "Sostieni", "Apoiar", "支持")
+        contentDescription = tr("Apoyar el proyecto", "Support the project", "Das Projekt unterstützen", "Sostieni il progetto", "Apoiar o projeto", "支持本项目")
+        setTextColor(ink ?: SupportLook.text)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        maxLines = 1
+        gravity = Gravity.CENTER_VERTICAL
+        compoundDrawablePadding = dp(activity, 6)
+        setCompoundDrawablesWithIntrinsicBounds(BeatingHeart(heart, dp(activity, 19)), null, null, null)
+        background = rounded(activity, SupportLook.fill(heart), dp(activity, 20), SupportLook.stroke(heart))
+        setPadding(dp(activity, 10), 0, dp(activity, 12), 0)
+        setOnClickListener { onClick() }
+    }
+
     fun settingsButton(activity: Activity, onClick: () -> Unit): TextView = TextView(activity).apply {
         gravity = Gravity.CENTER
         setCompoundDrawablesWithIntrinsicBounds(NavIcon(NavIcon.Kind.SETTINGS, TEXT, dp(activity, 21)), null, null, null)

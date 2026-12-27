@@ -96,6 +96,15 @@ internal class WirelessFramePacer(
         get() = (jitterNs + JITTER_MARGIN_NS).coerceIn(MIN_SOURCE_DELAY_NS, MAX_SOURCE_DELAY_NS)
 
     fun plan(arrivalNs: Long, nowNs: Long, sourceUs: Long = 0L): Long? {
+        // A stamp far in the past is the codec's, not the link's: with neither arrival nor source time there is nothing
+        // to pace against. Measuring the cadence on our own releases instead locks it: 18 fps for good on 23/12.
+        if (arrivalNs in 1 until nowNs - MAX_PLAUSIBLE_AGE_NS && sourceUs <= 0L) {
+            usingSourceClock = false
+            lastReleaseNs = nowNs
+            lastDelayNs = 0L
+            return nowNs
+        }
+
         val arrival = if (arrivalNs <= 0L || arrivalNs > nowNs || nowNs - arrivalNs > MAX_PLAUSIBLE_AGE_NS) {
             nowNs
         } else {
@@ -110,8 +119,14 @@ internal class WirelessFramePacer(
         if (arrival > lastArrivalNs) lastArrivalNs = arrival
 
         if (nowNs - arrival > maxLatencyNs) {
-            // Already too late to show without drifting behind the phone: skip to catch up.
-            return null
+            // Too late to pace: show it at once, without waiting, and only skip what the screen could not show
+            // anyway. Skipping every late frame does not catch up any faster than showing it unpaced, and when all
+            // of them are late (a slow scan-time decoder, or output stamped with an older frame's time) it left
+            // the screen with nothing: 41 of 44 good frames thrown away in the C10 on 23/12, then 63 s of black.
+            if (lastReleaseNs != 0L && nowNs - lastReleaseNs < MIN_INTERVAL_NS) return null
+            lastReleaseNs = nowNs
+            lastDelayNs = nowNs - arrival
+            return nowNs
         }
 
         val target = if (sourceUs > 0L) {

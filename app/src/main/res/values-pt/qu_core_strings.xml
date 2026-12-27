@@ -106,7 +106,7 @@
     <string name="core_live_p2p_turn_on_wifi">Ative o Wi-Fi do carro para ligar</string>
 
     <!-- Doações -->
-    <string name="core_donate_dialog_title">☕ Apoiar Qonecta Unit Extended</string>
+    <string name="core_donate_dialog_title">Apoiar Qonecta Unit Extended</string>
     <string name="core_donate_dialog_intro">Desenvolvido de forma independente por CharlysEV para a comunidade Leapmotor.\nSe o Qonecta Unit Extended melhora as suas viagens diárias, pode oferecer um café ou apoiar o projeto lendo um destes códigos QR com o telemóvel:</string>
     <string name="core_donate_kofi_card">☕ Oferecer um café no Ko-fi</string>
     <string name="core_donate_paypal_card">💙 Doar por PayPal</string>
@@ -224,7 +224,7 @@
     <string name="cp_btn_bt_settings">Definições Bluetooth do carro</string>
     <string name="cp_btn_wifi_help">Ajuda e reinício do Wi-Fi CarPlay</string>
     <string name="cp_sec_diag">Diagnóstico, testes e acerca</string>
-    <string name="cp_btn_donate">☕ Apoiar o projeto (PayPal)</string>
+    <string name="cp_btn_donate">❤️ Apoiar o projeto (Ko-fi / PayPal)</string>
     <string name="cp_btn_demo">Simular iPhone (Demo de vídeo)</string>
     <string name="cp_btn_save_report">Guardar relatório de diagnóstico</string>
     <string name="cp_btn_saving_report">A guardar relatório…</string>

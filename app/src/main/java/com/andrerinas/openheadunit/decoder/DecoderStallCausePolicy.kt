@@ -47,7 +47,20 @@ object DecoderStallCausePolicy {
      */
     const val KEYFRAME_STARVATION_PATIENCE_MS = 15_000L
 
+    /** A gap between frames longer than this is a pause of the link or of the phone. */
+    const val INPUT_PAUSE_MS = 500L
+
+    /** With nothing out for this long it is a stall even if the frames keep coming in fits and starts. */
+    const val PAUSES_NO_LONGER_EXCUSE_MS = 10_000L
+
     enum class Cause {
+        /**
+         * The silence was the link's: frames are only just coming again. The C10 stops its radio for up to two
+         * seconds to look for networks, and the first frame after that used to find «2 s without output and input
+         * arriving» - so the codec was rebuilt, and its picture lost, at the very moment it was coming back.
+         */
+        LINK_JUST_RESUMED,
+
         /** The phone has stopped sending. Not a decoder fault and never was; the caller stays silent. */
         PHONE_IDLE,
 
@@ -70,6 +83,7 @@ object DecoderStallCausePolicy {
      * @param sessionHasRendered whether any frame at all has rendered this session. A cold start that
      *   has never rendered stays on the ordinary path deliberately: there the codec type is still
      *   unproven, and the rebuild is what reaches the one-time fallback to the other codec.
+     * @param inputFlowingMs how long frames have been arriving without a pause of [INPUT_PAUSE_MS].
      */
     fun classify(
         stallGapMs: Long,
@@ -77,8 +91,12 @@ object DecoderStallCausePolicy {
         inputIdleThresholdMs: Long,
         keyframeDecodedSinceStart: Boolean,
         sessionHasRendered: Boolean,
+        inputFlowingMs: Long = Long.MAX_VALUE,
     ): Cause {
         if (inputIdleGapMs > inputIdleThresholdMs) return Cause.PHONE_IDLE
+        if (stallGapMs < PAUSES_NO_LONGER_EXCUSE_MS && (inputFlowingMs < inputIdleThresholdMs || inputIdleGapMs > INPUT_PAUSE_MS)) {
+            return Cause.LINK_JUST_RESUMED
+        }
         if (keyframeDecodedSinceStart) return Cause.STALLED
         if (!sessionHasRendered) return Cause.STALLED
         if (stallGapMs >= KEYFRAME_STARVATION_PATIENCE_MS) return Cause.STALLED

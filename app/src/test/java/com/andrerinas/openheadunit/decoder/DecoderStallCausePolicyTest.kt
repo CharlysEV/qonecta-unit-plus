@@ -91,4 +91,23 @@ class DecoderStallCausePolicyTest {
         // for, never a wait for the scheduled one.
         assertTrue(DecoderStallCausePolicy.KEYFRAME_STARVATION_PATIENCE_MS < 60_000L)
     }
+
+    private fun afterPause(stallGapMs: Long, flowingMs: Long, idleMs: Long = 0L) = DecoderStallCausePolicy.classify(
+        stallGapMs, idleMs, idleThreshold, keyframeDecodedSinceStart = true, sessionHasRendered = true, inputFlowingMs = flowingMs
+    )
+
+    @Test
+    fun `the first frames after a radio pause are not a stall`() {
+        // C10, 23/12: 2002 ms without a picture, 0.8 s after a network scan, and the codec was rebuilt.
+        assertEquals(Cause.LINK_JUST_RESUMED, afterPause(2_002L, 5L))
+        assertEquals(Cause.LINK_JUST_RESUMED, afterPause(3_500L, 1_500L))
+        // Still inside the pause: the last frame came in just before the last picture went out.
+        assertEquals(Cause.LINK_JUST_RESUMED, afterPause(2_002L, 60_000L, idleMs = 1_990L))
+    }
+
+    @Test
+    fun `a silent codec is still caught once frames have flowed for a while`() {
+        assertEquals(Cause.STALLED, afterPause(4_100L, 2_100L))
+        assertEquals(Cause.STALLED, afterPause(10_000L, 5L))
+    }
 }

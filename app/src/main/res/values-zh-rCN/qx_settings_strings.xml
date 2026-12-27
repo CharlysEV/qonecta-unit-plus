@@ -79,6 +79,10 @@
     <string name="qx_maps_battery">🔋 在 Google 地图中使用车辆电量</string>
     <string name="qx_maps_battery_desc">地图会计算到达时的电量和充电地点（仅限纯电动车型）。重新连接 Android Auto 后生效。</string>
     <string name="qx_maps_battery_now">地图正在接收电量：%1$d %%</string>
+    <string name="qx_carplay_battery">🧪 在 Apple 地图中使用车辆电量（CarPlay）</string>
+    <string name="qx_carplay_battery_desc">实验性功能，仅限纯电动车型：把电量发送给 iPhone。重新连接 CarPlay 后生效；如果无法连接，请关闭。</string>
+    <string name="qx_carplay_battery_now">iPhone 正在接收电量：%1$d %%</string>
+    <string name="qx_carplay_battery_refused">iPhone 未接受，CarPlay 将照常运行。关闭后再打开即可重试。</string>
     <string name="qx_tv_title">电视 / IPTV(M3U 或 JSON)</string>
     <string name="qx_sensor_probe">🔬 传感器探针(只读)</string>
     <string name="qx_sensor_probe_desc">一键检查 AutoSDK、IMU/气压计/温度和被动 VHAL 目录</string>

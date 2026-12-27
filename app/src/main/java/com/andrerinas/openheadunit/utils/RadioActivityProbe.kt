@@ -23,6 +23,30 @@ object RadioActivityProbe {
     private var lastScanMs = 0L
     private var lastDiscoveryStartMs = 0L
 
+    private var scans = 0
+    private const val SWEEP_EVERY = 6
+
+    /**
+     * How long the sweep took and which channels it visited, from when each network was last heard. Only channels,
+     * times and counts: no network names or addresses are read into the log.
+     */
+    @Suppress("DEPRECATION")
+    private fun logSweep(context: Context) {
+        runCatching {
+            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val nowUs = SystemClock.elapsedRealtimeNanos() / 1000
+            val heard = wifi.scanResults.orEmpty().map { it.frequency to (it.timestamp - nowUs) / 1000 }.filter { it.second > -9_000 }
+            val order = heard.groupBy({ it.first }, { it.second }).map { (f, t) -> Triple(f, t.maxOrNull() ?: 0L, t.size) }.sortedBy { it.second }
+            val info = wifi.connectionInfo
+            val throttled = if (android.os.Build.VERSION.SDK_INT >= 30) wifi.isScanThrottleEnabled.toString() else "?"
+            AppLog.i(
+                "RadioProbe: sweep heard ${heard.size} networks on ${order.size} channels, " +
+                    "MHz@ms(count)=${order.joinToString(" ") { "${it.first}@${it.second}(${it.third})" }}; " +
+                    "station ${info?.frequency} MHz rssi=${info?.rssi} link=${info?.linkSpeed} Mbps; scanThrottle=$throttled"
+            )
+        }.onFailure { AppLog.w("RadioProbe: sweep not readable (${it.javaClass.simpleName})") }
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val now = SystemClock.elapsedRealtime()
@@ -32,6 +56,10 @@ object RadioActivityProbe {
                     lastScanMs = now
                     val updated = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)
                     AppLog.i("RadioProbe: car Wi-Fi scan finished, updated=$updated$since")
+                    if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) {
+                        LinkMeter.snapshot()?.let { AppLog.i("LinkMeter: 10 s up to the scan's end, $it") }
+                        if (scans++ % SWEEP_EVERY == 0) logSweep(context)
+                    }
                 }
                 WifiP2pManager.WIFI_P2P_DISCOVERY_CHANGED_ACTION -> {
                     val state = intent.getIntExtra(WifiP2pManager.EXTRA_DISCOVERY_STATE, -1)
@@ -59,6 +87,7 @@ object RadioActivityProbe {
             ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             registered = app
             AppLog.i("RadioProbe: started")
+            if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) WifiScanCallers.logOnce(app)
         }.onFailure { AppLog.w("RadioProbe: cannot register: ${it.message}") }
     }
 

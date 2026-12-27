@@ -53,60 +53,69 @@
                         android:textStyle="bold"
                         android:maxLines="1"
                         android:ellipsize="end" />
+                </LinearLayout>
+
+                <!-- Second row: BT · Wi-Fi · USB, and the version with the link to the account. Under the name it has room
+                     for its words; next to it the header buttons cut it. -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/hw_dot_bt"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="● BT"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/hql_text_faint" />
+
+                        <TextView
+                            android:id="@+id/hw_dot_wifi"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:text="● Wi-Fi"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/hql_text_faint" />
+
+                        <TextView
+                            android:id="@+id/hw_dot_usb"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:text="● USB"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/hql_text_faint" />
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/home_version_badge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="5dp"
+                        android:layout_marginStart="10dp"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="2dp"
                         android:background="@drawable/bg_pill_qonecta_glow"
                         android:text="v1.0.0-core · AA + CarPlay"
                         android:singleLine="true"
-                        android:textSize="13.5sp"
+                        android:ellipsize="end"
+                        android:textSize="12sp"
                         android:textColor="@color/hql_accent"
                         android:fontFamily="sans-serif-medium"
                         android:textStyle="bold"
-                        android:letterSpacing="0.03" />
-                </LinearLayout>
-
-                <!-- Subtle live hardware readiness strip: BT · Wi-Fi · USB -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/hw_dot_bt"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="● BT"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/hql_text_faint" />
-
-                    <TextView
-                        android:id="@+id/hw_dot_wifi"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="14dp"
-                        android:text="● Wi-Fi"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/hql_text_faint" />
-
-                    <TextView
-                        android:id="@+id/hw_dot_usb"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="14dp"
-                        android:text="● USB"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/hql_text_faint" />
+                        android:letterSpacing="0.02" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -116,8 +125,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="50dp"
                 android:layout_marginEnd="8dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="🚗 Coche"
@@ -194,8 +203,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="50dp"
                 android:layout_marginEnd="10dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/qu_cluster_short_off"
@@ -233,24 +242,31 @@
                 app:strokeWidth="1.5dp"
                 app:cornerRadius="16dp" />
 
-            <!-- Quick Support / Donations modal (QR PayPal & Ko-fi) -->
+            <!-- Support the project (QR for Ko-fi and PayPal): the beating heart is set in HomeFragment -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/home_coffee_button"
-                android:layout_width="50dp"
+                android:layout_width="wrap_content"
                 android:layout_height="50dp"
                 android:layout_marginEnd="8dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="13dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:text="☕"
-                android:textSize="18sp"
+                android:maxLines="1"
+                android:text="@string/qu_support_donate_button"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
                 android:contentDescription="@string/core_donate_dialog_title"
-                android:textColor="#FFB547"
-                app:backgroundTint="@color/hql_surface_hi"
-                app:strokeColor="#66FFB547"
+                android:textColor="#FFFFB3BF"
+                app:backgroundTint="#FF33202E"
+                app:strokeColor="#80FF6B81"
                 app:strokeWidth="1.5dp"
-                app:cornerRadius="16dp" />
+                app:cornerRadius="16dp"
+                app:iconSize="21dp"
+                app:iconGravity="textStart"
+                app:iconPadding="7dp" />
 
             <!-- Unified Qonecta Settings -->
             <com.google.android.material.button.MaterialButton
@@ -258,8 +274,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="50dp"
                 android:layout_marginEnd="10dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/core_btn_settings"
@@ -282,8 +298,8 @@
                 android:id="@+id/exit_button"
                 android:layout_width="wrap_content"
                 android:layout_height="50dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:textSize="15sp"
@@ -638,6 +654,7 @@
                     android:letterSpacing="0.08" />
 
                 <LinearLayout
+                    android:baselineAligned="false"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"

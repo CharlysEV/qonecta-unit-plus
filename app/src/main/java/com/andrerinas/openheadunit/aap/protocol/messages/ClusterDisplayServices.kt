@@ -57,6 +57,7 @@ object ClusterDisplayServices {
         isWireless: Boolean,
         isNight: Boolean = false,
         shortCluster: Boolean = false,
+        fullOverWireless: Boolean = true,
     ): List<Control.Service.MediaSinkService.VideoConfiguration> {
         val uiConfig720 = buildUiConfig720(settings, isNight, shortCluster)
 
@@ -88,9 +89,10 @@ object ClusterDisplayServices {
             .setUiConfig(uiConfig480)
             .build()
 
-        // Over wireless AA, offer only 800x480 on Display 2 to save ~58% cluster pixels/bandwidth
-        // while keeping the main head-unit display at full resolution.
-        return if (isWireless) listOf(video480p) else listOf(video720p, video480p)
+        // Wireless also asks for 1280x720 first, the C10 cluster window's real size; 800x480 stays as the phone's
+        // fallback. Driven on a C10 on 23/12: 97 minutes with no cluster frame dropped and no stall.
+        if (isWireless && !fullOverWireless) return listOf(video480p)
+        return listOf(video720p, video480p)
     }
 
     fun build(
@@ -115,6 +117,7 @@ object ClusterDisplayServices {
 
         val shortCluster = (com.andrerinas.openheadunit.BuildConfig.CAR_LAB && ClusterGeometry.isShortCluster(ClusterMapController.shortSidePx(clusterDisplay)))
         val videoConfigs = buildVideoConfigs(settings, isWireless, isNight, shortCluster)
+        AppLog.i("[ServiceDiscovery] Cluster video offered: " + videoConfigs.joinToString { it.codecResolution.name })
 
         val clusterVideoService = Control.Service.newBuilder()
             .setId(Channel.ID_CLUSTER_VID)

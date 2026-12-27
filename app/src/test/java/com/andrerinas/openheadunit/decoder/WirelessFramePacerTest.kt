@@ -67,10 +67,35 @@ class WirelessFramePacerTest {
     }
 
     @Test
-    fun frameOlderThanMaxLatencyIsSkipped() {
+    fun frameOlderThanMaxLatencyIsShownAtOnceAndOnlyExtraOnesSkipped() {
         val pacer = WirelessFramePacer()
         assertNotNull(pacer.plan(1_000 * ms, 1_000 * ms))
-        assertNull(pacer.plan(1_010 * ms, 1_300 * ms))
+        assertEquals(1_300 * ms, pacer.plan(1_010 * ms, 1_300 * ms))
+        // Another late one the screen could not show anyway.
+        assertNull(pacer.plan(1_040 * ms, 1_305 * ms))
+    }
+
+    @Test
+    fun streamThatIsAlwaysLateIsStillShown() {
+        // C10, 23/12: every picture came out stamped 1.3 s old and 41 of 44 were thrown away.
+        val pacer = WirelessFramePacer()
+        val shown = (0 until 100).count {
+            val now = (5_000L + it * 40L) * ms
+            pacer.plan(now - 1_300 * ms, now, 5_000_000L + it * 40_000L) != null
+        }
+        assertEquals(100, shown)
+    }
+
+    @Test
+    fun uselessTimestampsDoNotLockTheCadence() {
+        // C10, 23/12: with stamps 30 s old the cadence was learned from our own releases and stuck at 18 fps.
+        val pacer = WirelessFramePacer()
+        var now = 60_000L * ms
+        repeat(200) {
+            val t = pacer.plan(now - 30_000 * ms, now)
+            assertEquals(now, t)
+            now += if (it < 50) 54 * ms else 33 * ms
+        }
     }
 
     // --- Source clock: the phone's own timestamps ---

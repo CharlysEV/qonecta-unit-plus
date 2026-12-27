@@ -18,11 +18,11 @@ class AaVolumeGainTest {
 
     @Test
     fun publicBuildsStayAt200Percent() {
-        // The lab build goes to LAB_MAX_PCT on purpose (0.6.161); only the public one must stop at 200 %.
+        // The lab build goes to LAB_MAX_PCT on purpose (0.6.161); only the public one must stop at 300 %.
         val expected = if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) AaVolumeGain.LAB_MAX_PCT else AaVolumeGain.PUBLIC_MAX_PCT
         assertEquals(expected, AaVolumeGain.MAX_PCT)
-        assertEquals(2.0f, AaVolumeGain.gain(400, AaVolumeGain.PUBLIC_MAX_PCT), 0.0001f)
-        assertEquals(200, AaVolumeGain.pct(400, AaVolumeGain.PUBLIC_MAX_PCT))
+        assertEquals(3.0f, AaVolumeGain.gain(400, AaVolumeGain.PUBLIC_MAX_PCT), 0.0001f)
+        assertEquals(300, AaVolumeGain.pct(400, AaVolumeGain.PUBLIC_MAX_PCT))
     }
 
     @Test

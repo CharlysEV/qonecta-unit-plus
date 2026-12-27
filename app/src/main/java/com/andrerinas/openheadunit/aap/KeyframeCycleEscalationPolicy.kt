@@ -41,7 +41,8 @@ package com.andrerinas.openheadunit.aap
  * has not reappeared - round 3 measured one cycle clean, and round 4 put seven real sink-stop/start
  * cycles through this rig in under five minutes with fps recovering every time and the codec
  * component never re-initialised - but that is one rig and one phone. Hence a budget rather than a
- * free hand: [MAX_CYCLES_PER_SESSION] in total, no two closer together than [CYCLE_COOLDOWN_MS].
+ * free hand: [MAX_CYCLES_PER_SESSION], earned back one by one every [CYCLE_REFUND_MS], and no two
+ * closer together than [CYCLE_COOLDOWN_MS].
  *
  * ### Why a cycle is held while the stream is still breaking
  *
@@ -134,7 +135,7 @@ object KeyframeCycleEscalationPolicy {
     const val CYCLE_COOLDOWN_MS = 60_000L
 
     /**
-     * Hard cap on focus cycles per session, ever.
+     * Cap on focus cycles spent and not yet earned back - see [CYCLE_REFUND_MS].
      *
      * Was 1, chosen when the only evidence was round 3's single forced cycle. Round 4 put seven real
      * sink-stop/start cycles through this rig in under five minutes - more disruption in less time,
@@ -190,6 +191,49 @@ object KeyframeCycleEscalationPolicy {
      */
     const val DEFER_FOR_QUIET_LIMIT_MS = CYCLE_COOLDOWN_MS
 
+    /**
+     * How long since the last cycle (or the last refund) earns one cycle back.
+     *
+     * The cap was per session "ever", which on a long drive is not a cap but an expiry date: a C10
+     * over USB lost one isolated frame every 5-11 minutes, the third one spent the last cycle 36
+     * minutes in, and from there every lost frame stayed on screen until the phone's own keyframe -
+     * two minutes apart on that phone. Each of those cycles had repaired the picture in under a second.
+     *
+     * Four cooldowns: shorter than the spacing measured there, so an isolated loss always finds a
+     * cycle, and still at most three close together for the unstable stream the cap is for.
+     */
+    const val CYCLE_REFUND_MS = 4 * CYCLE_COOLDOWN_MS
+
+    /** What is left spent after [refundCycles], and the instant the next refund counts from. */
+    data class Budget(val cyclesUsed: Int, val refundBaseMs: Long)
+
+    /**
+     * Gives back one cycle per full [CYCLE_REFUND_MS] between [refundBaseMs] and the instant a new
+     * break starts. Asked only when the clock arms, so a picture that stays broken earns nothing.
+     */
+    fun refundCycles(cyclesUsed: Int, refundBaseMs: Long, breakStartedMs: Long): Budget {
+        if (cyclesUsed <= 0 || refundBaseMs == 0L) return Budget(cyclesUsed, refundBaseMs)
+        val earned = (breakStartedMs - refundBaseMs).coerceAtLeast(0L) / CYCLE_REFUND_MS
+        return Budget(
+            cyclesUsed = (cyclesUsed - earned).coerceAtLeast(0L).toInt(),
+            refundBaseMs = refundBaseMs + earned * CYCLE_REFUND_MS,
+        )
+    }
+
+    /** [decide]'s `pictureGoneCycles` while there is a picture, however damaged. */
+    const val NOT_GONE = -1
+
+    /**
+     * Wait between cycles while nothing at all is on screen: 5, 10, 20, 40 and then 60 s.
+     *
+     * The budget and the minute of [CYCLE_COOLDOWN_MS] protect a picture that is up, however damaged. With none there
+     * is nothing to protect, and that minute was the whole of the 63 s of black measured in the C10 on 23/12: the
+     * codec was rebuilt 5 s after a cycle, and the next cycle, which brought the picture back in under a second,
+     * had to wait for it.
+     */
+    fun pictureGoneCooldownMs(cyclesWhileGone: Int): Long =
+        (5_000L shl cyclesWhileGone.coerceIn(0, 4)).coerceAtMost(CYCLE_COOLDOWN_MS)
+
     enum class Action {
         /** Send the unsolicited focus gain, the existing behaviour. */
         NUDGE,
@@ -219,9 +263,14 @@ object KeyframeCycleEscalationPolicy {
         cyclesUsedThisSession: Int,
         lastCycleMs: Long,
         lastWireCorruptionMs: Long,
+        pictureGoneCycles: Int = NOT_GONE,
     ): Action {
         if (unrepairedSinceMs == 0L) return Action.NUDGE
         if (nowMs - unrepairedSinceMs < ESCALATE_AFTER_UNREPAIRED_MS) return Action.NUDGE
+        if (pictureGoneCycles != NOT_GONE) {
+            val wait = pictureGoneCooldownMs(pictureGoneCycles)
+            return if (lastCycleMs != 0L && nowMs - lastCycleMs < wait) Action.NUDGE else Action.CYCLE_FOCUS
+        }
         if (cyclesUsedThisSession >= MAX_CYCLES_PER_SESSION) return Action.NUDGE
         if (lastCycleMs != 0L && nowMs - lastCycleMs < CYCLE_COOLDOWN_MS) return Action.NUDGE
         // Last, so a spent budget and a running cooldown still answer with the plain nudge. Both are

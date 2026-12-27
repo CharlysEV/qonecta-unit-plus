@@ -25,6 +25,7 @@ class Iap2WirelessControlClient(
         endpoint: Iap2WirelessCarPlayEndpoint,
         timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
         locationProvider: Iap2LocationProvider? = null,
+        vehicleProvider: Iap2VehicleProvider? = null,
         onReady: () -> Unit = {},
         onIncoming: (Iap2Frame) -> Unit = {},
         onProgress: (String) -> Unit = {},
@@ -41,7 +42,8 @@ class Iap2WirelessControlClient(
         } else {
             deadlineAfter(timeoutMillis)
         }
-        Iap2IdentificationClient(session).identify(identification, requireRemaining(deadlineNanos))
+        val vehicleLink = Iap2VehicleLink(vehicleProvider, onProgress = onProgress)
+        vehicleLink.identify(Iap2IdentificationClient(session), identification, requireRemaining(deadlineNanos))
         onProgress("iap2 identification accepted")
         var stage = Iap2WirelessControlStage.IDENTIFIED
 
@@ -84,7 +86,8 @@ class Iap2WirelessControlClient(
                     locationSentLogged = true
                     onProgress("iap2 tx=0xfffb location-information")
                 }
-                val pollTimeout = if (locationActive) {
+                vehicleLink.next()?.let { send(it, deadlineNanos) }
+                val pollTimeout = if (locationActive || vehicleLink.active) {
                     min(remaining, LOCATION_POLL_INTERVAL_MILLIS)
                 } else {
                     remaining
@@ -219,6 +222,10 @@ class Iap2WirelessControlClient(
                         locationProvider?.stop()
                     }
 
+                    Iap2VehicleMessages.START_VEHICLE_STATUS_UPDATES,
+                    Iap2VehicleMessages.STOP_VEHICLE_STATUS_UPDATES,
+                    -> vehicleLink.handle(incoming)
+
                     else -> {
                         onProgress("iap2 rx=0x${incoming.messageId.toString(16).padStart(4, '0')}")
                         onIncoming(incoming)
@@ -227,6 +234,7 @@ class Iap2WirelessControlClient(
                 }
         }
         } finally {
+            vehicleLink.close()
             if (locationActive) {
                 runCatching { locationProvider?.stop() }
             }

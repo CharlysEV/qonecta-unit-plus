@@ -23,14 +23,14 @@ class WirelessAaStabilityPolicyTest {
     @Test
     fun clusterDisplayOffersLightweight480pOnlyOverWirelessAnd720pOverUsb() {
         val settings = Settings(RuntimeEnvironment.getApplication())
-        val wirelessConfigs = ClusterDisplayServices.buildVideoConfigs(settings, isWireless = true)
+        val wirelessConfigs = ClusterDisplayServices.buildVideoConfigs(settings, isWireless = true, fullOverWireless = false)
         assertEquals(1, wirelessConfigs.size)
         assertEquals(
             Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType._800x480,
             wirelessConfigs[0].codecResolution,
         )
 
-        val usbConfigs = ClusterDisplayServices.buildVideoConfigs(settings, isWireless = false)
+        val usbConfigs = ClusterDisplayServices.buildVideoConfigs(settings, isWireless = false, fullOverWireless = false)
         assertEquals(2, usbConfigs.size)
         assertEquals(
             Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType._1280x720,
@@ -39,6 +39,19 @@ class WirelessAaStabilityPolicyTest {
         assertEquals(
             Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType._800x480,
             usbConfigs[1].codecResolution,
+        )
+    }
+
+    @Test
+    fun labClusterAsksFor720pFirstAlsoOverWireless() {
+        val settings = Settings(RuntimeEnvironment.getApplication())
+        val configs = ClusterDisplayServices.buildVideoConfigs(settings, isWireless = true, fullOverWireless = true)
+        assertEquals(
+            listOf(
+                Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType._1280x720,
+                Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType._800x480,
+            ),
+            configs.map { it.codecResolution },
         )
     }
 

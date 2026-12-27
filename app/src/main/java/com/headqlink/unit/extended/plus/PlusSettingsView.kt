@@ -1053,6 +1053,25 @@ class PlusSettingsView(
             },
         )
 
+        if (keep("carplay_battery")) detailCol.addView(
+            toggleCard(
+                iconId = PanelIcons.ID_AA,
+                title = context.getString(R.string.qx_carplay_battery),
+                subtitle = when {
+                    !settings.carPlayBatteryEnabled -> context.getString(R.string.qx_carplay_battery_desc)
+                    settings.carPlayBatteryUnanswered >= com.headqlink.unit.aa.CarPlayBattery.MAX_UNANSWERED ->
+                        context.getString(R.string.qx_carplay_battery_refused)
+                    else -> com.headqlink.unit.aa.CarPlayBattery.sentPct
+                        ?.let { context.getString(R.string.qx_carplay_battery_now, it) }
+                        ?: context.getString(R.string.qx_carplay_battery_desc)
+                },
+                checked = settings.carPlayBatteryEnabled,
+            ) { next ->
+                settings.carPlayBatteryEnabled = next
+                renderCurrentSection()
+            },
+        )
+
         if (keep("extended")) detailCol.addView(
             toggleCard(
                 iconId = PanelIcons.ID_AA,
@@ -2522,7 +2541,7 @@ class PlusSettingsView(
          */
         val EMBEDDED_ROWS: Map<Section, Set<String>> = mapOf(
             Section.CONNECTION to setOf("cloud"),
-            Section.DISPLAY_CAR to setOf("autosplit_tab", "route_overlay", "maps_battery", "demo", "price"),
+            Section.DISPLAY_CAR to setOf("autosplit_tab", "route_overlay", "maps_battery", "carplay_battery", "demo", "price"),
             Section.LOOK to emptySet(),
             Section.SERVICES to setOf("adblock", "ha", "iptv", "car_probe", "car_review", "lab"),
             Section.SIDEBAR to emptySet(),

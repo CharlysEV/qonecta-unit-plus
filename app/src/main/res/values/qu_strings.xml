@@ -69,9 +69,9 @@
     <string name="qu_cluster_toast_off">Second screen disabled.</string>
 
     <!-- Project support / donations (Ko-fi + PayPal QR codes) -->
-    <string name="qu_support_donate_button">☕ Support</string>
+    <string name="qu_support_donate_button">Support</string>
     <string name="qu_support_donate_title">☕ Support the project</string>
-    <string name="qu_support_donate_desc">Donate via PayPal (QR code)</string>
+    <string name="qu_support_donate_desc">Buy a coffee on Ko-fi or donate via PayPal (QR codes)</string>
 
     <!-- Qonecta Unit Extended (Phase 1: driver-side rail + Car Status with read-only C10 probes) -->
     <string name="qu_ext_nav_auto">Auto</string>

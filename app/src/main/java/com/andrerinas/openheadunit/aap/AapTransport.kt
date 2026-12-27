@@ -255,6 +255,21 @@ class AapTransport(
     private var focusCyclesUsedThisSession = 0
     private var lastFocusCycleMs = 0L
 
+    /** Cycles spent since the picture went altogether; a repaired picture clears it. */
+    private var cyclesWhilePictureGone = 0
+
+    /** When [unrepairedCheckRunnable] is due next. */
+    private var nextUnrepairedCheckMs = 0L
+
+    private fun armUnrepairedCheck(handler: Handler, delayMs: Long) {
+        nextUnrepairedCheckMs = SystemClock.elapsedRealtime() + delayMs
+        handler.removeCallbacks(unrepairedCheckRunnable)
+        handler.postDelayed(unrepairedCheckRunnable, delayMs)
+    }
+
+    /** Where the next refund of a spent cycle counts from - see [KeyframeCycleEscalationPolicy.refundCycles]. */
+    private var focusCycleRefundBaseMs = 0L
+
     /**
      * When an access unit last arrived broken on the wire, as opposed to when the decoder last had
      * no picture. Zero until the first one. Session state like the two fields above, and reset the
@@ -347,20 +362,34 @@ class AapTransport(
         // and that is the case the stamp exists to let the escalation see.
         if (isWireCorruption) lastWireCorruptionMs = SystemClock.elapsedRealtime()
 
+        if (escalatable && unrepairedSinceMs != 0L && videoDecoder.isPictureGone()) {
+            // The clock is already running, but its next look can be a minute away and the screen is empty now.
+            // Only ever brought forward: these asks come every second and would otherwise push it back for good.
+            val now = SystemClock.elapsedRealtime()
+            val earliest = now + KeyframeCycleEscalationPolicy.ESCALATE_AFTER_UNREPAIRED_MS
+            val cooled = if (lastFocusCycleMs == 0L) 0L else
+                lastFocusCycleMs + KeyframeCycleEscalationPolicy.pictureGoneCooldownMs(cyclesWhilePictureGone)
+            val due = maxOf(earliest, cooled)
+            if (due < nextUnrepairedCheckMs || nextUnrepairedCheckMs < now) {
+                sendHandler?.let { armUnrepairedCheck(it, due - now) }
+            }
+            return
+        }
         if (!escalatable || unrepairedSinceMs != 0L) return
         // Stamped only once the check is actually armed. Setting it without a handler to run the
         // check on would latch the clock with nothing able to clear it but a keyframe, and every
         // later drop would return early on it - the stuck-latch failure this design exists to avoid.
         val handler = sendHandler ?: return
         unrepairedSinceMs = SystemClock.elapsedRealtime()
+        val budget = KeyframeCycleEscalationPolicy.refundCycles(
+            focusCyclesUsedThisSession, focusCycleRefundBaseMs, unrepairedSinceMs
+        )
+        focusCyclesUsedThisSession = budget.cyclesUsed
+        focusCycleRefundBaseMs = budget.refundBaseMs
         quietHoldReports = 0
         quietHoldLastLogMs = 0L
         quietHoldSuppressed = 0
-        handler.removeCallbacks(unrepairedCheckRunnable)
-        handler.postDelayed(
-            unrepairedCheckRunnable,
-            KeyframeCycleEscalationPolicy.ESCALATE_AFTER_UNREPAIRED_MS
-        )
+        armUnrepairedCheck(handler, KeyframeCycleEscalationPolicy.ESCALATE_AFTER_UNREPAIRED_MS)
     }
 
     /**
@@ -377,8 +406,10 @@ class AapTransport(
         val now = SystemClock.elapsedRealtime()
         val spent = "$focusCyclesUsedThisSession/${KeyframeCycleEscalationPolicy.MAX_CYCLES_PER_SESSION}"
 
+        val pictureGone = videoDecoder.isPictureGone(now)
         val action = KeyframeCycleEscalationPolicy.decide(
-            now, since, focusCyclesUsedThisSession, lastFocusCycleMs, lastWireCorruptionMs
+            now, since, focusCyclesUsedThisSession, lastFocusCycleMs, lastWireCorruptionMs,
+            pictureGoneCycles = if (pictureGone) cyclesWhilePictureGone else KeyframeCycleEscalationPolicy.NOT_GONE,
         )
         when (action) {
             KeyframeCycleEscalationPolicy.Action.NUDGE -> AppLog.w(
@@ -419,23 +450,22 @@ class AapTransport(
                     // triggerFocusCycleRecovery() returns early on that latch - so every later drop
                     // would be ignored too. If the other cycle worked, the keyframe has already
                     // zeroed the clock and this check returns at its first line.
-                    handler.removeCallbacks(unrepairedCheckRunnable)
-                    handler.postDelayed(
-                        unrepairedCheckRunnable,
-                        KeyframeCycleEscalationPolicy.ESCALATE_AFTER_UNREPAIRED_MS
-                    )
+                    armUnrepairedCheck(handler, KeyframeCycleEscalationPolicy.ESCALATE_AFTER_UNREPAIRED_MS)
                     return
                 }
-                focusCyclesUsedThisSession++
+                if (pictureGone) cyclesWhilePictureGone++
+                // Cycles on an empty screen are paced on their own and leave the budget for damaged pictures.
+                else focusCyclesUsedThisSession++
                 lastFocusCycleMs = now
+                focusCycleRefundBaseMs = now
                 AppLog.w(
                     "AapTransport: picture unrepaired for ${now - since}ms - cycling video focus " +
                         "($focusCyclesUsedThisSession/${KeyframeCycleEscalationPolicy.MAX_CYCLES_PER_SESSION})"
                 )
                 sendKeyframeCycleRelease()
                 // One shared regain runnable, replaced rather than tracked per cycle. Sound because
-                // CYCLE_COOLDOWN_MS keeps two cycles sixty seconds apart against a 400ms regain gap,
-                // so two can never be in flight together - see that constant before shortening it.
+                // two cycles are never less than five seconds apart (pictureGoneCooldownMs) against a 400ms
+                // regain gap, so two can never be in flight together.
                 handler.removeCallbacks(focusCycleGainRunnable)
                 handler.postDelayed(focusCycleGainRunnable, WarmRelaunchKeyframePolicy.FOCUS_CYCLE_GAP_MS)
             }
@@ -446,7 +476,9 @@ class AapTransport(
         // work - would be the end of it for the session, because a drop arriving while the clock is
         // already running deliberately does not re-arm anything. Once the budget is gone nothing is
         // re-armed and the line above has said so.
-        if (focusCyclesUsedThisSession < KeyframeCycleEscalationPolicy.MAX_CYCLES_PER_SESSION) {
+        if (pictureGone) {
+            sendHandler?.let { armUnrepairedCheck(it, KeyframeCycleEscalationPolicy.pictureGoneCooldownMs(cyclesWhilePictureGone)) }
+        } else if (focusCyclesUsedThisSession < KeyframeCycleEscalationPolicy.MAX_CYCLES_PER_SESSION) {
             // A refused cycle and a held one clear on different clocks. The budget and the cooldown
             // are minute-scale, but a wire that has gone quiet does so in a couple of seconds, and
             // looking again in sixty would hand back everything holding the cycle was meant to save.
@@ -455,8 +487,7 @@ class AapTransport(
             } else {
                 KeyframeCycleEscalationPolicy.CYCLE_COOLDOWN_MS
             }
-            sendHandler?.removeCallbacks(unrepairedCheckRunnable)
-            sendHandler?.postDelayed(unrepairedCheckRunnable, retryIn)
+            sendHandler?.let { armUnrepairedCheck(it, retryIn) }
         }
     }
 
@@ -474,6 +505,7 @@ class AapTransport(
      */
     @Synchronized
     private fun onKeyframeRepairedPicture() {
+        cyclesWhilePictureGone = 0
         if (unrepairedSinceMs == 0L) return
         unrepairedSinceMs = 0L
         sendHandler?.removeCallbacks(unrepairedCheckRunnable)

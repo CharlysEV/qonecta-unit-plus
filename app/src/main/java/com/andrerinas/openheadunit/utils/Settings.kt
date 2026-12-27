@@ -621,6 +621,18 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("qu-plus-maps-battery", true)
         set(value) { prefs.edit().putBoolean("qu-plus-maps-battery", value).apply() }
 
+    /** Tell the iPhone the car's battery through CarPlay, for Apple Maps. Experimental, off until the driver tries it. */
+    var carPlayBatteryEnabled: Boolean
+        get() = prefs.getBoolean("qu-plus-carplay-battery", false)
+        set(value) {
+            prefs.edit().putBoolean("qu-plus-carplay-battery", value).putInt("qu-plus-carplay-battery-unanswered", 0).apply()
+        }
+
+    /** Introductions of the car to the iPhone still without an answer; see CarPlayBattery. */
+    var carPlayBatteryUnanswered: Int
+        get() = prefs.getInt("qu-plus-carplay-battery-unanswered", 0)
+        set(value) { prefs.edit().putInt("qu-plus-carplay-battery-unanswered", value).apply() }
+
     /** Usar el móvil emparejado con Qonecta Companion como puente de datos HTTP cuando el coche no tiene Internet. */
     var companionDataProxyEnabled: Boolean
         get() = prefs.getBoolean("qu-companion-data-proxy", true)

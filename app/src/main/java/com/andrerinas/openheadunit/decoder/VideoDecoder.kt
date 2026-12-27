@@ -38,6 +38,12 @@ class VideoDecoder(
 ) {
     companion object {
         private const val TIMEOUT_US = 10000L
+
+        /** No picture for this long, with the phone still sending, is a black screen and not a slow frame. */
+        private const val PICTURE_GONE_MS = 1500L
+
+        /** Over a sixth of the feed queue waiting (5 of 30 frames), smoothing gives way to catching up. */
+        private const val PACING_MAX_QUEUE_FRACTION = 6
         private const val MAX_RESTARTS_WITHOUT_FRAME = 3
 
         // sync_stall watchdog tuning. An intermittently slow decoder — one that renders, just not
@@ -416,6 +422,9 @@ class VideoDecoder(
     // phone-side pause (no input) apart from a local display stall (input flowing, nothing drawn).
     @Volatile var lastInputBytesReceivedMs: Long = 0L
 
+    /** When the frames started coming again after their last pause. */
+    @Volatile private var inputResumedMs = 0L
+
     // True while the bundled software HEVC decoder is active. That path renders through the
     // GLES YUV sink, so the projection watchdog must not fall back to a non-GLES backend.
     val usingBundledSoftwareHevc: Boolean get() = softwareHevcDecoder != null
@@ -450,6 +459,19 @@ class VideoDecoder(
     // and it counts the output rather than the feed, because a keyframe that arrived with a hole in
     // it is fed like any other and decodes to nothing. See [KeyframeRepairTracker].
     private val keyframeRepair = KeyframeRepairTracker()
+
+    /** Keeps a rebuilt codec from being fed frames it can only discard - see [KeyframeGate]. */
+    private val keyframeGate = KeyframeGate()
+
+    /** How long the phone has been sending video without a pause. */
+    fun inputFlowingMs(nowMs: Long): Long = nowMs - inputResumedMs
+
+    /** The phone is sending, this session has shown a picture, and none is coming out now. */
+    // Takes no lock: the transport asks while holding its own, and this class calls the transport while holding ours.
+    fun isPictureGone(nowMs: Long = SystemClock.elapsedRealtime()): Boolean =
+        renderedThisSession && !surfaceDetached && mSurface != null &&
+            nowMs - lastInputBytesReceivedMs < PICTURE_GONE_MS && nowMs - inputResumedMs > PICTURE_GONE_MS &&
+            nowMs - lastFrameRenderedMs > PICTURE_GONE_MS
 
     // Throttle stamp for onFrameDropped. Both drop sites feed it: the transport read thread on
     // queue overflow and the feed thread on input-buffer exhaustion. A race between them costs
@@ -669,6 +691,7 @@ class VideoDecoder(
                 vps = null
                 sps = null
                 pps = null
+                keyframeGate.onSessionStarted()
                 mWidth = 0
                 mHeight = 0
                 codecConfigured = false
@@ -735,7 +758,9 @@ class VideoDecoder(
         synchronized(this) {
             currentSourceUs = sourceTimestampUs
             // Input-side liveness: bytes are arriving from the phone right now.
-            lastInputBytesReceivedMs = SystemClock.elapsedRealtime()
+            val inputNowMs = SystemClock.elapsedRealtime()
+            if (inputNowMs - lastInputBytesReceivedMs > DecoderStallCausePolicy.INPUT_PAUSE_MS) inputResumedMs = inputNowMs
+            lastInputBytesReceivedMs = inputNowMs
 
             // Check if a restart was requested by output thread
             if (decoderNeedsRestart) {
@@ -1424,6 +1449,7 @@ class VideoDecoder(
     private fun start(mimeType: String, forceSoftware: Boolean, width: Int, height: Int) {
         try {
             startTime = System.nanoTime()
+            keyframeGate.onCodecStarted(SystemClock.elapsedRealtime())
             val bestCodec = findBestCodec(mimeType, !forceSoftware)
                 ?: throw IllegalStateException("No decoder available for $mimeType")
             this.currentCodecName = bestCodec
@@ -1694,6 +1720,22 @@ class VideoDecoder(
     private fun feedInputBuffer(buffer: ByteBuffer, arrivalNanos: Long, sourceUs: Long = 0L): FeedResult {
         val currentCodec = codec ?: return FeedResult.NO_INPUT_BUFFER
         try {
+            if (buffer.hasArray() && keyframeGate.shouldHold(
+                    isKeyframe = {
+                        VideoKeyframeScanner.containsKeyframe(
+                            buffer.array(), buffer.position(), buffer.remaining(), currentCodecType == CodecType.H265
+                        )
+                    },
+                    isConfigOnly = {
+                        CodecConfigScanner.classify(
+                            buffer.array(), buffer.position(), buffer.remaining(), currentCodecType == CodecType.H265
+                        ) == CodecConfigScanner.Content.PARAMETER_SETS_ONLY
+                    },
+                    nowMs = SystemClock.elapsedRealtime(),
+                )
+            ) {
+                return FeedResult.FED
+            }
             var inputIndex = -1
             // ~300ms of patience. Anything much shorter gives up while the codec is merely busy:
             // at 30ms this reported a full input queue within a second of every decoder start,
@@ -1792,6 +1834,7 @@ class VideoDecoder(
                 // Fed, not yet repaired. The picture counts as repaired at the output side, where
                 // a keyframe that arrived holed is told apart from one that decodes.
                 keyframeRepair.onKeyframeFed(pts)
+                keyframeGate.onKeyframeFed()
                 AppLog.i("VideoDecoder: keyframe reached the codec (${inputBuffer.limit()} bytes)")
             }
             return FeedResult.FED
@@ -1916,7 +1959,9 @@ class VideoDecoder(
                 framesSkippedAtRender++
                 return false
             }
-            val waitNs = target - System.nanoTime()
+            // Pacing never costs a frame: with a queue building up behind us, show what there is without waiting.
+            // Held back on 23/12 the queue overflowed for minutes, and every frame dropped left its smear on screen.
+            val waitNs = if (frameQueue.size > frameQueueCapacity / PACING_MAX_QUEUE_FRACTION) 0L else target - System.nanoTime()
             if (waitNs > 1_000_000L) {
                 try {
                     Thread.sleep(waitNs / 1_000_000L, (waitNs % 1_000_000L).toInt())
@@ -2001,6 +2046,8 @@ class VideoDecoder(
                     }
                     val totalRenderedThisPass = alsoRendered + if (lastRendered) 1 else 0
                     if (totalRenderedThisPass == 0) {
+                        // Skipped by us, not missing: the codec is alive, and rebuilding it costs the whole picture.
+                        lastOutputMs = nowMs
                         logThroughput()
                         continue
                     }
@@ -2073,14 +2120,22 @@ class VideoDecoder(
                 }
                 if (stallGap > stallThreshold) {
                     val inputIdleGap = now - lastInputBytesReceivedMs
-                    val cause = DecoderStallCausePolicy.classify(
+                    val classified = DecoderStallCausePolicy.classify(
                         stallGapMs = stallGap,
                         inputIdleGapMs = inputIdleGap,
                         inputIdleThresholdMs = SYNC_STALL_THRESHOLD_MS,
                         keyframeDecodedSinceStart = keyframeRepair.keyframeDecoded,
                         sessionHasRendered = renderedThisSession,
+                        inputFlowingMs = now - inputResumedMs,
                     )
-                    if (cause == DecoderStallCausePolicy.Cause.PHONE_IDLE) {
+                    // Nothing has been fed because we are holding it back: rebuilding cannot help, and landed on
+                    // top of the very keyframe it was waiting for.
+                    val cause = if (classified == DecoderStallCausePolicy.Cause.STALLED &&
+                        keyframeGate.isHolding(now)
+                    ) DecoderStallCausePolicy.Cause.STARVED_OF_KEYFRAME else classified
+                    if (cause == DecoderStallCausePolicy.Cause.LINK_JUST_RESUMED) {
+                        // The clock is left running: a codec that stays silent is still caught, a moment later.
+                    } else if (cause == DecoderStallCausePolicy.Cause.PHONE_IDLE) {
                         // Stream is idle on the phone side (no new video frames arriving).
                         // Deliberately silent: this branch used to fall through to the
                         // "restart suppressed" line below, which read as a decoder fault for a

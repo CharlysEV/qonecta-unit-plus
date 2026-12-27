@@ -204,7 +204,7 @@ class AudioTrackWrapper(
 
     private fun applyGain(buffer: ByteArray, size: Int) {
         if (currentGain <= 1.0f) return
-        // Lab only until it is heard in the car; public builds keep the proven knee (max 200 %).
+        // Lab only until it is heard in the car; public builds keep the proven knee (max 300 %).
         val limiter = if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) volumeLimiter else null
         if (limiter != null) {
             limiter.process(buffer, 0, size, currentGain.toDouble())
@@ -417,6 +417,7 @@ class AudioTrackWrapper(
                         val delta = underruns - lastUnderrunCount
                         lastUnderrunCount = underruns
                         lastUnderrunLogMs = now
+                        if (channelId == Channel.ID_AUD) com.andrerinas.openheadunit.utils.LinkMeter.musicDropouts += delta
                         AppLog.w("AudioTrackWrapper[ch=$channelId]: audio underruns increased to $underruns (+$delta)")
                     }
                 }
