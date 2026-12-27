@@ -76,6 +76,9 @@
     <string name="qx_hp_unit">hp</string>
     <string name="qx_route_overlay">🧭 Floating EV trip card over AA</string>
     <string name="qx_route_overlay_desc" formatted="false">Shows the next charging stop and the estimated battery % on arrival over Android Auto (like Qonecta+)</string>
+    <string name="qx_maps_battery">🔋 Car battery in Google Maps</string>
+    <string name="qx_maps_battery_desc">Maps works out the battery on arrival and where to charge (electric only). Applies when Android Auto reconnects.</string>
+    <string name="qx_maps_battery_now">Maps is getting it now: %1$d %%</string>
     <string name="qx_tv_title">TV / IPTV (M3U or JSON)</string>
     <string name="qx_sensor_probe">🔬 Sensor probe (read-only)</string>
     <string name="qx_sensor_probe_desc">Checks AutoSDK, IMU/barometer/temperature and the passive VHAL catalogue in one tap</string>

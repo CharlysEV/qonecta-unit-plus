@@ -76,6 +76,9 @@
     <string name="qx_hp_unit">PS</string>
     <string name="qx_route_overlay">🧭 Schwebende E-Reisekarte über AA</string>
     <string name="qx_route_overlay_desc" formatted="false">Zeigt über Android Auto den nächsten Ladestopp und den geschätzten Akkustand in % bei Ankunft (wie Qonecta+)</string>
+    <string name="qx_maps_battery">🔋 Autobatterie in Google Maps</string>
+    <string name="qx_maps_battery_desc">Maps berechnet Akkustand bei Ankunft und Ladestopps (nur Elektro). Gilt, sobald Android Auto neu verbindet.</string>
+    <string name="qx_maps_battery_now">Maps empfängt sie gerade: %1$d %%</string>
     <string name="qx_tv_title">TV / IPTV (M3U oder JSON)</string>
     <string name="qx_sensor_probe">🔬 Sensorsonde (nur lesen)</string>
     <string name="qx_sensor_probe_desc">Prüft AutoSDK, IMU/Barometer/Temperatur und den passiven VHAL-Katalog mit einem Tipp</string>

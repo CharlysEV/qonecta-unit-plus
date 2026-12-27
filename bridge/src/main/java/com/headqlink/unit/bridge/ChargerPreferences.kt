@@ -41,7 +41,7 @@ object ChargerPreferences {
         NetworkDef("ionity", "IONITY", 0xFF2E5BFF.toInt(), 0.39, listOf("ionity")),
         NetworkDef("iberdrola", "Iberdrola", 0xFF56B847.toInt(), 0.45, listOf("iberdrola")),
         NetworkDef("repsol", "Repsol / Waylet", 0xFFFF6D00.toInt(), 0.45, listOf("repsol", "waylet")),
-        NetworkDef("endesa", "Endesa X Way", 0xFF0072CE.toInt(), 0.45, listOf("endesa", "enel")),
+        NetworkDef("endesa", "Enel X Way / Endesa", 0xFF0072CE.toInt(), 0.45, listOf("endesa", "enel")),
         NetworkDef("wenea", "Wenea", 0xFF00B8A9.toInt(), 0.49, listOf("wenea")),
         NetworkDef("moeve", "Moeve / Cepsa", 0xFF00A8E8.toInt(), 0.49, listOf("moeve", "cepsa")),
         NetworkDef("galp", "Galp", 0xFFFF7A00.toInt(), 0.49, listOf("galp")),

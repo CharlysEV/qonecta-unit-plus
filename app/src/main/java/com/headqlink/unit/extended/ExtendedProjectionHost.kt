@@ -1082,6 +1082,9 @@ class ExtendedProjectionHost(
             if (ov.visibility != View.GONE) ov.visibility = View.GONE
             return
         }
+        // Forum #230: every live update (km, battery) put the card back at its saved place while the
+        // driver was still dragging it. It is placed again when the finger lifts.
+        if (ov.isBeingDragged && ov.visibility == View.VISIBLE) return
 
         val sf = PanelScale.factor(context)
         val railPad = if (isExtendedActive && g != null && !projectionKeepsFullWidth) g.compactRailPx else 0
@@ -1195,6 +1198,7 @@ class ExtendedProjectionHost(
         val usableH = (container.height - edgePad * 2 - ovH).coerceAtLeast(1)
         settings.routeOverlayPosX = ((lp.leftMargin - edgePad).toFloat() / usableW).coerceIn(0f, 1f)
         settings.routeOverlayPosY = ((lp.topMargin - edgePad).toFloat() / usableH).coerceIn(0f, 1f)
+        updateRouteOverlayVisibilityAndBounds()
     }
 
     private fun planIncomingDestinationInBackground(dest: CompanionBridgeHost.IncomingDestination) {

@@ -89,6 +89,13 @@ class FuelLevelSensorEvent(socPct: Double, rangeKm: Double) :
     }
 }
 
+/** The car's energy sheet for Google Maps, already written by `AaEnergyModel`. */
+class EnergyModelSensorEvent(model: ByteArray) :
+    SensorEvent(
+        Sensors.SensorType.ENERGY_MODEL_VALUE,
+        Sensors.SensorBatch.newBuilder().addEnergyModel(com.google.protobuf.ByteString.copyFrom(model)).build(),
+    )
+
 class OdometerSensorEvent(odometerKm: Double, tripKm: Double = Double.NaN) :
     SensorEvent(Sensors.SensorType.ODOMETER_VALUE, buildOdometerProto(odometerKm, tripKm)) {
 

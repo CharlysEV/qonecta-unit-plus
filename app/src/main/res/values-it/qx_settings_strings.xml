@@ -76,6 +76,9 @@
     <string name="qx_hp_unit">CV</string>
     <string name="qx_route_overlay">🧭 Riquadro flottante del viaggio EV sopra AA</string>
     <string name="qx_route_overlay_desc" formatted="false">Mostra sopra Android Auto la prossima sosta di ricarica e la % di batteria stimata all\'arrivo (come Qonecta+)</string>
+    <string name="qx_maps_battery">🔋 Batteria dell\'auto in Google Maps</string>
+    <string name="qx_maps_battery_desc">Maps calcola con quanta batteria arrivi e dove ricaricare (solo elettriche). Vale alla prossima connessione di Android Auto.</string>
+    <string name="qx_maps_battery_now">Maps la sta ricevendo: %1$d %%</string>
     <string name="qx_tv_title">TV / IPTV (M3U o JSON)</string>
     <string name="qx_sensor_probe">🔬 Sonda sensori (sola lettura)</string>
     <string name="qx_sensor_probe_desc">Controlla AutoSDK, IMU/barometro/temperatura e il catalogo VHAL passivo con un tocco</string>

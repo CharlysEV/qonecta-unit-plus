@@ -616,6 +616,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("qu-plus-route-overlay-enabled", true)
         set(value) { prefs.edit().putBoolean("qu-plus-route-overlay-enabled", value).apply() }
 
+    /** Give Google Maps the car's battery through Android Auto (arrival battery and charging stops). */
+    var mapsBatteryEnabled: Boolean
+        get() = prefs.getBoolean("qu-plus-maps-battery", true)
+        set(value) { prefs.edit().putBoolean("qu-plus-maps-battery", value).apply() }
+
     /** Usar el móvil emparejado con Qonecta Companion como puente de datos HTTP cuando el coche no tiene Internet. */
     var companionDataProxyEnabled: Boolean
         get() = prefs.getBoolean("qu-companion-data-proxy", true)

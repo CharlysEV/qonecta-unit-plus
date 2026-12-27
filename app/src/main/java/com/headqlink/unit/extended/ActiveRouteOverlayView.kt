@@ -288,6 +288,9 @@ class ActiveRouteOverlayView(
         styleActionBtn(this)
     }
 
+    /** The driver has the card in hand: nobody else may place it until it is let go. */
+    val isBeingDragged: Boolean get() = dragging || longPressArmed
+
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

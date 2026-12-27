@@ -281,6 +281,10 @@ internal class AapControlSensor(
             }
         }
 
+        if (request.type == Sensors.SensorType.ENERGY_MODEL) {
+            com.headqlink.unit.aa.AaEnergyFeed.onRequested(context, settings, aapTransport)
+        }
+
         if (settings.extendedMode) {
             val snap = SafeLeapBatteryProbe.snapshot.value
             when (request.type) {
