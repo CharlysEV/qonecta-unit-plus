@@ -1592,7 +1592,25 @@ class CarRouteTabView(
                 setPadding(0, u(6), 0, 0)
             })
         }
+        if (plan.chargers.isNotEmpty()) {
+            chargersListCol.addView(TextView(context).apply {
+                text = chargerSourceText()
+                setTextColor(PanelFormat.FAINT)
+                setScaledTextSize(sf, 10.5f)
+                setPadding(0, u(6), 0, 0)
+            })
+        }
     }
+
+    /** Where the stations come from; both licences ask for it (ODbL and CC BY 4.0). */
+    private fun chargerSourceText(): String = tr(
+        "📍 Cargadores: © colaboradores de OpenStreetMap (ODbL). Alemania: registro oficial, Bundesnetzagentur.de (CC BY 4.0), 08/12/2026, resumido.",
+        "📍 Chargers: © OpenStreetMap contributors (ODbL). Germany: official register, Bundesnetzagentur.de (CC BY 4.0), 8 Dec 2026, condensed.",
+        "📍 Ladestationen: © OpenStreetMap-Mitwirkende (ODbL). Deutschland: Ladesäulenregister, Bundesnetzagentur.de (CC BY 4.0), 08.12.2026, gekürzt.",
+        "📍 Colonnine: © contributori di OpenStreetMap (ODbL). Germania: registro ufficiale, Bundesnetzagentur.de (CC BY 4.0), 08/12/2026, ridotto.",
+        "📍 Carregadores: © colaboradores do OpenStreetMap (ODbL). Alemanha: registo oficial, Bundesnetzagentur.de (CC BY 4.0), 08/12/2026, resumido.",
+        zh = "📍 充电站：© OpenStreetMap 贡献者 (ODbL)。德国：官方登记，Bundesnetzagentur.de (CC BY 4.0)，2026-12-08，已精简。",
+    )
 
     /**
      * Pide los precios ad hoc de los cargadores de la ruta (solo Alemania, [AdHocPrices]); cuando llegan, se vuelve a

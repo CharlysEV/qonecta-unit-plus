@@ -224,6 +224,10 @@ object UnitUpdateClient {
         Poll.Failed(e.message ?: e.javaClass.simpleName)
     }
 
+    /** «I don't want to link»: adds one to an anonymous count on the hub. Says nothing about the car. True once counted. */
+    fun reportDeclined(): Boolean =
+        runCatching { request("POST", "/api/car-link/declined", token = null).first == 200 }.getOrDefault(false)
+
     /** Forgets the link on the car and, if there is internet, also on the hub. Returns true if the hub confirmed. */
     fun unlink(ctx: Context): Boolean {
         val token = prefs(ctx).getString(K_TOKEN, null)

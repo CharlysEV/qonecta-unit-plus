@@ -119,6 +119,7 @@ open class MainActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         requestedOrientation = Settings(this).screenOrientation.androidOrientation
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) com.headqlink.unit.update.LinkBanner.onAppOpened()
 
         logLaunchSource()
         clearBootLoopGuardIfOpenedByHand()

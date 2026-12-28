@@ -12,6 +12,10 @@ import kotlin.math.floor
  * Lista interna de estaciones de carga de Europa, más Malasia, Singapur y Brunéi (datos de OpenStreetMap, ODbL,
  * © colaboradores de OpenStreetMap), sacada en el PC con tools/extract_chargers.py.
  *
+ * Alemania sale del registro oficial (Ladesäulenregister, Bundesnetzagentur.de, CC BY 4.0; foro #227), sacado con
+ * tools/build_german_chargers.py: solo las rápidas (CCS) y en ficheros aparte (d_<lat>_<lon>.bin), sin mezclar las dos
+ * fuentes: las estaciones alemanas de OpenStreetMap no van en la lista.
+ *
  * Es el respaldo cuando los servidores públicos de Overpass no contestan, lo que pasa casi
  * siempre desde que overpass-api.de rechaza las peticiones de apps. Devuelve el mismo JSON
  * que Overpass, así que el resto del código no cambia.
@@ -66,9 +70,11 @@ object ChargerDb {
 
     private fun tile(key: String): List<Entry> {
         synchronized(tiles) { tiles[key]?.let { return it } }
-        val loaded = runCatching { source.open("t_$key.bin")?.use { parse(it) } }
-            .onFailure { AppLog.w("[QU-Route] charger tile $key not readable: ${it.javaClass.simpleName}") }
-            .getOrNull().orEmpty()
+        val loaded = listOf("t_$key.bin", "d_$key.bin").flatMap { file ->
+            runCatching { source.open(file)?.use { parse(it) } }
+                .onFailure { AppLog.w("[QU-Route] charger tile $file not readable: ${it.javaClass.simpleName}") }
+                .getOrNull().orEmpty()
+        }
         synchronized(tiles) { tiles[key] = loaded }
         return loaded
     }
@@ -91,6 +97,16 @@ object ChargerDb {
         }
         return keys
     }
+
+    /** Fast chargers of the official German register around a point, in the Overpass format. Empty outside Germany. */
+    fun officialJsonAround(point: EvRouteEngine.GeoPoint, radiusKm: Double): String {
+        val idx = index()
+        val candidates = tileKeys(listOf(point), radiusKm).filter { it in idx }.flatMap { tile(it) }
+            .filter { it.tags.optString("source") == OFFICIAL }
+        return toOverpassJson(select(candidates, listOf(point), radiusKm))
+    }
+
+    private const val OFFICIAL = "BNetzA"
 
     /** Estaciones a menos de [radiusKm] de alguno de los puntos, con el formato de Overpass. */
     fun overpassJsonAround(points: List<EvRouteEngine.GeoPoint>, radiusKm: Double, dcOnly: Boolean = false): String {

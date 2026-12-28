@@ -79,6 +79,7 @@
     <string name="qx_maps_battery">🔋 Bateria do carro no Google Maps</string>
     <string name="qx_maps_battery_desc">O Maps calcula com que bateria chegas e onde carregar (só elétricos). Aplica-se quando o Android Auto voltar a ligar.</string>
     <string name="qx_maps_battery_now">O Maps está a recebê-la: %1$d %%</string>
+    <string name="qx_maps_battery_refused">Com isto o Android Auto não ligava, por isso continua sem ele. Desliga e liga para tentar outra vez.</string>
     <string name="qx_carplay_battery">🧪 Bateria do carro no Apple Maps (CarPlay)</string>
     <string name="qx_carplay_battery_desc">Experimental, só elétricos: passa a bateria ao iPhone. Aplica-se quando o CarPlay voltar a ligar; se deixar de ligar, desliga-o.</string>
     <string name="qx_carplay_battery_now">O iPhone está a recebê-la: %1$d %%</string>

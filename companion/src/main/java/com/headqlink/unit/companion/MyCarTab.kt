@@ -153,11 +153,22 @@ object MyCarTab {
             gravity = Gravity.CENTER_VERTICAL
         }
         val ink = when { garage && CompanionLook.isBrisa -> TEXT; garage -> Color.WHITE; tiles -> ON_ACCENT; else -> TEXT }
+        val brand = text(activity, if (garage) listOf("QONECTA", activeVinTail).filter { it.isNotBlank() }.joinToString("   /   ") else "QONECTA  /  COMPANION", 10f, if (tiles || garage) ink else ACCENT, true).apply {
+            letterSpacing = 0.13f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        // The heart shares the line of the brand, never the one of the car's name: with large text it squeezed the name
+        // into a column of loose letters (#235).
+        val supportRow = if (!garage && onOpenSupport != null) LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(brand, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(activity, 8) })
+            addView(supportPill(activity, if (tiles) ink else null, onOpenSupport), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(activity, 40)))
+        } else null
         val titleCol = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(activity, if (garage) listOf("QONECTA", activeVinTail).filter { it.isNotBlank() }.joinToString("   /   ") else "QONECTA  /  COMPANION", 10f, if (tiles || garage) ink else ACCENT, true).apply {
-                letterSpacing = 0.13f
-            })
+            if (supportRow == null) addView(brand)
         }
         val switcherPill = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -188,6 +199,9 @@ object MyCarTab {
                     setAutoSizeTextTypeUniformWithConfiguration(14, 20, 1, TypedValue.COMPLEX_UNIT_SP)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
+                } else {
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
                 }
             })
         }
@@ -202,10 +216,6 @@ object MyCarTab {
                 scaleType = ImageView.ScaleType.CENTER
                 setOnClickListener { click() }
             }, LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 48)))
-        }
-        if (!garage && onOpenSupport != null) {
-            headerRow.addView(supportPill(activity, if (tiles) ink else null, onOpenSupport), LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(activity, 40)).apply { rightMargin = dp(activity, 4) })
         }
         if (!CompanionCloud.unitIsMaster && cloudReady && !refreshingCloud) {
             tool(NavIcon.Kind.REFRESH, tr("Actualizar", "Refresh", "Aktualisieren", "Aggiorna", "Atualizar", "刷新")) {
@@ -237,6 +247,12 @@ object MyCarTab {
             }
         })
 
+        val header: LinearLayout = if (supportRow == null) headerRow else LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(supportRow)
+            addView(headerRow)
+        }
+
         // ---------------- Pipeline visual 3 nodos (Companion ── Unit/Nube ── Coche)
         // Toca la fila para abrir Conexión, que ya no tiene pestaña propia.
         val pipeline by lazy { buildPipelineRow(activity, connected, unit, cloud).apply {
@@ -264,11 +280,11 @@ object MyCarTab {
                 rightMargin = -dp(activity,16)
             })
             CompanionLook.HOME_TILES ->
-                buildTilesTop(activity, root, headerRow, pipeline, companionPrefs, cd, unit, cloud, cloudReady, canSend, onRefresh, onOpenEnergy)
+                buildTilesTop(activity, root, header, pipeline, companionPrefs, cd, unit, cloud, cloudReady, canSend, onRefresh, onOpenEnergy)
             CompanionLook.HOME_LIST ->
-                buildListTop(activity, root, headerRow, pipeline, companionPrefs, cd, unit, cloudReady, canSend, onRefresh, onOpenEnergy)
+                buildListTop(activity, root, header, pipeline, companionPrefs, cd, unit, cloudReady, canSend, onRefresh, onOpenEnergy)
             else -> {
-                root.addView(headerRow)
+                root.addView(header)
                 root.addView(pipeline)
             }
         }
@@ -497,7 +513,7 @@ object MyCarTab {
         val climateOn = cd?.climateActive == true
         val climate = tile().apply {
             val top = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            top.addView(text(activity, tr("Clima", "Climate", "Klima", "Clima", "Clima"), 15f, TEXT, bold = true), LinearLayout.LayoutParams(0, wrap, 1f))
+            top.addView(text(activity, tr("Clima", "Climate", "Klima", "Clima", "Clima"), 15f, TEXT, bold = true).apply { maxLines = 1 }, LinearLayout.LayoutParams(wrap, wrap).apply { rightMargin = dp(activity, 8) })
             val inside = cd?.interiorTempC?.takeUnless { it.isNaN() }
             top.addView(text(
                 activity,
@@ -507,7 +523,7 @@ object MyCarTab {
                     else -> ""
                 },
                 12.5f, if (climateOn) OK else DIM, bold = climateOn,
-            ))
+            ).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, wrap, 1f))
             addView(top)
             addView(text(activity, "$temp °C", 40f, TEXT, bold = true).apply { setPadding(0, dp(activity, 6), 0, dp(activity, 8)) })
             val pm = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }

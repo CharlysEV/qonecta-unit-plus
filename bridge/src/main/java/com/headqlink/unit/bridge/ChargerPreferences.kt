@@ -69,6 +69,17 @@ object ChargerPreferences {
         NetworkDef("ewiva", "Ewiva", 0xFF00B2A9.toInt(), 0.55, listOf("ewiva")),
         NetworkDef("enbw", "EnBW", 0xFF000099.toInt(), 0.59, listOf("enbw")),
         NetworkDef("aral", "Aral pulse", 0xFF0064AA.toInt(), 0.59, listOf("aral")),
+        // 28/12/2026: the big networks of the official German list (forum #227). Rough prices; the user can edit them.
+        NetworkDef("ewego", "EWE Go", 0xFFFFCC00.toInt(), 0.59, listOf("ewe go", "ewego")),
+        NetworkDef("eondrive", "E.ON Drive", 0xFFEA1B0A.toInt(), 0.59, listOf("e.on", "eon drive")),
+        NetworkDef("pfalzwerke", "Pfalzwerke", 0xFFE2001A.toInt(), 0.59, listOf("pfalzwerke")),
+        NetworkDef("vattenfall", "Vattenfall InCharge", 0xFF1964A3.toInt(), 0.59, listOf("vattenfall")),
+        NetworkDef("kaufland", "Kaufland", 0xFFE10915.toInt(), 0.49, listOf("kaufland")),
+        NetworkDef("aldi", "ALDI", 0xFF00B6ED.toInt(), 0.49, listOf("aldi")),
+        NetworkDef("edeka", "EDEKA", 0xFFFFE500.toInt(), 0.49, listOf("edeka")),
+        NetworkDef("mer", "Mer", 0xFF00594F.toInt(), 0.59, listOf("mer germany")),
+        NetworkDef("circlek", "Circle K", 0xFFEE2E24.toInt(), 0.59, listOf("circle k")),
+        NetworkDef("teag", "TEAG Mobil", 0xFFE4003A.toInt(), 0.59, listOf("teag mobil")),
         // 16/12/2026: Malaysia (forum #181). Prices are rough euro equivalents; the user can edit them.
         NetworkDef("tnbelectron", "TNB Electron", 0xFF0057B8.toInt(), 0.30, listOf("tnb electron", "tnbelectron", "tnb")),
         NetworkDef("dchandal", "DC Handal", 0xFFF5A623.toInt(), 0.30, listOf("dc handal", "dchandal")),

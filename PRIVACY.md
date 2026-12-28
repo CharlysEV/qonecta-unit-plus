@@ -10,6 +10,10 @@ Settings and pairing information are stored locally. Diagnostic logs and exporte
 settings can contain device identifiers, network details or other contextual data;
 review them before sharing. DiAuto does not include an advertising or analytics service.
 
+When you choose "I don't want to link" on the car's home, the app tells qonecta.app once so that
+one is added to an anonymous count. The message says nothing about the car
+or its owner; the server only uses its IP address for a while to stop repeated messages.
+
 Bluetooth, Wi-Fi and USB permissions support the connection. Location permissions may
 be required for wireless discovery and supported location features. Microphone access
 supports voice commands. Overlay, notification and background permissions support the

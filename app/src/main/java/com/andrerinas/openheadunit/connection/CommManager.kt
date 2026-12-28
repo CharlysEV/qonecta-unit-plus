@@ -1098,6 +1098,7 @@ class CommManager(
     private fun noteSessionEnded(renderedAnyFrame: Boolean) {
         val reachedHandshake = sessionReachedHandshake
         sessionReachedHandshake = false
+        com.headqlink.unit.aa.MapsBatteryGuard.onSessionEnded(settings, renderedAnyFrame)
         starvedSessionStreak = VideoStarvationPolicy.nextStreak(
             starvedSessionStreak, reachedHandshake, renderedAnyFrame
         )

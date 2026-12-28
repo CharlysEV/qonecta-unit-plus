@@ -79,6 +79,7 @@
     <string name="qx_maps_battery">🔋 Car battery in Google Maps</string>
     <string name="qx_maps_battery_desc">Maps works out the battery on arrival and where to charge (electric only). Applies when Android Auto reconnects.</string>
     <string name="qx_maps_battery_now">Maps is getting it now: %1$d %%</string>
+    <string name="qx_maps_battery_refused">Android Auto did not connect with this on, so it goes on without it. Turn it off and on to try again.</string>
     <string name="qx_carplay_battery">🧪 Car battery in Apple Maps (CarPlay)</string>
     <string name="qx_carplay_battery_desc">Experimental, electric only: gives the battery to the iPhone. Applies when CarPlay reconnects; if it stops connecting, turn it off.</string>
     <string name="qx_carplay_battery_now">The iPhone is getting it now: %1$d %%</string>

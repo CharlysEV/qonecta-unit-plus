@@ -93,7 +93,10 @@ class ServiceDiscoveryResponse(
                     }.getOrDefault(false)
                     sources.setUnknownFields(com.headqlink.unit.aa.AaEnergyTraits.unknownFields(reev))
                     // Google Maps works out the battery on arrival from this one, not from FUEL_LEVEL.
-                    if (settings.extendedMode && !reev && settings.mapsBatteryEnabled) {
+                    val offerBattery = settings.extendedMode && !reev && settings.mapsBatteryEnabled &&
+                        com.headqlink.unit.aa.MapsBatteryGuard.mayOffer(settings.mapsBatteryFailed)
+                    com.headqlink.unit.aa.MapsBatteryGuard.onIntroduced(offerBattery)
+                    if (offerBattery) {
                         sources.addSensors(makeSensorType(Sensors.SensorType.ENERGY_MODEL))
                         AppLog.i("[ServiceDiscovery] Announcing ENERGY_MODEL for Google Maps")
                     }

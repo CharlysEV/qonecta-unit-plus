@@ -49,4 +49,9 @@
     <string name="qup_badge">⬆ 新版本 %1$s</string>
     <string name="qup_read">阅读</string>
     <string name="qup_badge_linked">已关联</string>
+    <string name="qup_banner_title">关联您的车辆，即可从 qonecta.app 获取自动更新</string>
+    <string name="qup_banner_sub">车机会自行查找新版本并提醒您。只需免费账户和手机。</string>
+    <string name="qup_banner_skip">跳过</string>
+    <string name="qup_banner_never">不想关联</string>
+    <string name="qup_banner_never_done">好的，不会再显示。我们只在匿名计数中加一，不包含您车辆的任何数据。</string>
 </resources>

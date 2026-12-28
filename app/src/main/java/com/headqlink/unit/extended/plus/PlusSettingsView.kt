@@ -1043,7 +1043,9 @@ class PlusSettingsView(
             toggleCard(
                 iconId = PanelIcons.ID_AA,
                 title = context.getString(R.string.qx_maps_battery),
-                subtitle = com.headqlink.unit.aa.AaEnergyFeed.sentPct?.takeIf { settings.mapsBatteryEnabled }
+                subtitle = if (settings.mapsBatteryEnabled && settings.mapsBatteryFailed == com.headqlink.unit.aa.MapsBatteryGuard.REFUSED) {
+                    context.getString(R.string.qx_maps_battery_refused)
+                } else com.headqlink.unit.aa.AaEnergyFeed.sentPct?.takeIf { settings.mapsBatteryEnabled }
                     ?.let { context.getString(R.string.qx_maps_battery_now, it) }
                     ?: context.getString(R.string.qx_maps_battery_desc),
                 checked = settings.mapsBatteryEnabled,

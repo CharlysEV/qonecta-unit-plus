@@ -49,4 +49,9 @@
     <string name="qup_badge">⬆ Nova versão %1$s</string>
     <string name="qup_read">Ler</string>
     <string name="qup_badge_linked">Associado</string>
+    <string name="qup_banner_title">Associa o teu carro para receberes atualizações automáticas do qonecta.app</string>
+    <string name="qup_banner_sub">O carro procura sozinho as versões novas e avisa-te. Só precisas da tua conta gratuita e do telemóvel.</string>
+    <string name="qup_banner_skip">Ignorar</string>
+    <string name="qup_banner_never">Não quero associar</string>
+    <string name="qup_banner_never_done">Está bem, não volta a aparecer. Só somamos um a um contador anónimo, sem dados do teu carro.</string>
 </resources>

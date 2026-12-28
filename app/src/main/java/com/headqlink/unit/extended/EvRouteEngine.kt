@@ -1312,25 +1312,44 @@ object EvRouteEngine {
             val elems = online ?: JSONObject(
                 ChargerDb.overpassJsonAround(listOf(GeoPoint(lat, lon)), radiusM / 1000.0, dcOnly = true),
             ).optJSONArray("elements") ?: return emptyList()
-            val out = ArrayList<ChargerStop>()
-            for (i in 0 until elems.length()) {
-                val el = elems.optJSONObject(i) ?: continue
-                val tags = el.optJSONObject("tags") ?: continue
-                val center = el.optJSONObject("center")
-                val cLat = el.optDouble("lat", Double.NaN).takeIf { !it.isNaN() } ?: center?.optDouble("lat", Double.NaN) ?: Double.NaN
-                val cLon = el.optDouble("lon", Double.NaN).takeIf { !it.isNaN() } ?: center?.optDouble("lon", Double.NaN) ?: Double.NaN
-                if (cLat.isNaN() || cLon.isNaN()) continue
-                val op = tags.optString("operator", tags.optString("brand", com.headqlink.unit.look.QStr.get(com.andrerinas.openheadunit.R.string.qy_charge_point))).trim()
-                val name = tags.optString("name", op.ifEmpty { "Cargador EV" }).trim()
-                val kw = parsePowerKw(tags, op, name)
-                val distKm = if (distAlongKm > 0.0) distAlongKm else haversineKm(lat, lon, cLat, cLon)
-                out.add(ChargerStop(name = name, operator = op, lat = cLat, lon = cLon, powerKw = kw, distanceAlongKm = distKm))
-            }
+            val found = nearStops(elems, lat, lon, distAlongKm)
+            // In Germany the official register knows about twice the fast chargers OpenStreetMap has (#227).
+            val official = if (online == null) emptyList() else JSONObject(ChargerDb.officialJsonAround(GeoPoint(lat, lon), radiusM / 1000.0))
+                .optJSONArray("elements")?.let { nearStops(it, lat, lon, distAlongKm) }.orEmpty()
             // Nearest first; the guide's power filters (≥50 / ≥150 kW) narrow it from there.
-            out.sortedBy { it.distanceAlongKm }.take(40)
+            nearestOf(found, official)
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    /**
+     * The 40 nearest. With [official] stations, those stand in for the same ones of [found], and the fast ones have the
+     * 40 places to themselves: in a city the slow street posts would fill them.
+     */
+    internal fun nearestOf(found: List<ChargerStop>, official: List<ChargerStop>): List<ChargerStop> {
+        if (official.isEmpty()) return found.sortedBy { it.distanceAlongKm }.take(40)
+        val rest = found.filter { f -> official.none { haversineKm(it.lat, it.lon, f.lat, f.lon) < 0.15 } }
+        val (fast, slow) = (official + rest).sortedBy { it.distanceAlongKm }.partition { it.powerKw >= 50.0 }
+        return (fast.take(40) + slow.take(20)).sortedBy { it.distanceAlongKm }
+    }
+
+    private fun nearStops(elems: org.json.JSONArray, lat: Double, lon: Double, distAlongKm: Double): List<ChargerStop> {
+        val out = ArrayList<ChargerStop>()
+        for (i in 0 until elems.length()) {
+            val el = elems.optJSONObject(i) ?: continue
+            val tags = el.optJSONObject("tags") ?: continue
+            val center = el.optJSONObject("center")
+            val cLat = el.optDouble("lat", Double.NaN).takeIf { !it.isNaN() } ?: center?.optDouble("lat", Double.NaN) ?: Double.NaN
+            val cLon = el.optDouble("lon", Double.NaN).takeIf { !it.isNaN() } ?: center?.optDouble("lon", Double.NaN) ?: Double.NaN
+            if (cLat.isNaN() || cLon.isNaN()) continue
+            val op = tags.optString("operator", tags.optString("brand", com.headqlink.unit.look.QStr.get(com.andrerinas.openheadunit.R.string.qy_charge_point))).trim()
+            val name = tags.optString("name", op.ifEmpty { "Cargador EV" }).trim()
+            val kw = parsePowerKw(tags, op, name)
+            val distKm = if (distAlongKm > 0.0) distAlongKm else haversineKm(lat, lon, cLat, cLon)
+            out.add(ChargerStop(name = name, operator = op, lat = cLat, lon = cLon, powerKw = kw, distanceAlongKm = distKm))
+        }
+        return out
     }
 
     private fun parsePowerKw(tags: JSONObject, operator: String = "", name: String = ""): Double {

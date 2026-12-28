@@ -18,6 +18,13 @@ AGPL-3.0. See the root LICENSE and COPYRIGHT_MICHAEL_REID_GPLv3AFFERO.txt.
 - Android Auto name and mark belong to Google. BYD belongs to its respective owner.
   Neither company endorses this independent project.
 
+## Charging stations (`app/src/main/assets/chargers`)
+
+- `t_*.bin`: © OpenStreetMap contributors, Open Database License (ODbL) 1.0. https://www.openstreetmap.org/copyright
+- `d_*.bin` (Germany): Ladesäulenregister, Bundesnetzagentur.de, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/),
+  as of 8 December 2026. Edited: only stations in service with a CCS plug, the points of one site joined, operator names
+  shortened. Made with `tools/build_german_chargers.py`, which uses the Natural Earth border (public domain).
+
 ## BYD HUD maneuver icons
 
 Required Notice: Copyright AndyShaman (https://github.com/AndyShaman/BYDMate)

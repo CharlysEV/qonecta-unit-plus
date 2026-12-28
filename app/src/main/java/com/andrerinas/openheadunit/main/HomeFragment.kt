@@ -706,6 +706,7 @@ class HomeFragment : Fragment() {
         val pending = com.headqlink.unit.update.UnitUpdateClient.pendingVersion(requireContext())
         if (pending != null) {
             badge.text = getString(R.string.qup_badge, pending)
+            activity?.let { com.headqlink.unit.update.LinkBanner.hide(it) } // only a linked car knows of one
             badge.setOnClickListener {
                 activeDialog?.dismiss()
                 activeDialog = com.headqlink.unit.update.UnitUpdateDialogs.showUpdate(requireActivity()) {
@@ -715,6 +716,7 @@ class HomeFragment : Fragment() {
         } else {
             // Whether the car is linked to a qonecta.app account (and so updates itself), at a glance.
             val linked = com.headqlink.unit.update.UnitUpdateClient.isLinked(requireContext())
+            if (linked) activity?.let { com.headqlink.unit.update.LinkBanner.hide(it) }
             badge.text = "v${BuildConfig.VERSION_NAME.substringBefore('-')} " +
                 if (linked) "✓ " + getString(R.string.qup_badge_linked) else "🔗 " + getString(R.string.qup_link_btn)
             // Tapping the version looks for a new one right now (linking the car first if it isn't); supporting the
@@ -728,10 +730,23 @@ class HomeFragment : Fragment() {
         }
     }
 
+    /** Not linked to qonecta.app: a balloon from the pill says what linking is for, with the button to do it. */
+    private fun showLinkBanner() {
+        val act = activity ?: return
+        if (!isResumed || app.commManager.isConnected || CarPlayBackgroundSession.hasSession()) return
+        com.headqlink.unit.update.LinkBanner.showIfDue(act, view?.findViewById(R.id.home_version_badge)) {
+            activeDialog?.dismiss()
+            activeDialog = com.headqlink.unit.update.UnitUpdateDialogs.showUpdate(act) {
+                if (isAdded) view?.let { bindVersionBadge(it) }
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         // Back from Settings (where the car may have been linked or checked): show a pending update, if any.
         view?.let { bindVersionBadge(it) }
+        view?.postDelayed({ showLinkBanner() }, 1_200L)
         homeCustomizer?.also { hc ->
             val pendingEdit = com.headqlink.unit.look.HomeCustomizer.pendingEdit
             com.headqlink.unit.look.HomeCustomizer.pendingEdit = false
@@ -2442,6 +2457,7 @@ class HomeFragment : Fragment() {
 
     override fun onPause() {
         stopConnectingUi()
+        activity?.let { com.headqlink.unit.update.LinkBanner.hide(it) }
         activeDialog?.dismiss()
         activeDialog = null
         super.onPause()

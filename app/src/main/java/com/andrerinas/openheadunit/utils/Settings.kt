@@ -619,7 +619,12 @@ class Settings(private val context: Context) {
     /** Give Google Maps the car's battery through Android Auto (arrival battery and charging stops). */
     var mapsBatteryEnabled: Boolean
         get() = prefs.getBoolean("qu-plus-maps-battery", true)
-        set(value) { prefs.edit().putBoolean("qu-plus-maps-battery", value).apply() }
+        set(value) { prefs.edit().putBoolean("qu-plus-maps-battery", value).putInt("qu-plus-maps-battery-failed", 0).apply() }
+
+    /** Sessions in a row without a picture since Maps is offered the battery; see MapsBatteryGuard. */
+    var mapsBatteryFailed: Int
+        get() = prefs.getInt("qu-plus-maps-battery-failed", 0)
+        set(value) { prefs.edit().putInt("qu-plus-maps-battery-failed", value).apply() }
 
     /** Tell the iPhone the car's battery through CarPlay, for Apple Maps. Experimental, off until the driver tries it. */
     var carPlayBatteryEnabled: Boolean

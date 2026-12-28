@@ -79,6 +79,7 @@
     <string name="qx_maps_battery">🔋 在 Google 地图中使用车辆电量</string>
     <string name="qx_maps_battery_desc">地图会计算到达时的电量和充电地点（仅限纯电动车型）。重新连接 Android Auto 后生效。</string>
     <string name="qx_maps_battery_now">地图正在接收电量：%1$d %%</string>
+    <string name="qx_maps_battery_refused">开启此项时 Android Auto 无法连接，因此已改为不使用。关闭后再打开即可重试。</string>
     <string name="qx_carplay_battery">🧪 在 Apple 地图中使用车辆电量（CarPlay）</string>
     <string name="qx_carplay_battery_desc">实验性功能，仅限纯电动车型：把电量发送给 iPhone。重新连接 CarPlay 后生效；如果无法连接，请关闭。</string>
     <string name="qx_carplay_battery_now">iPhone 正在接收电量：%1$d %%</string>
