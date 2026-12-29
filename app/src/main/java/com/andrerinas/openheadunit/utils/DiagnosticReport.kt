@@ -68,6 +68,31 @@ object DiagnosticReport {
         }
     }
 
+    /** The report plus the CarPlay sessions and the Wi-Fi channel: what the settings save and what «Enviar a Qonecta» sends. */
+    fun buildFull(appCtx: Context): String = buildString {
+        append(build(appCtx))
+        appendLine()
+        appendLine("--- Qonecta 5 GHz Accelerator ---")
+        appendLine("Channel: ${com.andrerinas.openheadunit.aap.AapService.wifiDirectChannelInfo.value ?: "idle"}")
+        appendLine("Coexistence warning: ${com.andrerinas.openheadunit.aap.AapService.wifiCoexistenceWarning.value ?: "none"}")
+        appendLine()
+        appendLine("--- CarPlay Session Logs ---")
+        for (name in com.shilapi.xcertplay.SessionLogFile.REPORT_NAMES) {
+            val f = java.io.File(appCtx.filesDir, "logs/$name")
+            if (f.isFile) {
+                appendLine("[$name]")
+                f.useLines { seq ->
+                    seq.forEach { ln ->
+                        com.shilapi.xcertplay.DiagnosticRedactor.redact(ln)?.let { appendLine(it) }
+                    }
+                }
+            }
+        }
+        appendLine()
+        appendLine("--- Extended Vehicle Probes (Read-Only) ---")
+        appendLine(runCatching { com.headqlink.unit.extended.SafeSensorDiagnosticScanner.scan(appCtx) }.getOrDefault("unavailable"))
+    }
+
     /**
      * The head unit's Widevine (the DRM Netflix and Prime Video ask for): level and version only, never the
      * device's unique id. Netflix and Prime let you sign in on the car but refuse to play (#201, #204);

@@ -34,6 +34,25 @@ class MapsBatteryGuardTest {
     }
 
     @Test
+    fun `a box that says it did not expect it connects at the second try`() {
+        val first = MapsBatteryGuard.next(0, offered = true, picture = false, turnedDown = true)
+        assertFalse(MapsBatteryGuard.mayOffer(first))
+        assertEquals(MapsBatteryGuard.REFUSED, MapsBatteryGuard.next(first, offered = false, picture = true))
+    }
+
+    @Test
+    fun `an unexpected message only cuts a session that was offered the sensor and has no picture`() {
+        MapsBatteryGuard.onIntroduced(false)
+        assertFalse(MapsBatteryGuard.onUnexpectedMessage(picture = false))
+        MapsBatteryGuard.onIntroduced(true)
+        assertFalse(MapsBatteryGuard.onUnexpectedMessage(picture = true))
+        assertTrue(MapsBatteryGuard.onUnexpectedMessage(picture = false))
+        assertFalse(MapsBatteryGuard.onUnexpectedMessage(picture = false))
+        MapsBatteryGuard.onIntroduced(true)
+        assertTrue(MapsBatteryGuard.onUnexpectedMessage(picture = false))
+    }
+
+    @Test
     fun `one good session forgets the earlier failures`() {
         assertEquals(0, MapsBatteryGuard.next(2, offered = true, picture = true))
     }

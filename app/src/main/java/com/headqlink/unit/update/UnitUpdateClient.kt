@@ -228,6 +228,38 @@ object UnitUpdateClient {
     fun reportDeclined(): Boolean =
         runCatching { request("POST", "/api/car-link/declined", token = null).first == 200 }.getOrDefault(false)
 
+    // ---------------------------------------------------------------- «Enviar a Qonecta»
+
+    enum class SendKind(val id: String) { BUG("bug"), IDEA("idea"), LOG("log") }
+    enum class SendResult { SENT, RELINK, TOO_MANY, FAILED }
+    data class Sent(val kind: String, val body: String, val status: String, val reply: String, val createdAt: String)
+
+    /** Sends what the driver wrote and, only if [log] is not blank, the already cleaned report. */
+    fun send(ctx: Context, kind: SendKind, text: String, log: String): SendResult {
+        val token = prefs(ctx).getString(K_TOKEN, null)
+        if (token.isNullOrBlank()) return SendResult.RELINK
+        val body = JSONObject().put("kind", kind.id).put("body", text)
+            .put("locale", ctx.resources.configuration.locales[0].language)
+            .apply { if (log.isNotBlank()) put("log", log) }
+        val code = runCatching { request("POST", "/api/app-report", token, body.toString()).first }.getOrDefault(0)
+        AppLog.i("[UnitUpdate] sent to Qonecta: kind=${kind.id}; log=${log.length}; HTTP $code")
+        return when (code) {
+            201 -> SendResult.SENT
+            401 -> { forget(ctx); SendResult.RELINK }
+            429 -> SendResult.TOO_MANY
+            else -> SendResult.FAILED
+        }
+    }
+
+    /** What this account has sent, with our answers; null without internet. */
+    fun sent(ctx: Context): List<Sent>? {
+        val token = prefs(ctx).getString(K_TOKEN, null) ?: return null
+        val arr = runCatching { request("GET", "/api/app-report", token).second }.getOrNull()?.optJSONArray("reports") ?: return null
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map {
+            Sent(it.optString("kind"), it.optString("body"), it.optString("status"), it.optString("reply"), it.optString("created_at"))
+        }
+    }
+
     /** Forgets the link on the car and, if there is internet, also on the hub. Returns true if the hub confirmed. */
     fun unlink(ctx: Context): Boolean {
         val token = prefs(ctx).getString(K_TOKEN, null)

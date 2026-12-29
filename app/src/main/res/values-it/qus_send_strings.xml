@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Enviar a Qonecta»: bugs, ideas and logs sent from the car. -->
+<resources>
+    <string name="qus_title">Invia a Qonecta</string>
+    <string name="qus_row_desc">Un errore, un\'idea o il registro, direttamente da qui.</string>
+    <string name="qus_open">Apri</string>
+    <string name="qus_intro">Lo riceviamo solo noi, con il tuo account e la versione dell\'app. Non viene pubblicato sul forum.</string>
+    <string name="qus_bug">🐞 Errore</string>
+    <string name="qus_idea">💡 Idea</string>
+    <string name="qus_log">📄 Solo il registro</string>
+    <string name="qus_hint_bug">Che cosa è successo e quando? Per esempio: «Quando arriva una chiamata la musica si ferma».</string>
+    <string name="qus_hint_idea">Che cosa vorresti che facesse l\'app?</string>
+    <string name="qus_hint_log">Se vuoi, aggiungi una nota.</string>
+    <string name="qus_attach">Allega il registro</string>
+    <string name="qus_see_log">Vedi il registro</string>
+    <string name="qus_send">Invia</string>
+    <string name="qus_sending">Invio in corso…</string>
+    <string name="qus_preparing">Preparo il registro…</string>
+    <string name="qus_sent">✅ Inviato. Grazie! La risposta comparirà qui.</string>
+    <string name="qus_write_first">Raccontacelo in poche parole prima di inviare.</string>
+    <string name="qus_too_many">Oggi hai già inviato molto. Riprova domani.</string>
+    <string name="qus_failed">Invio non riuscito. L\'auto ha internet? Quello che hai scritto è ancora qui.</string>
+    <string name="qus_sent_list">Quello che hai inviato</string>
+    <string name="qus_state_new">inviato</string>
+    <string name="qus_state_seen">visto</string>
+    <string name="qus_state_done">risolto</string>
+</resources>

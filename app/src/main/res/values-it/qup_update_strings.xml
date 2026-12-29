@@ -50,7 +50,7 @@
     <string name="qup_read">Leggi</string>
     <string name="qup_badge_linked">Collegata</string>
     <string name="qup_banner_title">Collega la tua auto per ricevere aggiornamenti automatici da qonecta.app</string>
-    <string name="qup_banner_sub">L\'auto cerca da sola le nuove versioni e ti avvisa. Ti servono solo il tuo account gratuito e il telefono.</string>
+    <string name="qup_banner_sub">L\'auto cerca da sola le nuove versioni e ti avvisa, e puoi inviarci errori e idee dallo schermo. Ti servono solo il tuo account gratuito e il telefono.</string>
     <string name="qup_banner_skip">Salta</string>
     <string name="qup_banner_never">Non voglio collegarla</string>
     <string name="qup_banner_never_done">Va bene, non comparirà più. Aggiungiamo solo uno a un contatore anonimo, senza dati della tua auto.</string>

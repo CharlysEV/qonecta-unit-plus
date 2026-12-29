@@ -605,6 +605,13 @@ class AapTransport(
         quit()
     }
 
+    /** «Unexpected message» right after our introduction: start over at once without the battery for Maps, see MapsBatteryGuard. */
+    internal fun onIntroductionTurnedDown() {
+        if (!com.headqlink.unit.aa.MapsBatteryGuard.onUnexpectedMessage(videoDecoder.framesRenderedThisSession > 0L)) return
+        AppLog.w("[QU-Energy] the other end turned our introduction down: reconnecting without the battery for Maps")
+        quit(clean = false)
+    }
+
     internal fun quit(clean: Boolean = false) {
         if (!hasQuit.compareAndSet(false, true)) return
         val cb = onQuit

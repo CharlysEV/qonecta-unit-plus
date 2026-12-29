@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Enviar a Qonecta»: bugs, ideas and logs sent from the car. -->
+<resources>
+    <string name="qus_title">发送给 Qonecta</string>
+    <string name="qus_row_desc">直接在这里发送问题、想法或日志。</string>
+    <string name="qus_open">打开</string>
+    <string name="qus_intro">只有我们能收到，附带你的账户和应用版本，不会发布到论坛。</string>
+    <string name="qus_bug">🐞 问题</string>
+    <string name="qus_idea">💡 想法</string>
+    <string name="qus_log">📄 仅日志</string>
+    <string name="qus_hint_bug">发生了什么？什么时候？例如：“来电时音乐中断”。</string>
+    <string name="qus_hint_idea">你希望应用增加什么功能？</string>
+    <string name="qus_hint_log">可以补充说明。</string>
+    <string name="qus_attach">附上日志</string>
+    <string name="qus_see_log">查看日志</string>
+    <string name="qus_send">发送</string>
+    <string name="qus_sending">正在发送…</string>
+    <string name="qus_preparing">正在准备日志…</string>
+    <string name="qus_sent">✅ 已发送，谢谢！我们的回复会显示在这里。</string>
+    <string name="qus_write_first">发送前请简单描述一下。</string>
+    <string name="qus_too_many">今天已发送很多次，请明天再试。</string>
+    <string name="qus_failed">发送失败。车机有网络吗？你写的内容还在。</string>
+    <string name="qus_sent_list">已发送的内容</string>
+    <string name="qus_state_new">已发送</string>
+    <string name="qus_state_seen">已查看</string>
+    <string name="qus_state_done">已解决</string>
+</resources>

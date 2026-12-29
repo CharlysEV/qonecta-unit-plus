@@ -3,6 +3,7 @@ package com.andrerinas.openheadunit.aap
 import android.content.Context
 import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.decoder.MicRecorder
+import com.andrerinas.openheadunit.aap.protocol.proto.Control
 import com.andrerinas.openheadunit.aap.protocol.proto.MediaPlayback
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
@@ -106,6 +107,9 @@ internal class AapMessageHandlerType(
             }
         } else {
             AppLog.e("Unknown msg_type: %d, flags: %d, channel: %d", msgType, flags, message.channel)
+            if (message.channel == Channel.ID_CTR && msgType == Control.ControlMsgType.MESSAGE_UNEXPECTED_MESSAGE_VALUE) {
+                transport.onIntroductionTurnedDown()
+            }
         }
     }
 

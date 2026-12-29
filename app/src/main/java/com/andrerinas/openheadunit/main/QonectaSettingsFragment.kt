@@ -2640,6 +2640,8 @@ class QonectaSettingsFragment : Fragment() {
                     onClosed = refresh,
                 )
             }
+            addDivider(card)
+            addSendRow(card)
             return
         }
         val account = com.headqlink.unit.update.UnitUpdateClient.account(ctx).ifBlank { "qonecta.app" } +
@@ -2664,6 +2666,8 @@ class QonectaSettingsFragment : Fragment() {
             com.headqlink.unit.update.UnitUpdateDialogs.showUpdate(requireActivity(), refresh)
         }
         addDivider(card)
+        addSendRow(card)
+        addDivider(card)
         addActionRow(
             card,
             title = getString(R.string.qup_unlink_row),
@@ -2687,6 +2691,18 @@ class QonectaSettingsFragment : Fragment() {
                 },
                 negativeLabel = getString(R.string.qup_cancel),
             )
+        }
+    }
+
+    /** «Enviar a Qonecta»: a bug, an idea or the log, straight from the car. */
+    private fun addSendRow(card: LinearLayout) {
+        addActionRow(
+            card,
+            title = getString(R.string.qus_title),
+            subtitle = getString(R.string.qus_row_desc),
+            valueText = getString(R.string.qus_open),
+        ) {
+            com.headqlink.unit.update.SendDialog.show(requireActivity())
         }
     }
 
@@ -2921,30 +2937,6 @@ class QonectaSettingsFragment : Fragment() {
         }
     }
 
-    private fun buildUnifiedDiagnosticReport(appCtx: Context): String = buildString {
-        append(DiagnosticReport.build(appCtx))
-        appendLine()
-        appendLine("--- Qonecta 5 GHz Accelerator ---")
-        appendLine("Channel: ${AapService.wifiDirectChannelInfo.value ?: "idle"}")
-        appendLine("Coexistence warning: ${AapService.wifiCoexistenceWarning.value ?: "none"}")
-        appendLine()
-        appendLine("--- CarPlay Session Logs ---")
-        for (name in com.shilapi.xcertplay.SessionLogFile.REPORT_NAMES) {
-            val f = java.io.File(appCtx.filesDir, "logs/$name")
-            if (f.isFile) {
-                appendLine("[$name]")
-                f.useLines { seq ->
-                    seq.forEach { ln ->
-                        com.shilapi.xcertplay.DiagnosticRedactor.redact(ln)?.let { appendLine(it) }
-                    }
-                }
-            }
-        }
-        appendLine()
-        appendLine("--- Extended Vehicle Probes (Read-Only) ---")
-        appendLine(runCatching { com.headqlink.unit.extended.SafeSensorDiagnosticScanner.scan(appCtx) }.getOrDefault("unavailable"))
-    }
-
     private fun exportUnifiedDiagnostics(destination: Uri) =
         writeUnifiedDiagnostics(fromTree = false) { destination }
 
@@ -2962,7 +2954,7 @@ class QonectaSettingsFragment : Fragment() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val report = buildUnifiedDiagnosticReport(appCtx)
+                    val report = DiagnosticReport.buildFull(appCtx)
                     val target = resolveTargetUri(appCtx)
                     DiagnosticExportStore.write(appCtx.contentResolver, target, report)
                     target

@@ -50,7 +50,7 @@
     <string name="qup_read">Lesen</string>
     <string name="qup_badge_linked">Verknüpft</string>
     <string name="qup_banner_title">Verknüpfe dein Auto und erhalte automatische Updates von qonecta.app</string>
-    <string name="qup_banner_sub">Das Auto sucht selbst nach neuen Versionen und sagt dir Bescheid. Du brauchst nur dein kostenloses Konto und dein Handy.</string>
+    <string name="qup_banner_sub">Das Auto sucht selbst nach neuen Versionen und sagt dir Bescheid, und du kannst uns Fehler und Ideen direkt vom Bildschirm schicken. Du brauchst nur dein kostenloses Konto und dein Handy.</string>
     <string name="qup_banner_skip">Überspringen</string>
     <string name="qup_banner_never">Nicht verknüpfen</string>
     <string name="qup_banner_never_done">In Ordnung, der Hinweis erscheint nicht mehr. Wir erhöhen nur einen anonymen Zähler, ohne Daten deines Autos.</string>

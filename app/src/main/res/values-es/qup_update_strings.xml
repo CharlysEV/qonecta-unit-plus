@@ -50,7 +50,7 @@
     <string name="qup_read">Leer</string>
     <string name="qup_badge_linked">Vinculado</string>
     <string name="qup_banner_title">Vincula tu coche para obtener actualizaciones automáticas desde qonecta.app</string>
-    <string name="qup_banner_sub">El coche busca él solo las versiones nuevas y te avisa. Solo necesitas tu cuenta gratuita y el móvil.</string>
+    <string name="qup_banner_sub">El coche busca él solo las versiones nuevas y te avisa, y puedes enviarnos fallos e ideas desde la pantalla. Solo necesitas tu cuenta gratuita y el móvil.</string>
     <string name="qup_banner_skip">Omitir</string>
     <string name="qup_banner_never">No quiero vincular</string>
     <string name="qup_banner_never_done">De acuerdo, no volverá a salir. Solo sumamos uno a un contador anónimo, sin datos de tu coche.</string>

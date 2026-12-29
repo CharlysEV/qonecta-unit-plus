@@ -50,7 +50,7 @@
     <string name="qup_read">Read</string>
     <string name="qup_badge_linked">Linked</string>
     <string name="qup_banner_title">Link your car to get automatic updates from qonecta.app</string>
-    <string name="qup_banner_sub">The car looks for new versions by itself and tells you. All you need is your free account and your phone.</string>
+    <string name="qup_banner_sub">The car looks for new versions by itself and tells you, and you can send us bugs and ideas from the screen. All you need is your free account and your phone.</string>
     <string name="qup_banner_skip">Skip</string>
     <string name="qup_banner_never">I don\'t want to link</string>
     <string name="qup_banner_never_done">OK, it won\'t show again. We only add one to an anonymous count, with nothing about your car.</string>
