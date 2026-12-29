@@ -209,7 +209,7 @@ class UsbAccessoryConnection(private val usbMgr: UsbManager, private val device:
     // returns -1 immediately — a safe, recoverable outcome.
     // On Leapmotor C10 (QTI msmnile dwc3 controller), bulkTransfer writes larger than
     // endpointOut.maxPacketSize (512 bytes) with short timeouts (250ms) fail with -1 on
-    // ServiceDiscoveryResponse (~1200 bytes). Matching LeapLink's LL3/m.write implementation,
+    // ServiceDiscoveryResponse (~1200 bytes), so
     // we slice outgoing transfers into maxPacketSize (512B) chunks with >=1000ms per-chunk timeout,
     // using the zero-copy offset overload (API 18+) to avoid per-packet heap churn.
     override fun sendBlocking(buf: ByteArray, length: Int, timeout: Int): Int {
@@ -266,7 +266,7 @@ class UsbAccessoryConnection(private val usbMgr: UsbManager, private val device:
                 }
 
                 // 2. Internal buffer empty, read new 16KB chunk from USB in 1000ms poll slices
-                // (matching LeapLink LL3/o.read so endpointIn never blocks the USB handle for 5000ms).
+                // so that endpointIn never blocks the USB handle for 5000ms.
                 // The caller's timeout is honoured as-is (the handshake drain relies on 50 ms);
                 // only long waits are split into slices of at most 1000 ms.
                 val totalBudgetMs = timeout.coerceAtLeast(1)
