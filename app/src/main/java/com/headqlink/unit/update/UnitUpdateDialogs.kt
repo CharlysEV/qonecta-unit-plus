@@ -91,6 +91,8 @@ object UnitUpdateDialogs {
         }
         val secondary = button(primary = false)
         val primary = button(primary = true)
+        /** Sits apart, on the left: something else to do from here. */
+        val extra = button(primary = false)
 
         private fun button(primary: Boolean) = TextView(ctx).apply {
             gravity = Gravity.CENTER
@@ -144,6 +146,8 @@ object UnitUpdateDialogs {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 setPadding(0, u(22f), 0, 0)
             }
+            buttons.addView(extra)
+            buttons.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
             buttons.addView(secondary, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { marginEnd = u(12f) })
@@ -170,6 +174,7 @@ object UnitUpdateDialogs {
 
         fun setPrimary(label: String?, action: (() -> Unit)?) = setButton(primary, label, action)
         fun setSecondary(label: String?, action: (() -> Unit)?) = setButton(secondary, label, action)
+        fun setExtra(label: String?, action: (() -> Unit)?) = setButton(extra, label, action)
 
         private fun setButton(b: TextView, label: String?, action: (() -> Unit)?) {
             b.text = label.orEmpty()
@@ -289,6 +294,7 @@ object UnitUpdateDialogs {
 
     /**
      * Checks qonecta.app for a newer Unit and offers to download it. Asks to link the car first if needed.
+     * Once linked, the form to send us a bug or an idea opens from here too.
      * [onClosed] runs when the dialog closes (to refresh whatever shows the update state).
      */
     fun showUpdate(activity: Activity, onClosed: (() -> Unit)? = null): Dialog {
@@ -308,11 +314,19 @@ object UnitUpdateDialogs {
             }
         }
 
+        val sendLabel = "📨 " + activity.s(R.string.qus_title)
+        val openSend = {
+            sh.close()
+            if (!activity.isFinishing) SendDialog.show(activity)
+            Unit
+        }
+
         lateinit var runCheck: () -> Unit
 
         fun runDownload(rel: UnitUpdateClient.Release) {
             sh.scope.launch {
                 sh.setPrimary(null, null)
+                sh.setExtra(null, null)
                 sh.setSecondary(activity.s(R.string.qup_cancel)) { sh.close() }
                 sh.progress.progress = 0
                 sh.progress.visibility = View.VISIBLE
@@ -369,8 +383,14 @@ object UnitUpdateDialogs {
                 sh.setPrimary(null, null)
                 when (val r = withContext(Dispatchers.IO) { UnitUpdateClient.check(activity) }) {
                     UnitUpdateClient.Check.NotLinked, UnitUpdateClient.Check.Relink -> relink()
-                    UnitUpdateClient.Check.NoRelease -> sh.status.text = activity.s(R.string.qup_none)
-                    is UnitUpdateClient.Check.UpToDate -> sh.status.text = activity.s(R.string.qup_up_to_date)
+                    UnitUpdateClient.Check.NoRelease -> {
+                        sh.status.text = activity.s(R.string.qup_none)
+                        sh.setPrimary(sendLabel, openSend)
+                    }
+                    is UnitUpdateClient.Check.UpToDate -> {
+                        sh.status.text = activity.s(R.string.qup_up_to_date)
+                        sh.setPrimary(sendLabel, openSend)
+                    }
                     is UnitUpdateClient.Check.Failed -> {
                         sh.status.text = activity.s(R.string.qup_no_internet, r.detail)
                         sh.setPrimary(activity.s(R.string.qup_retry)) { runCheck() }
@@ -387,6 +407,7 @@ object UnitUpdateDialogs {
                         sh.status.text = activity.s(R.string.qup_size, Formatter.formatShortFileSize(activity, rel.sizeBytes))
                         sh.setSecondary(activity.s(R.string.qup_later)) { sh.close() }
                         sh.setPrimary(activity.s(R.string.qup_download)) { runDownload(rel) }
+                        sh.setExtra(sendLabel, openSend)
                     }
                 }
             }

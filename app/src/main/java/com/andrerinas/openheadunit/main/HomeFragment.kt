@@ -719,7 +719,7 @@ class HomeFragment : Fragment() {
             if (linked) activity?.let { com.headqlink.unit.update.LinkBanner.hide(it) }
             badge.text = "v${BuildConfig.VERSION_NAME.substringBefore('-')} " +
                 if (linked) "✓ " + getString(R.string.qup_badge_linked) else "🔗 " + getString(R.string.qup_link_btn)
-            // Tapping the version looks for a new one right now (linking the car first if it isn't); supporting the
+            // Tapping the version looks for a new one right now (linking the car first if it isn't) and offers the form to write to us; supporting the
             // project stays on the ☕ button and in Settings.
             badge.setOnClickListener {
                 activeDialog?.dismiss()

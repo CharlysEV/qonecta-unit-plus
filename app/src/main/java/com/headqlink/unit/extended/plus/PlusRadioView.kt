@@ -60,7 +60,9 @@ class PlusRadioView(
     private val nowSubTv: TextView
     private val playPauseBtn: TextView
 
-    private var activeFilter: String = "ES"
+    private val homeCountry: String = RadioStart.country(resources.configuration.locales[0])
+    private var activeFilter: String =
+        RadioStart.filter(PlusRadioController.loadFavorites(settings).isNotEmpty(), resources.configuration.locales[0])
     private var stations: List<PlusRadioController.Station> = emptyList()
     private var favUrls: Set<String> = emptySet()
     private var playingUrl: String? = null
@@ -206,9 +208,9 @@ class PlusRadioView(
         refreshFavoritesSet()
         applyFilterVisuals()
         // Mostrar emisoras de arranque de inmediato y actualizar en vivo con radio-browser.info
-        stations = PlusRadioController.STARTER_STATIONS.filter { it.country == "ES" }
+        stations = PlusRadioController.STARTER_STATIONS.filter { it.country == homeCountry }
         adapter.notifyDataSetChanged()
-        loadStations("ES", "")
+        loadStations(activeFilter, "")
 
         uiScope.launch {
             PlusRadioController.state.collect { st ->
@@ -333,9 +335,9 @@ class PlusRadioView(
         }
         statusTv.text = context.getString(R.string.qu_plus_loading)
         ioExecutor.execute {
-            val fetched = PlusRadioController.fetchStations(if (country == "FAV") "ES" else country, query)
+            val fetched = PlusRadioController.fetchStations(if (country == "FAV") homeCountry else country, query)
             mainHandler.post {
-                if (destroyed || activeFilter == M3U) return@post
+                if (destroyed || activeFilter != country) return@post
                 stations = fetched
                 statusTv.text = context.getString(R.string.qy_radio_count, fetched.size.toString())
                 adapter.notifyDataSetChanged()
