@@ -15,6 +15,7 @@ object ExtendedLayoutMemory {
         val lastNonAutoTab: DriverSideRailView.Tab,
         val splitMode: Boolean,
         val splitSwapped: Boolean,
+        val splitFromPanel: Boolean = false,
     )
 
     @Volatile

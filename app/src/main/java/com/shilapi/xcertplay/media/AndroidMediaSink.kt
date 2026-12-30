@@ -640,6 +640,8 @@ private class AudioRenderer(
     private var playbackStarted = false
     private var prebufferBytes = 0
     private var startThresholdBytes = 0
+    private var chosenStartBytes = 0
+    private var trackCapacityBytes = 0
     private var fadeApplied = false
     private var droppedPacketsLogged = false
     private var firstAacPayloadLogged = false
@@ -825,6 +827,8 @@ private class AudioRenderer(
         if (music) runCatching { com.headqlink.unit.sound.SoundFx.attach(built.audioSessionId, "CarPlay media") }
         val capacityBytes = built.bufferSizeInFrames * frameBytes
         startThresholdBytes = MediaAudioBuffer.startBytesFor(plan.startBytes, capacityBytes, PREBUFFER_WRITE_CHUNK_BYTES)
+        chosenStartBytes = startThresholdBytes
+        trackCapacityBytes = capacityBytes
         report("Audio: ready audioType=${format.audioType} codec=${format.codec} " +
             "rate=${format.sampleRate} channels=${format.channels} " +
             "bufferMs=${capacityBytes * 1000L / bytesPerSecond} startMs=${startThresholdBytes * 1000L / bytesPerSecond}")
@@ -1129,6 +1133,11 @@ private class AudioRenderer(
             playbackStarted = false
             prebufferBytes = 0
             rebufferCount++
+            if (format.audioType == "media" && bytesPerSecond > 0) {
+                startThresholdBytes = MediaAudioBuffer.startBytesAfterRebuffer(
+                    startThresholdBytes, chosenStartBytes, trackCapacityBytes, bytesPerSecond,
+                )
+            }
         }
         // A short final burst may never reach the start threshold. Play it after a bounded wait.
         if (!playbackStarted && prebufferBytes > 0 && queue.isEmpty() &&

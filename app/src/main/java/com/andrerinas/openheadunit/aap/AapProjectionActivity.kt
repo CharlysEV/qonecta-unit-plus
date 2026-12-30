@@ -1584,6 +1584,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 val iconView = view.findViewById<android.widget.ImageView>(R.id.icon)
                 val textView = view.findViewById<android.widget.TextView>(R.id.text)
 
+                com.andrerinas.openheadunit.utils.CarDialog.sizeRow(view)
                 textView.setText(option.titleResId)
                 // The row is inflated with the activity's theme: by day its text was dark on this
                 // dark dialog and the options could not be read.
@@ -1596,7 +1597,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         }
 
         val dialog = MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
-            .setTitle(R.string.exit_dialog_title)
+            .setCustomTitle(com.andrerinas.openheadunit.utils.CarDialog.title(this, R.string.exit_dialog_title))
             .setAdapter(adapter) { _, which ->
                 val selected = options[which]
                 when (selected.titleResId) {
@@ -1617,6 +1618,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+        com.andrerinas.openheadunit.utils.CarDialog.enlarge(dialog)
 
         if (settings.hudMirroring) {
             val root = dialog.window?.findViewById<View>(android.R.id.content) ?: dialog.window?.decorView

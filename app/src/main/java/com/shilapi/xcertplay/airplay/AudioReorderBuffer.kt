@@ -8,6 +8,8 @@ package com.shilapi.xcertplay.airplay
  *   [maxHoldMs] while an AirPlay RTCP Retransmit Request (`0x80 0xD5`) recovers the missing
  *   packets from the iPhone. Because music playback already keeps 500–1000 ms prebuffered in
  *   `AudioTrack`, a 180 ms recovery window heals 2–4 packet Wi-Fi drops cleanly without underruns.
+ * - Real cars lose bursts of 17–35 packets (400–800 ms) while the Wi-Fi is busy. They are recovered
+ *   too: giving them up skipped the music and also emptied the playback cushion a bit more each time.
  * - Duplicates and late packets behind `expectedSeq` are discarded safely.
  */
 internal class AudioReorderBuffer<T>(
@@ -23,6 +25,8 @@ internal class AudioReorderBuffer<T>(
         val retransmit: RetransmitRequest? = null,
         val recoveredFromRetransmit: Boolean = false,
         val expiredMissing: Int = 0,
+        /** Packets jumped over without asking for them (gap too large to be a Wi-Fi loss). */
+        val skipped: Int = 0,
     )
 
     private var initialized = false
@@ -66,13 +70,14 @@ internal class AudioReorderBuffer<T>(
 
         if (delta > maxGap) {
             // Large discontinuity (seek / stream reset): flush buffered packets in order and resync.
+            val lost = delta - pending.size
             val out = flushAllInOrder()
             out.add(item)
             expectedSeq = (seq + 1) and 0xFFFF
             gapWaitSinceMs = 0L
             lastRetransmitSentMs = 0L
             requestedSeqs.clear()
-            return Result(ready = out)
+            return Result(ready = out, skipped = lost)
         }
 
         // Future packet within reorder window (1..maxGap): buffer it and ask for missing seqs.
@@ -195,8 +200,8 @@ internal class AudioReorderBuffer<T>(
     companion object {
         const val DEFAULT_MAX_HOLD_MS = 180L
         const val DEFAULT_RETRY_AFTER_MS = 65L
-        const val DEFAULT_MAX_GAP = 16
-        const val DEFAULT_MAX_BUFFERED = 32
+        const val DEFAULT_MAX_GAP = 48
+        const val DEFAULT_MAX_BUFFERED = 64
 
         /** Signed 16-bit modular sequence difference (a - b) in [-32768, 32767]. */
         fun seqDiff(a: Int, b: Int): Int {

@@ -76,6 +76,8 @@ class ExtendedProjectionHost(
     private var lastNonAutoTab: DriverSideRailView.Tab = DriverSideRailView.Tab.CAR
     private var splitMode: Boolean = false
     private var splitSwapped: Boolean = false
+    /** Split was opened from a panel tab (e.g. Web): leaving it goes back to the panel, not to AA. */
+    private var splitFromPanel: Boolean = false
     private var autoSplitAppliedThisSession: Boolean = false
     private var railExpandedOnAuto: Boolean = false
     /** The rail made narrow by the driver on a panel tab (the browser...), for more room (#163). */
@@ -418,6 +420,7 @@ class ExtendedProjectionHost(
         lastNonAutoTab = saved.lastNonAutoTab
         splitMode = saved.splitMode
         splitSwapped = saved.splitSwapped
+        splitFromPanel = saved.splitFromPanel
         // The driver's own choice wins over "start in split" for the rest of this session.
         autoSplitAppliedThisSession = true
         if (activeTab != DriverSideRailView.Tab.AUTO || splitMode) {
@@ -433,6 +436,7 @@ class ExtendedProjectionHost(
                 lastNonAutoTab = lastNonAutoTab,
                 splitMode = splitMode,
                 splitSwapped = splitSwapped,
+                splitFromPanel = splitFromPanel,
             ),
         )
     }
@@ -584,6 +588,7 @@ class ExtendedProjectionHost(
                     lastNonAutoTab = target
                     activeTab = target
                     splitMode = true
+                    splitFromPanel = false
                     rememberLayout()
                     shellView?.selectTab(target)
                 }
@@ -631,7 +636,8 @@ class ExtendedProjectionHost(
         }
         if (splitMode) {
             splitMode = false
-            activeTab = DriverSideRailView.Tab.AUTO
+            activeTab = tabAfterSplit(activeTab, splitFromPanel)
+            rememberLayout()
             recompute("split-exit-back")
             return true
         }
@@ -699,12 +705,13 @@ class ExtendedProjectionHost(
         railExpandedOnAuto = false
         mainHandler.removeCallbacks(autoCollapseRunnable)
         if (splitMode) {
+            splitFromPanel = activeTab != DriverSideRailView.Tab.AUTO
             if (activeTab == DriverSideRailView.Tab.AUTO) {
                 activeTab = lastNonAutoTab
             }
             shellView?.selectTab(activeTab)
         } else {
-            activeTab = DriverSideRailView.Tab.AUTO
+            activeTab = tabAfterSplit(activeTab, splitFromPanel)
         }
         rememberLayout()
         recompute(if (splitMode) "split-on" else "split-off")
@@ -1575,6 +1582,10 @@ class ExtendedProjectionHost(
     }
 
     companion object {
+        /** Where the driver lands on leaving split: the panel tab in view if split was opened from the panel. */
+        internal fun tabAfterSplit(current: DriverSideRailView.Tab, fromPanel: Boolean): DriverSideRailView.Tab =
+            if (fromPanel) current else DriverSideRailView.Tab.AUTO
+
         /**
          * Tabs that can take the whole screen (TV, games, the karaoke stage and, #182, a fullscreen video or
          * page of the Web tab: without it YouTube's ⛶ kept the side rail and the margins of the panel).

@@ -3738,6 +3738,7 @@ class CarPlayHostActivity : FragmentActivity() {
         val rows = object : android.widget.ArrayAdapter<String>(themed, R.layout.dialog_exit_item, R.id.text, options) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val row = super.getView(position, convertView, parent)
+                com.andrerinas.openheadunit.utils.CarDialog.sizeRow(row)
                 row.findViewById<TextView>(R.id.text)
                     ?.setTextColor(androidx.core.content.ContextCompat.getColor(themed, R.color.da_text))
                 row.findViewById<android.widget.ImageView>(R.id.icon)?.apply {
@@ -3748,7 +3749,7 @@ class CarPlayHostActivity : FragmentActivity() {
             }
         }
         com.google.android.material.dialog.MaterialAlertDialogBuilder(themed, R.style.DarkAlertDialog)
-            .setTitle(R.string.qu_exit_carplay_title)
+            .setCustomTitle(com.andrerinas.openheadunit.utils.CarDialog.title(themed, R.string.qu_exit_carplay_title))
             .setAdapter(rows) { _, which ->
                 when (which) {
                     0 -> stopCarPlayAndGoHome()
@@ -3758,6 +3759,7 @@ class CarPlayHostActivity : FragmentActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+            .let(com.andrerinas.openheadunit.utils.CarDialog::enlarge)
     }
 
     /** Ends the CarPlay session (nothing left in the background) and shows the Qonecta home screen. */

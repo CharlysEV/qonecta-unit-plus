@@ -63,6 +63,7 @@ class AudioStream(
     private val retransmitRequested = AtomicInteger()
     private val retransmitRecovered = AtomicInteger()
     private val retransmitExpired = AtomicInteger()
+    private val packetsSkipped = AtomicInteger()
     private val peerControlAddress = AtomicReference<InetSocketAddress?>(initialPeerControlAddress)
     private val reorderLock = Any()
     private val reorderBuffer = if (streamType == STREAM_TYPE_MEDIA) AudioReorderBuffer<DecodedAudioPacket>() else null
@@ -124,8 +125,9 @@ class AudioStream(
             val req = retransmitRequested.get()
             val rec = retransmitRecovered.get()
             val exp = retransmitExpired.get()
-            if (req > 0 || rec > 0 || exp > 0) {
-                onDiagnostic("AudioStream: retransmit type=$streamType requested=$req recovered=$rec expired=$exp")
+            val skip = packetsSkipped.get()
+            if (req > 0 || rec > 0 || exp > 0 || skip > 0) {
+                onDiagnostic("AudioStream: retransmit type=$streamType requested=$req recovered=$rec expired=$exp skipped=$skip")
             }
         }
     }
@@ -219,6 +221,7 @@ class AudioStream(
         val res = synchronized(reorderLock) {
             reorder.insert(seq, decoded, System.nanoTime() / 1_000_000L, isRetransmit = isRetransmit)
         }
+        if (res.skipped > 0) packetsSkipped.addAndGet(res.skipped)
         if (res.recoveredFromRetransmit) retransmitRecovered.incrementAndGet()
         if (res.expiredMissing > 0) retransmitExpired.addAndGet(res.expiredMissing)
         res.retransmit?.let { sendRetransmitRequest(it.firstSeq, it.count) }

@@ -27,6 +27,13 @@ class SplitShareTest {
     }
 
     @Test
+    fun `leaving split goes back to the panel it was opened from`() {
+        val web = DriverSideRailView.Tab.WEB
+        assertEquals(web, ExtendedProjectionHost.tabAfterSplit(web, fromPanel = true))
+        assertEquals(DriverSideRailView.Tab.AUTO, ExtendedProjectionHost.tabAfterSplit(web, fromPanel = false))
+    }
+
+    @Test
     fun `50 50 is exactly the split it always was`() {
         val g = c10()
         assertEquals(g.split(swapped = false), g.split(swapped = false, aaSharePct = 50))

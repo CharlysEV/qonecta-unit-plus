@@ -11,6 +11,9 @@ object MediaAudioBuffer {
     val presets = listOf(500, DEFAULT_MILLIS, 1000)
 
     private const val HEADROOM_MILLIS = 700 // room above start level so 500 ms Wi-Fi catch-up bursts never stall write()
+    private const val EXTRA_STEP_MILLIS = 200
+    private const val MAX_EXTRA_MILLIS = 400
+    private const val MIN_HEADROOM_MILLIS = 250
     private const val MIN_TRACK_BUFFER_BYTES = 16 * 1024
     private const val MIN_START_BUFFER_BYTES = 4 * 1024
 
@@ -42,5 +45,15 @@ object MediaAudioBuffer {
     fun startBytesFor(plannedStartBytes: Int, actualCapacityBytes: Int, writeChunkBytes: Int): Int {
         if (actualCapacityBytes <= 0) return plannedStartBytes
         return minOf(plannedStartBytes, actualCapacityBytes - writeChunkBytes).coerceAtLeast(writeChunkBytes)
+    }
+
+    /**
+     * Music ran dry: this Wi-Fi has longer gaps than the cushion chosen. Queue a bit more before going
+     * on, never beyond [MAX_EXTRA_MILLIS] over that choice nor so much that a catch-up burst does not fit.
+     */
+    fun startBytesAfterRebuffer(current: Int, chosen: Int, capacityBytes: Int, bytesPerSecond: Int): Int {
+        fun bytes(millis: Int) = (bytesPerSecond.toLong() * millis / 1000).toInt()
+        val limit = minOf(chosen + bytes(MAX_EXTRA_MILLIS), capacityBytes - bytes(MIN_HEADROOM_MILLIS))
+        return maxOf(current, minOf(current + bytes(EXTRA_STEP_MILLIS), limit))
     }
 }

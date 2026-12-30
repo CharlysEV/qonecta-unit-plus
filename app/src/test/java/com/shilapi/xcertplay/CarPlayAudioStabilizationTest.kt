@@ -5,6 +5,7 @@ import com.shilapi.xcertplay.airplay.AudioStream
 import com.shilapi.xcertplay.media.AudioChannel
 import com.shilapi.xcertplay.media.CarPlayAudioFocusController
 import com.shilapi.xcertplay.media.MediaAudioBuffer
+import com.shilapi.xcertplay.media.MicSourcePolicy
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +58,54 @@ class CarPlayAudioStabilizationTest {
         val r1Rec = buf.insert(11, "p11", nowMs = 1_075L, isRetransmit = true)
         assertEquals(listOf("p11", "p12", "p13", "p14"), r1Rec.ready)
         assertTrue(r1Rec.recoveredFromRetransmit)
+    }
+
+    /** Seen in a real C10: 17–35 music packets lost in a row, which used to be given up without asking. */
+    @Test
+    fun audioReorderBufferRecoversTheLongLossesOfARealCar() {
+        val buf = AudioReorderBuffer<Int>()
+        buf.insert(100, 100, nowMs = 0L)
+        val gap = buf.insert(131, 131, nowMs = 700L)
+        assertTrue(gap.ready.isEmpty())
+        assertEquals(0, gap.skipped)
+        assertEquals(AudioReorderBuffer.RetransmitRequest(101, 30), gap.retransmit)
+        (102..130).forEach { assertTrue(buf.insert(it, it, nowMs = 730L, isRetransmit = true).ready.isEmpty()) }
+        assertEquals((101..131).toList(), buf.insert(101, 101, nowMs = 740L, isRetransmit = true).ready)
+
+        // A jump of thousands is a new song position, not a loss: play on at once and count it.
+        val seek = buf.insert(5_000, 5_000, nowMs = 760L)
+        assertEquals(listOf(5_000), seek.ready)
+        assertNull(seek.retransmit)
+        assertTrue(seek.skipped > 0)
+    }
+
+    @Test
+    fun musicCushionGrowsOnlyAfterRunningDryAndStaysBounded() {
+        val second = 176_400
+        val chosen = second * 700 / 1000
+        val capacity = second * 1400 / 1000
+        val once = MediaAudioBuffer.startBytesAfterRebuffer(chosen, chosen, capacity, second)
+        assertEquals(chosen + second * 200 / 1000, once)
+        var many = once
+        repeat(10) { many = MediaAudioBuffer.startBytesAfterRebuffer(many, chosen, capacity, second) }
+        assertEquals(chosen + second * 400 / 1000, many)
+        // A small track never gets a start level it cannot reach.
+        assertEquals(chosen, MediaAudioBuffer.startBytesAfterRebuffer(chosen, chosen, chosen + 4_096, second))
+    }
+
+    @Test
+    fun carMicTriesAnotherInputOnlyWhenItIsDigitallySilent() {
+        val silent = MicSourcePolicy()
+        val frames = MicSourcePolicy.SILENT_LIMIT_MILLIS / 20
+        repeat(frames - 1) { assertFalse(silent.shouldSwitch(0, 20)) }
+        assertTrue(silent.shouldSwitch(0, 20))
+
+        val alive = MicSourcePolicy()
+        assertFalse(alive.shouldSwitch(40, 20)) // the noise of a quiet car
+        repeat(frames * 3) { assertFalse(alive.shouldSwitch(0, 20)) }
+
+        assertEquals(1, MicSourcePolicy.next(0))
+        assertNull(MicSourcePolicy.next(MicSourcePolicy.SOURCES.lastIndex))
     }
 
     @Test
