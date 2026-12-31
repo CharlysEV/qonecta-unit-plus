@@ -1,0 +1,704 @@
+{
+ "rev": 1798742306,
+ "abiertas": [
+  {
+   "pkg": "app.organicmaps",
+   "name": "Organic Maps",
+   "cat": "mapas",
+   "about": "Mapas sin conexión, sin anuncios",
+   "version": "2026.12.26-2-FDroid",
+   "code": 26122602,
+   "size": 66051698,
+   "sha256": "3d39b9c944dccde9de0a6fc821fa10a3664620cf05f724207c354ee7220b22c2",
+   "url": "https://f-droid.org/repo/app.organicmaps_26122602.apk",
+   "icon": "https://f-droid.org/repo/app.organicmaps/en-US/icon_dE7f4P95-uKZwu7cI89Q0xSi_-gvU4DD-XnLoDG9RLg=.png",
+   "license": "Apache-2.0",
+   "source": "https://github.com/organicmaps/organicmaps",
+   "t": {
+    "en": "Offline maps, no ads",
+    "de": "Offline-Karten ohne Werbung",
+    "it": "Mappe offline, senza pubblicità",
+    "pt": "Mapas sem ligação, sem anúncios",
+    "zh": "离线地图，无广告"
+   }
+  },
+  {
+   "pkg": "net.osmand.plus",
+   "name": "OsmAnd",
+   "cat": "mapas",
+   "about": "Mapas y navegación sin conexión",
+   "version": "5.4.11",
+   "code": 541103,
+   "size": 161859709,
+   "sha256": "c61ea6c3caf89e866249812fd72b52fc22dabc46f4addf1d76c96fb097b7f037",
+   "url": "https://f-droid.org/repo/net.osmand.plus_541103.apk",
+   "icon": "https://f-droid.org/repo/net.osmand.plus/en-US/icon_R5cswkpVpZLwTsPD855ukLX_czuOczFwZLn7pCxaB-k=.png",
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/osmandapp/Osmand",
+   "t": {
+    "en": "Offline maps and navigation",
+    "de": "Karten und Navigation offline",
+    "it": "Mappe e navigazione offline",
+    "pt": "Mapas e navegação sem ligação",
+    "zh": "离线地图与导航"
+   }
+  },
+  {
+   "pkg": "org.breezyweather",
+   "name": "Breezy Weather",
+   "cat": "mapas",
+   "about": "El tiempo, con previsión por horas",
+   "version": "6.2.3_freenet",
+   "code": 60203,
+   "size": 20897130,
+   "sha256": "ed3bc7369704dded7382a68e69171eb91becc1037e99df512b424bb1680ad128",
+   "url": "https://f-droid.org/repo/org.breezyweather_60203.apk",
+   "icon": "https://f-droid.org/repo/org.breezyweather/en-US/icon_e18rWq0tKc__3173BVXmiiasM_F7yrUbs6kh7lQffto=.png",
+   "license": "LGPL-3.0-only",
+   "source": "https://github.com/breezy-weather/breezy-weather",
+   "t": {
+    "en": "Weather, with hourly forecast",
+    "de": "Wetter mit stündlicher Vorhersage",
+    "it": "Meteo, con previsioni orarie",
+    "pt": "O tempo, com previsão por horas",
+    "zh": "天气，含逐小时预报"
+   }
+  },
+  {
+   "pkg": "de.dennisguse.opentracks",
+   "name": "OpenTracks",
+   "cat": "mapas",
+   "about": "Graba tus rutas por GPS",
+   "version": "v4.29.1irreproducible",
+   "code": 6792,
+   "size": 11043030,
+   "sha256": "3ce926dc6c54df443facfb769fa4637d54498db7e3a274f92e76bad6f89e4811",
+   "url": "https://f-droid.org/repo/de.dennisguse.opentracks_6792.apk",
+   "icon": "https://f-droid.org/repo/de.dennisguse.opentracks/en-US/icon_HGyMXZwbEy3IfnpEQzJv4MP5ZxyXVqJ33sS3AtPWK4w=.png",
+   "license": "Apache-2.0",
+   "source": "https://codeberg.org/OpenTracksApp/OpenTracks",
+   "t": {
+    "en": "Records your routes by GPS",
+    "de": "Zeichnet deine Strecken per GPS auf",
+    "it": "Registra i tuoi percorsi con il GPS",
+    "pt": "Grava os teus percursos por GPS",
+    "zh": "用 GPS 记录路线"
+   }
+  },
+  {
+   "pkg": "de.danoeh.antennapod",
+   "name": "AntennaPod",
+   "cat": "musica",
+   "about": "Pódcast",
+   "version": "3.13.0",
+   "code": 3130095,
+   "size": 16592245,
+   "sha256": "61ebc5e7fba80c671e227363dd43b62ee0a1b572a5dcb66593877a9131765b95",
+   "url": "https://f-droid.org/repo/de.danoeh.antennapod_3130095.apk",
+   "icon": "https://f-droid.org/repo/de.danoeh.antennapod/en-US/icon_w44b41PyuNt3pI7Gh8zYHJrWgu__3HT7YSWZtttfenk=.png",
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/AntennaPod/AntennaPod",
+   "t": {
+    "en": "Podcasts",
+    "de": "Podcasts",
+    "it": "Podcast",
+    "pt": "Podcasts",
+    "zh": "播客"
+   }
+  },
+  {
+   "pkg": "org.oxycblt.auxio",
+   "name": "Auxio",
+   "cat": "musica",
+   "about": "Reproductor de música del pendrive",
+   "version": "4.1.5",
+   "code": 75,
+   "size": 11229630,
+   "sha256": "c2053d36c28dbe74de40eadcd8978ec874c465ed3352bba655d4b2b364780b45",
+   "url": "https://f-droid.org/repo/org.oxycblt.auxio_75.apk",
+   "icon": "https://f-droid.org/repo/org.oxycblt.auxio/en-US/icon_aInSctATMNrr9-2-cNSj0tVsio4GDJ_dzA4ItxWQ-Fs=.png",
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/OxygenCobalt/Auxio",
+   "t": {
+    "en": "Player for your own music",
+    "de": "Player für deine eigene Musik",
+    "it": "Lettore per la tua musica",
+    "pt": "Leitor para a tua música",
+    "zh": "本地音乐播放器"
+   }
+  },
+  {
+   "pkg": "player.phonograph.plus",
+   "name": "Phonograph Plus",
+   "cat": "musica",
+   "about": "Reproductor de música con letras",
+   "version": "1.12.1",
+   "code": 1121,
+   "size": 5689093,
+   "sha256": "54d9e39694d8e3ea65a40c211b7f31f5274263007d757d3f351d2cd5060a58ff",
+   "url": "https://f-droid.org/repo/player.phonograph.plus_1121.apk",
+   "icon": "https://f-droid.org/repo/player.phonograph.plus/en-US/icon_ncl9cm4Mr4U0edpzvu_8H--zCPmHTHhroPKmj3ABwA4=.png",
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/chr56/Phonograph_Plus",
+   "t": {
+    "en": "Music player with lyrics",
+    "de": "Musikplayer mit Liedtexten",
+    "it": "Lettore musicale con testi",
+    "pt": "Leitor de música com letras",
+    "zh": "带歌词的音乐播放器"
+   }
+  },
+  {
+   "pkg": "org.videolan.vlc",
+   "name": "VLC",
+   "cat": "video",
+   "about": "Reproduce casi cualquier vídeo o canción",
+   "version": "3.7.2",
+   "code": 13070206,
+   "size": 49645764,
+   "sha256": "e748c3e0bb9ec447f3e49f71d5c73e0b48c2c0309faa7fb79806d3afb5601b66",
+   "url": "https://f-droid.org/repo/org.videolan.vlc_13070206.apk",
+   "icon": "https://f-droid.org/repo/org.videolan.vlc/en-US/icon_yAfSvPRJukZzMMfUzvbYqwaD1XmHXNtiPBtuPVHW-6s=.png",
+   "license": "GPL-3.0-only",
+   "source": "https://code.videolan.org/videolan/vlc-android",
+   "t": {
+    "en": "Plays almost any video or song",
+    "de": "Spielt fast jedes Video und Lied",
+    "it": "Riproduce quasi ogni video o brano",
+    "pt": "Reproduz quase qualquer vídeo ou música",
+    "zh": "几乎能播放任何视频和音乐"
+   }
+  },
+  {
+   "pkg": "is.xyz.mpv",
+   "name": "mpv",
+   "cat": "video",
+   "about": "Reproductor de vídeo ligero",
+   "version": "2026-09-17-release",
+   "code": 48,
+   "size": 123244634,
+   "sha256": "5cba2237b20ba34b79eaccfbd39bdb5b09d2a9a774bdccee09ca450eac4edd34",
+   "url": "https://f-droid.org/repo/is.xyz.mpv_48.apk",
+   "icon": "https://f-droid.org/repo/is.xyz.mpv/en-US/icon_majm6xpwWsZ5twn2JJsYZaQuMUEOErcgOnvFqv2EGiw=.png",
+   "license": "MIT",
+   "source": "https://github.com/mpv-android/mpv-android",
+   "t": {
+    "en": "Light video player",
+    "de": "Schlanker Videoplayer",
+    "it": "Lettore video leggero",
+    "pt": "Leitor de vídeo leve",
+    "zh": "轻量视频播放器"
+   }
+  },
+  {
+   "pkg": "org.schabi.newpipe",
+   "name": "NewPipe",
+   "cat": "video",
+   "about": "Vídeos de YouTube, PeerTube y SoundCloud",
+   "version": "0.29.3",
+   "code": 1017,
+   "size": 16980865,
+   "sha256": "576228432fd261ab3d34b30ea9d5a23b3d53022e18c98f5b5e2e18b885988f05",
+   "url": "https://f-droid.org/repo/org.schabi.newpipe_1017.apk",
+   "icon": "https://f-droid.org/repo/org.schabi.newpipe/en-US/icon_OHy4y1W-fJCNhHHOBCM9V_cxZNJJgbcNkB-x7UDTY9Q=.png",
+   "license": "GPL-3.0-or-later",
+   "source": "https://github.com/TeamNewPipe/NewPipe",
+   "t": {
+    "en": "Videos from YouTube, PeerTube and SoundCloud",
+    "de": "Videos von YouTube, PeerTube und SoundCloud",
+    "it": "Video da YouTube, PeerTube e SoundCloud",
+    "pt": "Vídeos do YouTube, PeerTube e SoundCloud",
+    "zh": "YouTube、PeerTube 和 SoundCloud 内容"
+   }
+  },
+  {
+   "pkg": "com.github.libretube",
+   "name": "LibreTube",
+   "cat": "video",
+   "about": "Vídeos de YouTube sin cuenta",
+   "version": "32.1",
+   "code": 72,
+   "size": 9253519,
+   "sha256": "792b1e37e7bd6a26d8da1c826a68677465c333633cb2198224cc96c84257d615",
+   "url": "https://f-droid.org/repo/com.github.libretube_72.apk",
+   "icon": "https://f-droid.org/repo/com.github.libretube/en-US/icon_p6_cfoYk-2IlerJpH4rKIQmkI76zXtS3R9-RZp-3Ggk=.png",
+   "license": "GPL-3.0-or-later",
+   "source": "https://github.com/libre-tube/LibreTube",
+   "t": {
+    "en": "YouTube videos without an account",
+    "de": "YouTube-Videos ohne Konto",
+    "it": "Video di YouTube senza account",
+    "pt": "Vídeos do YouTube sem conta",
+    "zh": "无需账号观看 YouTube"
+   }
+  },
+  {
+   "pkg": "org.jellyfin.mobile",
+   "name": "Jellyfin",
+   "cat": "video",
+   "about": "Tu servidor de películas Jellyfin",
+   "version": "2.7.3",
+   "code": 2070399,
+   "size": 8964986,
+   "sha256": "f9f4b3ab46cc9434df811194c2d4351417f4db83a4c1a0facd0a662d69533f7f",
+   "url": "https://f-droid.org/repo/org.jellyfin.mobile_2070399.apk",
+   "icon": "https://f-droid.org/repo/org.jellyfin.mobile/en-US/icon_WNAOP6fEejq3JZi4eaiyummteKMOE_-M95RYCVQtFro=.png",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/jellyfin/jellyfin-android",
+   "t": {
+    "en": "Your own Jellyfin film server",
+    "de": "Dein eigener Jellyfin-Filmserver",
+    "it": "Il tuo server di film Jellyfin",
+    "pt": "O teu servidor de filmes Jellyfin",
+    "zh": "你的 Jellyfin 影音服务器"
+   }
+  },
+  {
+   "pkg": "org.xbmc.kodi",
+   "name": "Kodi",
+   "cat": "video",
+   "about": "Centro multimedia",
+   "version": "21.3",
+   "code": 2103001,
+   "size": 181782325,
+   "sha256": "2ced80c56809f73a21726cefc406233cc143566333cea6882af67576a0852407",
+   "url": "https://f-droid.org/repo/org.xbmc.kodi_2103001.apk",
+   "icon": "",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/xbmc/xbmc",
+   "t": {
+    "en": "Media centre",
+    "de": "Mediencenter",
+    "it": "Centro multimediale",
+    "pt": "Centro multimédia",
+    "zh": "媒体中心"
+   }
+  },
+  {
+   "pkg": "org.mozilla.fennec_fdroid",
+   "name": "Fennec (Firefox)",
+   "cat": "web",
+   "about": "Navegador basado en Firefox",
+   "version": "162.0.1",
+   "code": 1620120,
+   "size": 133514124,
+   "sha256": "5d1bdc02b568f6532473331f21c4f7a7a0d0902fbdf8057fd2237fb9e1c02d51",
+   "url": "https://f-droid.org/repo/org.mozilla.fennec_fdroid_1620120.apk",
+   "icon": "https://f-droid.org/repo/org.mozilla.fennec_fdroid/en-US/icon_RCxqbONQXgoTeWvoYAQjC0nmDVTlBoCXvzZ1Rx27gRM=.png",
+   "license": "MPL-2.0",
+   "source": "https://hg.mozilla.org/mozilla-central/file/tip/mobile/android",
+   "t": {
+    "en": "Browser based on Firefox",
+    "de": "Browser auf Firefox-Basis",
+    "it": "Browser basato su Firefox",
+    "pt": "Navegador baseado no Firefox",
+    "zh": "基于 Firefox 的浏览器"
+   }
+  },
+  {
+   "pkg": "com.duckduckgo.mobile.android",
+   "name": "DuckDuckGo",
+   "cat": "web",
+   "about": "Navegador que bloquea rastreadores",
+   "version": "5.307.0",
+   "code": 53070000,
+   "size": 115845476,
+   "sha256": "b3260a33fd075fa14b3249703bfb0355f1e26bacac139c918fe9dd73a3f1b00f",
+   "url": "https://f-droid.org/repo/com.duckduckgo.mobile.android_53070000.apk",
+   "icon": "https://f-droid.org/repo/com.duckduckgo.mobile.android/en-US/icon_QyKhnj_C0Pek3xtJAfPFTvywRXDutsVh7r-9t-doP9E=.png",
+   "license": "Apache-2.0",
+   "source": "https://github.com/duckduckgo/Android",
+   "t": {
+    "en": "Browser that blocks trackers",
+    "de": "Browser, der Tracker blockiert",
+    "it": "Browser che blocca i tracker",
+    "pt": "Navegador que bloqueia rastreadores",
+    "zh": "阻止跟踪的浏览器"
+   }
+  },
+  {
+   "pkg": "com.fsck.k9",
+   "name": "K-9 Mail",
+   "cat": "web",
+   "about": "Correo electrónico",
+   "version": "26.1",
+   "code": 39049,
+   "size": 11187469,
+   "sha256": "4b4e53d5a01575044b22ce798352872e21fdc78ffd54cb6aef0551dd25fcba61",
+   "url": "https://f-droid.org/repo/com.fsck.k9_39049.apk",
+   "icon": "https://f-droid.org/repo/com.fsck.k9/en-US/icon_-2bZW0ZnkKqPVher2SxQK8hXGGSjgaBHoa8x6vW0v8w=.png",
+   "license": "Apache-2.0",
+   "source": "https://github.com/thunderbird/thunderbird-android",
+   "t": {
+    "en": "E-mail",
+    "de": "E-Mail",
+    "it": "Posta elettronica",
+    "pt": "Correio eletrónico",
+    "zh": "电子邮件"
+   }
+  },
+  {
+   "pkg": "im.vector.app",
+   "name": "Element Classic",
+   "cat": "web",
+   "about": "Mensajería Matrix",
+   "version": "1.6.62",
+   "code": 40106622,
+   "size": 72422482,
+   "sha256": "ff73751599211c709c1e691d1a2b7412df0bab979ffbe8ff0d4b7f31c6a444c9",
+   "url": "https://f-droid.org/repo/im.vector.app_40106622.apk",
+   "icon": "https://f-droid.org/repo/im.vector.app/en-US/icon_3Lck8RKnv8uMRsiOs3GqWqo65YjijRzVA8EchS_gDoo=.png",
+   "license": "AGPL-3.0-or-later",
+   "source": "https://github.com/element-hq/element-android",
+   "t": {
+    "en": "Matrix messaging",
+    "de": "Matrix-Messenger",
+    "it": "Messaggistica Matrix",
+    "pt": "Mensagens Matrix",
+    "zh": "Matrix 聊天"
+   }
+  },
+  {
+   "pkg": "io.homeassistant.companion.android.minimal",
+   "name": "Home Assistant",
+   "cat": "util",
+   "about": "Tu casa conectada",
+   "version": "2026.12.3-minimal",
+   "code": 26808,
+   "size": 78159375,
+   "sha256": "51788fca45a2520ef36ba29e0b3dafb2e9a946a1d9c4c71a4e4c5ba302484335",
+   "url": "https://f-droid.org/repo/io.homeassistant.companion.android.minimal_26808.apk",
+   "icon": "https://f-droid.org/repo/io.homeassistant.companion.android.minimal/en-US/icon_qC1yTG4zbN3myNu7NZraFra1fnLUtzv9SYZSC4t4ujI=.png",
+   "license": "Apache-2.0",
+   "source": "https://github.com/home-assistant/android",
+   "t": {
+    "en": "Your smart home",
+    "de": "Dein Smart Home",
+    "it": "La tua casa connessa",
+    "pt": "A tua casa ligada",
+    "zh": "智能家居"
+   }
+  },
+  {
+   "pkg": "com.nextcloud.client",
+   "name": "Nextcloud",
+   "cat": "util",
+   "about": "Tus archivos en tu propia nube",
+   "version": "35.1.1",
+   "code": 350010190,
+   "size": 108986270,
+   "sha256": "eb3e7578d53a144c0e96381d0d886ee83f73e77071fb888b5a0500b9be6b5837",
+   "url": "https://f-droid.org/repo/com.nextcloud.client_350010190.apk",
+   "icon": "https://f-droid.org/repo/com.nextcloud.client/en-US/icon_uMFXKXpFQnnVroYp_Oxtrb4w_rVoRJ4Zi85v0NPY1ZY=.png",
+   "license": "GPL-2.0-only",
+   "source": "https://github.com/nextcloud/android",
+   "t": {
+    "en": "Your files in your own cloud",
+    "de": "Deine Dateien in deiner eigenen Cloud",
+    "it": "I tuoi file nel tuo cloud",
+    "pt": "Os teus ficheiros na tua própria nuvem",
+    "zh": "你自己的云端文件"
+   }
+  },
+  {
+   "pkg": "net.gsantner.markor",
+   "name": "Markor",
+   "cat": "util",
+   "about": "Notas y listas",
+   "version": "2026.10.0",
+   "code": 164,
+   "size": 11849016,
+   "sha256": "c29412e02d03e4f0511746a1bcef48c6b73fc1f70c1024fbf04903b0b3f4c485",
+   "url": "https://f-droid.org/repo/net.gsantner.markor_164.apk",
+   "icon": "https://f-droid.org/repo/net.gsantner.markor/en-US/icon_jm7Yt2QTE4iuxQp_T98o-PSJ4m6GPzmawSrx99KYiE8=.png",
+   "license": "Apache-2.0",
+   "source": "https://github.com/gsantner/markor",
+   "t": {
+    "en": "Notes and lists",
+    "de": "Notizen und Listen",
+    "it": "Note e liste",
+    "pt": "Notas e listas",
+    "zh": "笔记与清单"
+   }
+  },
+  {
+   "pkg": "org.documentfoundation.libreoffice",
+   "name": "LibreOffice Viewer",
+   "cat": "util",
+   "about": "Abre documentos y hojas de cálculo",
+   "version": "26.8.4.1",
+   "code": 139,
+   "size": 90852479,
+   "sha256": "17f989dca2296b7293829e37062a28ba84203fa1ad7d3ff8dee60b57d486434c",
+   "url": "https://f-droid.org/repo/org.documentfoundation.libreoffice_139.apk",
+   "icon": "https://f-droid.org/repo/org.documentfoundation.libreoffice/en-US/icon_erWru3ZEzy7MkvEN8042srNPjd4IFFSXaonTuCGGevQ=.png",
+   "license": "MPL-2.0",
+   "source": "https://git.libreoffice.org/core",
+   "t": {
+    "en": "Opens documents and spreadsheets",
+    "de": "Öffnet Dokumente und Tabellen",
+    "it": "Apre documenti e fogli di calcolo",
+    "pt": "Abre documentos e folhas de cálculo",
+    "zh": "查看文档和表格"
+   }
+  },
+  {
+   "pkg": "org.supertuxkart.stk",
+   "name": "SuperTuxKart",
+   "cat": "juegos",
+   "about": "Carreras de karts",
+   "version": "1.4",
+   "code": 312,
+   "size": 165323629,
+   "sha256": "b6469d2888970b0c87df0c9eb472ea7d12f331f57f7623c6769986209e830a2f",
+   "url": "https://f-droid.org/repo/org.supertuxkart.stk_312.apk",
+   "icon": "",
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/supertuxkart/stk-code",
+   "t": {
+    "en": "Kart racing",
+    "de": "Kartrennen",
+    "it": "Corse di kart",
+    "pt": "Corridas de karts",
+    "zh": "卡丁车竞速"
+   }
+  },
+  {
+   "pkg": "net.minetest.minetest",
+   "name": "Luanti",
+   "cat": "juegos",
+   "about": "Mundo de bloques",
+   "version": "5.18.1",
+   "code": 5180001,
+   "size": 43564723,
+   "sha256": "6244e68e0d40caec7864b852aea1a15b8b43d650a6ea21d2e76b925b4d89dfac",
+   "url": "https://f-droid.org/repo/net.minetest.minetest_5180001.apk",
+   "icon": "https://f-droid.org/repo/net.minetest.minetest/en-US/icon_3pxoIlzJ_qVQcZm_B8IMT9n_tzwE6mUa81ifVOdGbB0=.png",
+   "license": "LGPL-2.1-or-later",
+   "source": "https://github.com/luanti-org/luanti",
+   "t": {
+    "en": "Block world",
+    "de": "Klötzchenwelt",
+    "it": "Mondo a blocchi",
+    "pt": "Mundo de blocos",
+    "zh": "方块世界"
+   }
+  },
+  {
+   "pkg": "com.unciv.app",
+   "name": "Unciv",
+   "cat": "juegos",
+   "about": "Estrategia por turnos",
+   "version": "5.0.10-patch1",
+   "code": 1296,
+   "size": 27732257,
+   "sha256": "31e73145033cb0b30ab6114543767c12a213a1aa4edde340d0382678b91de2c9",
+   "url": "https://f-droid.org/repo/com.unciv.app_1296.apk",
+   "icon": "https://f-droid.org/repo/com.unciv.app/en-US/icon_sZApOXTOdudh1zFJUN27SZ-DHeo2Pf1WHAKLDWBB4oA=.png",
+   "license": "MPL-2.0",
+   "source": "https://github.com/yairm210/Unciv",
+   "t": {
+    "en": "Turn-based strategy",
+    "de": "Rundenstrategie",
+    "it": "Strategia a turni",
+    "pt": "Estratégia por turnos",
+    "zh": "回合制策略"
+   }
+  },
+  {
+   "pkg": "com.retroarch",
+   "name": "RetroArch",
+   "cat": "juegos",
+   "about": "Emulador de consolas clásicas",
+   "version": "1.22.2",
+   "code": 1597175267,
+   "size": 30940927,
+   "sha256": "7120fd7a7f15b7a260366a8122c77070a80bc14bf28d34bc609439b2b52fdb64",
+   "url": "https://f-droid.org/repo/com.retroarch_1597175267.apk",
+   "icon": "https://f-droid.org/repo/com.retroarch/en-US/icon_6FEcvEOeZ43Tv-CdN2TYvlEpwwyQf2IgOBc5-kXbjzc=.png",
+   "license": "GPL-3.0-only",
+   "source": "https://github.com/libretro/RetroArch",
+   "t": {
+    "en": "Classic console emulator",
+    "de": "Emulator klassischer Konsolen",
+    "it": "Emulatore di console classiche",
+    "pt": "Emulador de consolas clássicas",
+    "zh": "经典游戏机模拟器"
+   }
+  },
+  {
+   "pkg": "org.fdroid.fdroid",
+   "name": "F-Droid",
+   "cat": "tiendas",
+   "about": "Miles de apps abiertas",
+   "version": "2.0.3",
+   "code": 2000053,
+   "size": 12774751,
+   "sha256": "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959",
+   "url": "https://f-droid.org/repo/org.fdroid.fdroid_2000053.apk",
+   "icon": "https://f-droid.org/repo/org.fdroid.fdroid/en-US/icon_0slNR8J9edqDZDoyWABFZrqQONU9EyiNVwM6B3Jui_Q=.png",
+   "license": "GPL-3.0-or-later",
+   "source": "https://gitlab.com/fdroid/fdroidclient",
+   "t": {
+    "en": "Thousands of open apps",
+    "de": "Tausende freie Apps",
+    "it": "Migliaia di app libere",
+    "pt": "Milhares de apps livres",
+    "zh": "数千款开源应用"
+   }
+  },
+  {
+   "pkg": "com.aurora.store",
+   "name": "Aurora Store",
+   "cat": "tiendas",
+   "about": "Apps de Google Play",
+   "version": "4.8.3",
+   "code": 75,
+   "size": 8954451,
+   "sha256": "c4ce0df0bbb0e82be4e4bd7d8a3e000f08e04457187d560fe2ca3ae52941bf49",
+   "url": "https://f-droid.org/repo/com.aurora.store_75.apk",
+   "icon": "https://f-droid.org/repo/com.aurora.store/en-US/icon_tbAhwq51NNd0liZcTg0cQNNvazxrWlj7bPCe_1TkCV8=.png",
+   "license": "GPL-3.0-or-later",
+   "source": "https://gitlab.com/AuroraOSS/AuroraStore",
+   "t": {
+    "en": "Apps from Google Play",
+    "de": "Apps aus Google Play",
+    "it": "App di Google Play",
+    "pt": "Apps do Google Play",
+    "zh": "Google Play 应用"
+   }
+  }
+ ],
+ "otras": [
+  {
+   "pkg": "com.google.android.apps.maps",
+   "name": "Google Maps",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.waze",
+   "name": "Waze",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.iternio.abrpapp",
+   "name": "A Better Routeplanner",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.chargemap_beta.android",
+   "name": "Chargemap",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.xatori.Plugshare",
+   "name": "PlugShare",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.huawei.maps.app",
+   "name": "Petal Maps",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.tomtom.gplay.navapp",
+   "name": "TomTom GO",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.windyty.android",
+   "name": "Windy",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.accuweather.android",
+   "name": "AccuWeather",
+   "cat": "mapas"
+  },
+  {
+   "pkg": "com.soundcloud.android",
+   "name": "SoundCloud",
+   "cat": "musica"
+  },
+  {
+   "pkg": "com.aspiro.tidal",
+   "name": "TIDAL",
+   "cat": "musica"
+  },
+  {
+   "pkg": "com.jonathanpuckey.radiogarden",
+   "name": "Radio Garden",
+   "cat": "musica"
+  },
+  {
+   "pkg": "com.audible.application",
+   "name": "Audible",
+   "cat": "musica"
+  },
+  {
+   "pkg": "com.bandcamp.android",
+   "name": "Bandcamp",
+   "cat": "musica"
+  },
+  {
+   "pkg": "com.google.android.youtube",
+   "name": "YouTube",
+   "cat": "video"
+  },
+  {
+   "pkg": "com.stremio.one",
+   "name": "Stremio",
+   "cat": "video"
+  },
+  {
+   "pkg": "com.mxtech.videoplayer.ad",
+   "name": "MX Player",
+   "cat": "video"
+  },
+  {
+   "pkg": "com.vimeo.android.videoapp",
+   "name": "Vimeo",
+   "cat": "video"
+  },
+  {
+   "pkg": "com.whatsapp",
+   "name": "WhatsApp",
+   "cat": "web"
+  },
+  {
+   "pkg": "org.telegram.messenger.web",
+   "name": "Telegram",
+   "cat": "web"
+  },
+  {
+   "pkg": "com.google.android.gm",
+   "name": "Gmail",
+   "cat": "web"
+  },
+  {
+   "pkg": "com.microsoft.office.outlook",
+   "name": "Outlook",
+   "cat": "web"
+  },
+  {
+   "pkg": "com.reddit.frontpage",
+   "name": "Reddit",
+   "cat": "web"
+  },
+  {
+   "pkg": "com.linkedin.android",
+   "name": "LinkedIn",
+   "cat": "web"
+  },
+  {
+   "pkg": "com.google.android.calendar",
+   "name": "Google Calendar",
+   "cat": "util"
+  },
+  {
+   "pkg": "us.zoom.videomeetings",
+   "name": "Zoom",
+   "cat": "util"
+  }
+ ]
+}

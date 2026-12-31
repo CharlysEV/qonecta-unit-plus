@@ -601,6 +601,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("qu-plus-auto-hide-driving", false)
         set(value) { prefs.edit().putBoolean("qu-plus-auto-hide-driving", value).apply() }
 
+    /** #244: TV y vídeos de la pestaña Web tapados con el coche en marcha, hasta poner la P. Apagado de serie. */
+    var blockVideoWhileDriving: Boolean
+        get() = prefs.getBoolean("qu-plus-block-video-driving", false)
+        set(value) { prefs.edit().putBoolean("qu-plus-block-video-driving", value).apply() }
+
     /** Color personalizado (#RRGGBB) para el fondo de la barra lateral de Qonecta Unit+ (vacío = tema por defecto). */
     var extendedRailColorHex: String
         get() = prefs.getString("qu-plus-rail-color-hex", "") ?: ""

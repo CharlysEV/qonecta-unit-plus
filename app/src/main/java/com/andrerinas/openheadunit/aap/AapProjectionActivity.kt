@@ -1151,6 +1151,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     override fun onPause() {
         isForeground = false
         AppLog.i("AapProjectionActivity: onPause")
+        com.headqlink.unit.update.CarMessages.hide(this)
         super.onPause()
         RenameNotice.dismiss()
         // Clear any activity-local fullscreen override when leaving the Activity so
@@ -1193,6 +1194,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         watchdogHandler.postDelayed(watchdogRunnable, 2000)
         watchdogHandler.postDelayed(videoWatchdogRunnable, 3000)
         watchdogHandler.postDelayed(reconnectingWatchdog, 5000)
+        watchdogHandler.postDelayed({
+            if (isForeground) com.headqlink.unit.update.CarMessages.check(this, needPark = true) { isForeground }
+        }, 15_000)
 
 
         if (!isKeyEventReceiverRegistered) {

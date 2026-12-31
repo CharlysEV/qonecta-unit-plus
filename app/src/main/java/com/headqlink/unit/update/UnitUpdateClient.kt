@@ -232,7 +232,7 @@ object UnitUpdateClient {
 
     enum class SendKind(val id: String) { BUG("bug"), IDEA("idea"), LOG("log") }
     enum class SendResult { SENT, RELINK, TOO_MANY, FAILED }
-    data class Sent(val kind: String, val body: String, val status: String, val reply: String, val createdAt: String)
+    data class Sent(val kind: String, val body: String, val status: String, val reply: String, val createdAt: String, val id: String = "", val unread: Boolean = false)
 
     /** Sends what the driver wrote and, only if [log] is not blank, the already cleaned report. */
     fun send(ctx: Context, kind: SendKind, text: String, log: String): SendResult {
@@ -256,8 +256,18 @@ object UnitUpdateClient {
         val token = prefs(ctx).getString(K_TOKEN, null) ?: return null
         val arr = runCatching { request("GET", "/api/app-report", token).second }.getOrNull()?.optJSONArray("reports") ?: return null
         return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map {
-            Sent(it.optString("kind"), it.optString("body"), it.optString("status"), it.optString("reply"), it.optString("created_at"))
+            Sent(
+                it.optString("kind"), it.optString("body"), it.optString("status"), it.optString("reply"), it.optString("created_at"),
+                it.optString("id"), it.optBoolean("unread"),
+            )
         }
+    }
+
+    /** The driver has read our answer to [id]. True once the hub knows. */
+    fun markRead(ctx: Context, id: String): Boolean {
+        val token = prefs(ctx).getString(K_TOKEN, null) ?: return true
+        val safe = id.filter { it.isLetterOrDigit() || it == '-' }
+        return runCatching { request("POST", "/api/app-report/$safe/read", token).first in listOf(200, 401) }.getOrDefault(false)
     }
 
     /** Forgets the link on the car and, if there is internet, also on the hub. Returns true if the hub confirmed. */

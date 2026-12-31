@@ -24,4 +24,11 @@
     <string name="qus_state_new">enviado</string>
     <string name="qus_state_seen">visto</string>
     <string name="qus_state_done">resolvido</string>
+    <string name="qus_msg_title">Tens uma mensagem da Qonecta</string>
+    <string name="qus_msg_about">Sobre o que nos enviaste a %1$s: «%2$s»</string>
+    <string name="qus_msg_about_log">Sobre o registo que nos enviaste a %1$s</string>
+    <string name="qus_msg_ok">Entendido</string>
+    <string name="qus_msg_reply">Responder</string>
+    <string name="qus_msg_switch">Mensagens da Qonecta no carro</string>
+    <string name="qus_msg_switch_desc">Quando respondemos a algo que nos enviaste, aparece aqui com o carro parado. Se desligares, a resposta espera por ti em «Enviar à Qonecta».</string>
 </resources>

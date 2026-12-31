@@ -1351,18 +1351,15 @@ object CompanionBridgeHost {
             lines.take(80) + listOf("... (${lines.size - maxLines} líneas omitidas) ...") + lines.takeLast(maxLines - 80)
         } else lines
         val name = "qonecta-unit-diag-${System.currentTimeMillis()}.txt"
-        return name to (trimmed.joinToString("\n") + labGuestLog(app))
+        return name to (trimmed.joinToString("\n") + myAppsLog(app))
     }
 
-    /** Lab only: the guest apps («Mis apps») and their log lines, which the diagnostic report leaves out. */
-    private fun labGuestLog(app: Context): String {
-        if (!BuildConfig.CAR_LAB) return ""
+    /** The guest apps («Mis apps») and their log lines, which the diagnostic report leaves out. */
+    internal fun myAppsLog(app: Context): String {
         return runCatching {
-            val text = Class.forName("com.headqlink.unit.guest.GuestLog")
-                .getMethod("build", Context::class.java, Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
-                .invoke(null, app, 700, true) as String
-            "\n\n--- Apps invitadas (lab) ---\n$text"
-        }.getOrElse { "\n\n--- Apps invitadas (lab): no disponible (${it.javaClass.simpleName}) ---" }
+            if (com.headqlink.unit.guest.GuestStore.list(app).isEmpty()) return ""
+            "\n\n--- My apps ---\n" + com.headqlink.unit.guest.GuestLog.build(app, 700, true)
+        }.getOrElse { "\n\n--- My apps: not available (${it.javaClass.simpleName}) ---" }
     }
 
     // ------------------------------------------------------------------ OTA segura sin REQUEST_INSTALL_PACKAGES

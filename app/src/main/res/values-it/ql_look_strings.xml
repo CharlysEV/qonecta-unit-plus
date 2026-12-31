@@ -49,6 +49,11 @@
     <string name="ql_bg_car_reset_failed">L\'auto non ha permesso di ripristinare lo sfondo.</string>
     <string name="ql_bg_car_reset_yes">Ripristina</string>
     <string name="ql_bg_car_reset_no">Annulla</string>
+    <string name="ql_bg_ink">Scritte in alto</string>
+    <string name="ql_bg_ink_auto">Automatico</string>
+    <string name="ql_bg_ink_white">Bianco</string>
+    <string name="ql_bg_ink_black">Nero</string>
+    <string name="ql_bg_ink_hint">Il nome, BT · Wi-Fi · USB e la versione. In automatico si guarda lo sfondo e si sceglie il colore che si legge meglio.</string>
     <string name="ql_bg_dim" formatted="true">Scurisci: %1$d %%</string>
     <string name="ql_bg_failed">Impossibile aprire l\'immagine.</string>
     <string name="ql_bg_no_picker">L\'auto non ha un selettore di file per le immagini.</string>

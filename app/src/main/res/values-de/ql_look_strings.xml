@@ -49,6 +49,11 @@
     <string name="ql_bg_car_reset_failed">Das Auto hat das Wiederherstellen des Hintergrunds nicht erlaubt.</string>
     <string name="ql_bg_car_reset_yes">Wiederherstellen</string>
     <string name="ql_bg_car_reset_no">Abbrechen</string>
+    <string name="ql_bg_ink">Schrift oben</string>
+    <string name="ql_bg_ink_auto">Automatisch</string>
+    <string name="ql_bg_ink_white">Weiß</string>
+    <string name="ql_bg_ink_black">Schwarz</string>
+    <string name="ql_bg_ink_hint">Name, BT · WLAN · USB und Version. Automatisch richtet sich nach dem Hintergrund und nimmt die besser lesbare Farbe.</string>
     <string name="ql_bg_dim" formatted="true">Abdunkeln: %1$d %%</string>
     <string name="ql_bg_failed">Das Bild konnte nicht geöffnet werden.</string>
     <string name="ql_bg_no_picker">Das Fahrzeug hat keine Dateiauswahl für Bilder.</string>

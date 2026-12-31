@@ -516,16 +516,16 @@ class QonectaSettingsFragment : Fragment() {
             TAB_ESSENTIALS -> buildEssentialsTab(root)
             TAB_EXTENDED -> {
                 buildExtendedTab(root)
-                addPanelSection(root, getString(R.string.qu_plus_set_sec_car), PlusSettingsView.Section.DISPLAY_CAR)
+                addPanelSection(root, PlusSettingsView.Section.DISPLAY_CAR)
             }
-            TAB_LOOK -> addPanelSection(root, null, PlusSettingsView.Section.LOOK)
+            TAB_LOOK -> addPanelSection(root, PlusSettingsView.Section.LOOK)
             TAB_CONNECTION -> {
                 buildConnectionTab(root)
-                addPanelSection(root, null, PlusSettingsView.Section.CONNECTION)
+                addPanelSection(root, PlusSettingsView.Section.CONNECTION)
             }
             TAB_DISPLAY -> buildDisplayTab(root)
             TAB_AUDIO -> buildAudioTab(root)
-            TAB_SERVICES -> addPanelSection(root, null, PlusSettingsView.Section.SERVICES)
+            TAB_SERVICES -> addPanelSection(root, PlusSettingsView.Section.SERVICES)
             TAB_ADVANCED -> {
                 buildAdvancedTab(root)
                 addProjectionExtrasCard(root)
@@ -1035,7 +1035,7 @@ class QonectaSettingsFragment : Fragment() {
                 bgRow.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
             }
             val hexBtn = TextView(requireContext()).apply {
-                text = "🎨 #Hex"
+                text = "#Hex"
                 textSize = 13.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setTextColor(ACCENT)
@@ -1166,11 +1166,22 @@ class QonectaSettingsFragment : Fragment() {
                 flashSaved()
             }
             addDivider(card)
+            addSwitchRow(
+                card,
+                title = getString(R.string.qz_video_lock_title),
+                subtitle = getString(R.string.qz_video_lock_desc),
+                checked = settings.blockVideoWhileDriving,
+            ) { next ->
+                settings.blockVideoWhileDriving = next
+                flashSaved()
+            }
+            addDivider(card)
             card.addView(
                 pillActionButton("↻ ${getString(R.string.qu_plus_set_restore_all)}", primary = false) {
                     settings.railHiddenTabsCsv = ""
                     settings.railSplitButtonEnabled = true
                     settings.autoHideLeisureWhileDriving = false
+                    settings.blockVideoWhileDriving = false
                     settings.extendedRailColorHex = ""
                     settings.extendedRailAccentHex = ""
                     // The way back for a hidden bar (19/12: «soy incapaz de recuperar la barra»).
@@ -1178,6 +1189,7 @@ class QonectaSettingsFragment : Fragment() {
                     flashSaved()
                     renderActiveTab(preserveScroll = true)
                 },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { topMargin = dp(6) },
             )
         }
     }
@@ -1277,7 +1289,7 @@ class QonectaSettingsFragment : Fragment() {
         addCard(root, getString(R.string.qu_set_sec_wireless)) { card ->
             addSegmentedRow(
                 card,
-                title = getString(R.string.qu_home_transport_label),
+                title = getString(R.string.qu_set_transport_row),
                 subtitle = getString(R.string.setup_saved_details_hint),
                 options = listOf(
                     getString(R.string.qu_home_mode_p2p),
@@ -2447,7 +2459,7 @@ class QonectaSettingsFragment : Fragment() {
                 card,
                 title = getString(if (expertExpanded) R.string.qu_set_hide_expert else R.string.qu_set_show_expert),
                 subtitle = null,
-                valueText = if (expertExpanded) "▲" else "▼",
+                valueText = null,
             ) {
                 expertExpanded = !expertExpanded
                 renderActiveTab(preserveScroll = true)
@@ -2703,6 +2715,16 @@ class QonectaSettingsFragment : Fragment() {
             valueText = getString(R.string.qus_open),
         ) {
             com.headqlink.unit.update.SendDialog.show(requireActivity())
+        }
+        addDivider(card)
+        addSwitchRow(
+            card,
+            title = getString(R.string.qus_msg_switch),
+            subtitle = getString(R.string.qus_msg_switch_desc),
+            checked = com.headqlink.unit.update.CarMessages.isEnabled(requireContext()),
+        ) { next ->
+            com.headqlink.unit.update.CarMessages.setEnabled(requireContext(), next)
+            flashSaved()
         }
     }
 
@@ -3227,25 +3249,34 @@ class QonectaSettingsFragment : Fragment() {
      * What used to be only in the panel's own settings (Personalización, Servicios, Leapmotor Cloud, 50/50 start
      * screen, trip card, DEMO, energy price), now here: the panel's rows, only those not already in this screen.
      */
-    private fun addPanelSection(root: LinearLayout, title: String?, section: PlusSettingsView.Section) {
+    private fun addPanelSection(root: LinearLayout, section: PlusSettingsView.Section) {
         val ctx = requireContext()
         PanelTheme.syncFromSettings(ctx, settings)
-        if (title != null) {
-            root.addView(TextView(ctx).apply {
-                text = title.uppercase(Locale.getDefault())
-                textSize = 13f
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(ACCENT)
-                letterSpacing = 0.08f
-                setPadding(dp(6), dp(4), 0, dp(10))
-            })
-        }
-        val block = runCatching { PlusSettingsView(ctx, settings, panelSectionCallbacks, embedded = section) }
+        val block = runCatching { PlusSettingsView(ctx, settings, panelSectionCallbacks, embedded = section, rows = panelRows) }
             .onFailure { com.andrerinas.openheadunit.utils.AppLog.e("[QU-Settings] panel section $section", it) }
             .getOrNull() ?: return
-        root.addView(block, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(18)
-        })
+        // Every card brings its own bottom margin.
+        root.addView(block, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** This screen's own pieces, for the rows that come from the panel: every tab looks the same. */
+    private val panelRows = object : PlusSettingsView.Rows {
+        override val text get() = TEXT_MAIN
+        override val dim get() = TEXT_DIM
+        override val accent get() = ACCENT
+        override val outline get() = OUTLINE_STRONG
+        override val chip get() = SURFACE_HI
+        override val chipOn get() = ACCENT_DARK_BG
+        override fun card(title: String): LinearLayout = newCard(title)
+        override fun divider(card: LinearLayout) = addDivider(card)
+        override fun switch(card: LinearLayout, title: String, subtitle: String, checked: Boolean, onChanged: (Boolean) -> Unit) =
+            addSwitchRow(card, title, subtitle, checked, onChanged = onChanged)
+        override fun action(card: LinearLayout, title: String, subtitle: String, value: String, onClick: () -> Unit) =
+            addActionRow(card, title, subtitle, value, onClick)
+        override fun choice(card: LinearLayout, title: String, subtitle: String?, options: List<String>, selected: Int, onSelect: (Int) -> Unit) =
+            addSegmentedRow(card, title, subtitle, options, selected, onSelect)
+        override fun button(label: String, primary: Boolean, onClick: () -> Unit): TextView = pillActionButton(settingsTitle(label), primary, onClick)
+        override fun restyle(view: View) { if (!panelBrisa) LookApplier.apply(view, scaleText = false) }
     }
 
     /** What was only in «Ajustes rápidos» (Android Auto's exit menu), which no longer exists on its own. */
@@ -3342,14 +3373,16 @@ class QonectaSettingsFragment : Fragment() {
         }
     }
 
-    private fun settingsTitle(value: String): String {
-        if (inPanel) return com.headqlink.unit.extended.InterfaceStyle.label(value)
-        if (!HomeLook.companionStyle) return value
-        val skip = LookApplier.leadingEmoji(value)
-        return if (skip in 1 until value.length) value.drop(skip) else value
-    }
+    /** Titles without the picture some of them start with: with only a few of them having one, no two tabs looked alike. */
+    private fun settingsTitle(value: String): String = value.replace(LEADING_PICTURE, "").ifBlank { value }
 
     private fun addCard(parent: LinearLayout, sectionTitle: String, body: (LinearLayout) -> Unit) {
+        val card = newCard(sectionTitle)
+        body(card)
+        parent.addView(card)
+    }
+
+    private fun newCard(sectionTitle: String): LinearLayout {
         val card = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(18), dp(22), dp(18))
@@ -3363,10 +3396,10 @@ class QonectaSettingsFragment : Fragment() {
             letterSpacing = 0.08f
             setPadding(0, 0, 0, dp(12))
         })
-        body(card)
-        parent.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        card.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dp(18)
-        })
+        }
+        return card
     }
 
     private fun addDivider(parent: LinearLayout) {
@@ -3514,7 +3547,7 @@ class QonectaSettingsFragment : Fragment() {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(12), dp(4), dp(12))
+            setPadding(0, dp(12), 0, dp(12))
             background = rippleRounded(Color.TRANSPARENT, Color.TRANSPARENT, radiusDp = 12, strokeDp = 0)
             isClickable = true
             isFocusable = true
@@ -3542,9 +3575,11 @@ class QonectaSettingsFragment : Fragment() {
         }
         row.addView(col)
 
-        if (!valueText.isNullOrBlank()) {
+        // The row's own arrow already says there is more behind it.
+        val value = valueText?.trimEnd(' ', '▾', '→', '›')
+        if (!value.isNullOrBlank()) {
             row.addView(TextView(ctx).apply {
-                text = valueText
+                text = value
                 textSize = 14f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setTextColor(ACCENT)
@@ -3654,6 +3689,7 @@ class QonectaSettingsFragment : Fragment() {
     private val TEXT_FAINT get() = if (panelBrisa) PanelFormat.FAINT else 0xFF70859B.toInt()
 
     companion object {
+        private val LEADING_PICTURE = Regex("^[\\p{So}\\p{Sk}\\p{Cs}\\x{FE0F}\\x{200D}\\s&&[^★●]]+")
         const val ARG_BRISA = "qset_brisa"
         const val TAB_ESSENTIALS = 0
         const val TAB_CONNECTION = 1

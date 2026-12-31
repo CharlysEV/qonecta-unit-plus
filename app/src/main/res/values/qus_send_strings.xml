@@ -24,4 +24,11 @@
     <string name="qus_state_new">sent</string>
     <string name="qus_state_seen">seen</string>
     <string name="qus_state_done">solved</string>
+    <string name="qus_msg_title">You have a message from Qonecta</string>
+    <string name="qus_msg_about">About what you sent on %1$s: “%2$s”</string>
+    <string name="qus_msg_about_log">About the log you sent on %1$s</string>
+    <string name="qus_msg_ok">Got it</string>
+    <string name="qus_msg_reply">Reply</string>
+    <string name="qus_msg_switch">Messages from Qonecta in the car</string>
+    <string name="qus_msg_switch_desc">When we answer something you sent, it appears here with the car stopped. Turned off, the answer waits in “Send to Qonecta”.</string>
 </resources>

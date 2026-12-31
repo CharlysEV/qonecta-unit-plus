@@ -24,4 +24,11 @@
     <string name="qus_state_new">gesendet</string>
     <string name="qus_state_seen">gesehen</string>
     <string name="qus_state_done">gelöst</string>
+    <string name="qus_msg_title">Du hast eine Nachricht von Qonecta</string>
+    <string name="qus_msg_about">Zu deiner Nachricht vom %1$s: „%2$s“</string>
+    <string name="qus_msg_about_log">Zum Protokoll, das du am %1$s gesendet hast</string>
+    <string name="qus_msg_ok">Verstanden</string>
+    <string name="qus_msg_reply">Antworten</string>
+    <string name="qus_msg_switch">Nachrichten von Qonecta im Auto</string>
+    <string name="qus_msg_switch_desc">Wenn wir auf etwas antworten, das du uns geschickt hast, erscheint es hier bei stehendem Auto. Ausgeschaltet wartet die Antwort unter „An Qonecta senden“.</string>
 </resources>

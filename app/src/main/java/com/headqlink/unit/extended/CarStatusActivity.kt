@@ -422,6 +422,11 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
             finish()
             return
         }
+        if (tab == DriverSideRailView.Tab.APPS) {
+            // Without a projection to share the screen with, the apps have all of it.
+            openMyApps()
+            return
+        }
         activeTab = tab
         if (!isThemePreview()) ExtendedLayoutMemory.panelTab = tab
         shellView.selectTab(tab)
@@ -459,6 +464,10 @@ class CarStatusActivity : AppCompatActivity(), DriverSideRailView.Callbacks, Plu
 
     override fun onOpenSettings() {
         onSelectTab(DriverSideRailView.Tab.SETTINGS)
+    }
+
+    private fun openMyApps() {
+        com.headqlink.unit.guest.GuestDeskActivity.open(this)
     }
 
     override fun onRailConfigChanged() {

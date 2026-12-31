@@ -130,7 +130,9 @@ open class MainActivity : BaseActivity() {
 
         val preMainSettings = Settings(this)
         // If an Android Auto session is active (and not in Extended-Only mode), bring projection to front
-        if (!preMainSettings.playOnlyMode && App.provide(this).commManager.isConnected && !App.isPiPActive) {
+        if (com.headqlink.unit.look.HomeCustomizer.keepsHomeInFront) {
+            AppLog.i("MainActivity: the home screen editor is open, staying here")
+        } else if (!preMainSettings.playOnlyMode && App.provide(this).commManager.isConnected && !App.isPiPActive) {
             AppLog.i("MainActivity: Active session detected in onCreate, bringing projection to front")
             bringProjectionToFront()
 
@@ -936,7 +938,9 @@ open class MainActivity : BaseActivity() {
         isOrientationReceiverRegistered = true
 
         // If an Android Auto session is active, bring the projection activity to front
-        if (App.provide(this).commManager.isConnected && !App.isPiPActive && !AapProjectionActivity.isForeground) {
+        if (com.headqlink.unit.look.HomeCustomizer.keepsHomeInFront) {
+            AppLog.i("MainActivity: the home screen editor is open, staying here")
+        } else if (App.provide(this).commManager.isConnected && !App.isPiPActive && !AapProjectionActivity.isForeground) {
             AppLog.i("MainActivity: Active session detected, bringing projection to front")
             bringProjectionToFront()
         } else if (!suppressCarPlayAutoResumeOnce &&

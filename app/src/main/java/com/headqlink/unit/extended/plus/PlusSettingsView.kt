@@ -67,7 +67,67 @@ class PlusSettingsView(
      * that «Ajustes Qonecta» already has are left out there ([EMBEDDED_ROWS]), so nothing shows up twice.
      */
     private val embedded: Section? = null,
+    /** With [embedded]: the pieces of «Ajustes Qonecta», so that every tab there looks the same. */
+    private val rows: Rows? = null,
 ) : LinearLayout(context) {
+
+    /** Cards, rows and colours lent by the screen this section sits in. */
+    interface Rows {
+        val text: Int
+        val dim: Int
+        val accent: Int
+        val outline: Int
+        val chip: Int
+        val chipOn: Int
+        fun card(title: String): LinearLayout
+        fun divider(card: LinearLayout)
+        fun switch(card: LinearLayout, title: String, subtitle: String, checked: Boolean, onChanged: (Boolean) -> Unit)
+        fun action(card: LinearLayout, title: String, subtitle: String, value: String, onClick: () -> Unit)
+        fun choice(card: LinearLayout, title: String, subtitle: String?, options: List<String>, selected: Int, onSelect: (Int) -> Unit)
+        fun button(label: String, primary: Boolean, onClick: () -> Unit): TextView
+        /** The home screen's typeface, corners and accent over what was just built. */
+        fun restyle(view: View)
+    }
+
+    private val cText get() = rows?.text ?: PanelFormat.TEXT
+    private val cDim get() = rows?.dim ?: PanelFormat.DIM
+    private val cAccent get() = rows?.accent ?: PanelFormat.ACCENT
+    private val cOutline get() = rows?.outline ?: PanelFormat.OUTLINE
+    private val cChip get() = rows?.chip ?: PanelFormat.SURFACE_HI
+    private val cChipOn get() = rows?.chipOn ?: PanelTheme.activeRowBg()
+
+    /** One row of «Ajustes Qonecta», on its own until [gather] puts it in a card with its neighbours. */
+    private fun row(tag: String = ROW, fill: (LinearLayout) -> Unit): LinearLayout = LinearLayout(context).apply {
+        orientation = VERTICAL
+        this.tag = tag
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        fill(this)
+    }
+
+    /** The rows one after another go in one card with its heading; whole cards stay as they are. */
+    private fun gather(rows: Rows) {
+        val all = (0 until detailCol.childCount).map { detailCol.getChildAt(it) }.filter { it.visibility != View.GONE }
+        detailCol.removeAllViews()
+        var card: LinearLayout? = null
+        val heading = when (currentSection) {
+            Section.LOOK -> "Night Panel"
+            Section.CONNECTION -> context.getString(R.string.qu_conn_cloud_title)
+            Section.DISPLAY_CAR -> context.getString(R.string.qu_plus_set_sec_car)
+            else -> context.getString(R.string.qu_plus_set_sec_services)
+        }
+        for (v in all) {
+            val open = card
+            when {
+                v.tag == ROW -> {
+                    val into = open ?: rows.card(heading).also { detailCol.addView(it); card = it }
+                    if (open != null) rows.divider(into)
+                    into.addView(v)
+                }
+                v.tag == BUTTON && open != null -> open.addView(v)
+                else -> { card = null; detailCol.addView(v) }
+            }
+        }
+    }
 
     /** Whether the row [key] is shown: always in the panel's own layout, only [EMBEDDED_ROWS] when embedded. */
     private fun keep(key: String): Boolean {
@@ -87,7 +147,7 @@ class PlusSettingsView(
 
     enum class Section { SIDEBAR, CONNECTION, DISPLAY_CAR, LOOK, SERVICES }
 
-    private val sf = PanelScale.factor(context)
+    private val sf = if (rows != null) resources.displayMetrics.density else PanelScale.factor(context)
     private val navButtons = LinkedHashMap<Section, LinearLayout>()
     private val navSubtitles = ArrayList<TextView>()
     private val navCol: LinearLayout
@@ -157,6 +217,7 @@ class PlusSettingsView(
             detailCol.setPadding(0, 0, 0, 0)
             addView(detailCol, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             currentSection = embedded
+            renderCurrentSection()
         }
 
         // After a personalisation change every panel is rebuilt: come back to the same place.
@@ -269,6 +330,10 @@ class PlusSettingsView(
             Section.LOOK -> buildLookSection()
             Section.SERVICES -> buildServicesSection()
         }
+        if (embedded != null && rows != null) {
+            gather(rows)
+            rows.restyle(this)
+        }
     }
 
     // ------------------------------------------------------------------ 1. Personalizar Barra Lateral
@@ -346,10 +411,23 @@ class PlusSettingsView(
         )
 
         detailCol.addView(
+            toggleCard(
+                iconId = PanelIcons.ID_TV,
+                title = context.getString(R.string.qz_video_lock_title),
+                subtitle = context.getString(R.string.qz_video_lock_desc),
+                checked = settings.blockVideoWhileDriving,
+            ) { next ->
+                settings.blockVideoWhileDriving = next
+                renderCurrentSection()
+            },
+        )
+
+        detailCol.addView(
             actionButtonCard("↻ ${context.getString(R.string.qu_plus_set_restore_all)}", accent = false) {
                 settings.railHiddenTabsCsv = ""
                 settings.railSplitButtonEnabled = true
                 settings.autoHideLeisureWhileDriving = false
+                settings.blockVideoWhileDriving = false
                 settings.extendedRailColorHex = ""
                 settings.extendedRailAccentHex = ""
                 settings.railAlwaysVisible = true
@@ -1346,29 +1424,6 @@ class PlusSettingsView(
                     actionLabel = context.getString(R.string.qx_open_plain),
                 ) { startCameraTest() },
             )
-            if (keep("lab")) detailCol.addView(
-                infoActionCard(
-                    iconId = PanelIcons.ID_CAR,
-                    title = "🧩 Mis apps (lab)",
-                    subtitle = "Abre un APK del USB dentro de Unit+, sin instalarlo en el coche",
-                    actionLabel = context.getString(R.string.qx_open_plain),
-                ) {
-                    // Solo existe en la compilación «lab»: se nombra por texto. Dentro del panel si se puede
-                    // (junto a Android Auto); si no, su pantalla aparte.
-                    val inPanel = runCatching {
-                        Class.forName("com.headqlink.unit.guest.GuestPanel")
-                            .getMethod("open", android.view.View::class.java)
-                            .invoke(null, this@PlusSettingsView) == true
-                    }.getOrDefault(false)
-                    if (!inPanel) runCatching {
-                        context.startActivity(
-                            android.content.Intent()
-                                .setClassName(context, "com.headqlink.unit.guest.GuestLabActivity")
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                },
-            )
         }
 
         if (keep("legal")) detailCol.addView(
@@ -1822,6 +1877,9 @@ class PlusSettingsView(
         selected: T,
         onSelect: (T) -> Unit,
     ): LinearLayout {
+        if (rows != null) return row {
+            rows.choice(it, title, subtitle, options.map { o -> o.second }, options.indexOfFirst { o -> o.first == selected }) { i -> onSelect(options[i].first) }
+        }
         val card = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(u(16), u(12), u(16), u(12))
@@ -1917,6 +1975,7 @@ class PlusSettingsView(
         checked: Boolean,
         onToggle: (Boolean) -> Unit,
     ): LinearLayout {
+        if (rows != null) return row { rows.switch(it, title, subtitle, checked, onToggle) }
         val card = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1975,6 +2034,7 @@ class PlusSettingsView(
         subtitleMaxLines: Int = 2,
         onClick: () -> Unit,
     ): LinearLayout {
+        if (rows != null) return row { rows.action(it, title, subtitle, actionLabel, onClick) }
         val card = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2025,7 +2085,14 @@ class PlusSettingsView(
         return card
     }
 
-    private fun actionButtonCard(label: String, accent: Boolean, onClick: () -> Unit): TextView = TextView(context).apply {
+    private fun actionButtonCard(label: String, accent: Boolean, onClick: () -> Unit): View {
+        if (rows == null) return panelButton(label, accent, onClick)
+        return row(BUTTON) {
+            it.addView(rows.button(label, accent, onClick), LayoutParams(LayoutParams.MATCH_PARENT, u(48)).apply { topMargin = u(8); bottomMargin = u(4) })
+        }
+    }
+
+    private fun panelButton(label: String, accent: Boolean, onClick: () -> Unit): TextView = TextView(context).apply {
         text = InterfaceStyle.label(label)
         setTextColor(if (accent) PanelFormat.TAB_ACTIVE_TEXT else PanelFormat.TEXT)
         setScaledTextSize(sf, 16f)
@@ -2085,6 +2152,13 @@ class PlusSettingsView(
     }
 
     private fun lookCard(title: String, subtitle: String? = null): LinearLayout {
+        if (rows != null) return rows.card(title).also { card ->
+            if (!subtitle.isNullOrBlank()) card.addView(TextView(context).apply {
+                text = subtitle
+                setTextColor(cDim)
+                setScaledTextSize(sf, 13.5f)
+            })
+        }
         val card = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(u(16), u(12), u(16), u(14))
@@ -2120,8 +2194,8 @@ class PlusSettingsView(
             setOnClickListener { onClick() }
             background = GradientDrawable().apply {
                 cornerRadius = PanelLook.corner(u(14).toFloat())
-                setColor(if (active) PanelTheme.activeRowBg() else PanelFormat.SURFACE_HI)
-                setStroke(u(if (active) 2 else 1).coerceAtLeast(1), if (active) PanelFormat.ACCENT else PanelFormat.OUTLINE)
+                setColor(if (active) cChipOn else cChip)
+                setStroke(u(if (active) 2 else 1).coerceAtLeast(1), if (active) cAccent else cOutline)
             }
             if (swatch != null) {
                 addView(
@@ -2142,7 +2216,7 @@ class PlusSettingsView(
             addView(
                 TextView(context).apply {
                     text = InterfaceStyle.label(label)
-                    setTextColor(if (active) PanelFormat.TEXT else PanelFormat.DIM)
+                    setTextColor(if (!active) cDim else if (rows != null) cAccent else cText)
                     setScaledTextSize(sf, 13.5f)
                     typeface = com.headqlink.unit.look.QFonts.create("sans-serif-medium", Typeface.BOLD)
                     maxLines = 1
@@ -2183,7 +2257,7 @@ class PlusSettingsView(
         themeCard.addView(
             TextView(context).apply {
                 text = context.getString(R.string.ql_opt_font)
-                setTextColor(PanelFormat.DIM)
+                setTextColor(cDim)
                 setScaledTextSize(sf, 13.5f)
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) },
@@ -2212,8 +2286,8 @@ class PlusSettingsView(
         addGrid(accentCard, presetChips, if (compactMode) 2 else if (PanelLook.interfaceStyle) 3 else 4)
         accentCard.addView(
             TextView(context).apply {
-                text = if (PanelLook.customHue >= 0f) context.getString(R.string.qx_free_accent_set) else context.getString(R.string.qx_free_accent)
-                setTextColor(PanelFormat.DIM)
+                text = InterfaceStyle.label(if (PanelLook.customHue >= 0f) context.getString(R.string.qx_free_accent_set) else context.getString(R.string.qx_free_accent)).let { t -> if (rows != null) t.removePrefix("🌈").trim() else t }
+                setTextColor(cDim)
                 setScaledTextSize(sf, 13.5f)
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) },
@@ -2255,7 +2329,7 @@ class PlusSettingsView(
             bgCard.addView(
                 TextView(context).apply {
                     text = context.getString(R.string.qx_mode_auto_night)
-                    setTextColor(PanelFormat.DIM)
+                    setTextColor(cDim)
                     setScaledTextSize(sf, 13.5f)
                 },
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) },
@@ -2271,7 +2345,7 @@ class PlusSettingsView(
         bgCard.addView(
             TextView(context).apply {
                 text = context.getString(R.string.qx_panel_color)
-                setTextColor(PanelFormat.DIM)
+                setTextColor(cDim)
                 setScaledTextSize(sf, 13.5f)
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) },
@@ -2284,12 +2358,12 @@ class PlusSettingsView(
                 TextView(context).apply {
                     gravity = Gravity.CENTER
                     text = if (c == 0) "✕" else ""
-                    setTextColor(PanelFormat.DIM)
+                    setTextColor(cDim)
                     setScaledTextSize(sf, 13f)
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(if (c == 0) PanelFormat.SURFACE_HI else c)
-                        setStroke(u(if (sel) 3 else 1).coerceAtLeast(1), if (sel) PanelFormat.ACCENT else 0x66FFFFFF)
+                        setColor(if (c == 0) cChip else c)
+                        setStroke(u(if (sel) 3 else 1).coerceAtLeast(1), if (sel) cAccent else 0x66FFFFFF)
                     }
                     setOnClickListener {
                         PanelLook.setPanelColor(context, c)
@@ -2307,7 +2381,7 @@ class PlusSettingsView(
         bgCard.addView(
             TextView(context).apply {
                 text = context.getString(R.string.qx_panel_hue)
-                setTextColor(PanelFormat.DIM)
+                setTextColor(cDim)
                 setScaledTextSize(sf, 13.5f)
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) },
@@ -2323,7 +2397,7 @@ class PlusSettingsView(
         bgCard.addView(
             TextView(context).apply {
                 text = context.getString(R.string.qx_darken, PanelLook.darkenPct.toString())
-                setTextColor(PanelFormat.DIM)
+                setTextColor(cDim)
                 setScaledTextSize(sf, 13.5f)
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) },
@@ -2533,6 +2607,9 @@ class PlusSettingsView(
     private fun u(v: Int): Int = (v * sf).roundToInt()
 
     private companion object {
+        const val ROW = "row"
+        const val BUTTON = "button"
+
         /** Section and scroll to show again after the panels are rebuilt for a personalisation change. */
         @Volatile var lastSection: Section = Section.SIDEBAR
         @Volatile var restoreScrollY: Int = 0

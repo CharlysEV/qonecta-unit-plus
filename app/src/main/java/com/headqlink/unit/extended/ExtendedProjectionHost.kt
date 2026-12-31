@@ -256,6 +256,7 @@ class ExtendedProjectionHost(
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
         shellView = shell
+        shell.onAppsTab = { open -> onSelectTab(if (open) DriverSideRailView.Tab.APPS else DriverSideRailView.Tab.AUTO) }
 
         val rail = DriverSideRailView(context, panelRight = settings.rightHandDrive).apply {
             visibility = View.GONE
@@ -378,29 +379,7 @@ class ExtendedProjectionHost(
         )
         lowSocView = lowSoc
 
-        // Lab: «📍 Ruta de Maps» reads the destination Google Maps is guiding to.
-        if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB && onTapAa != null && mapsReader != null) {
-            val sf = PanelScale.factor(context)
-            val btn = android.widget.TextView(context).apply {
-                text = "📍 Ruta de Maps"
-                setTextColor(android.graphics.Color.WHITE)
-                with(PanelScale) { setScaledTextSize(sf, 15f) }
-                setPadding((14 * sf).roundToInt(), (9 * sf).roundToInt(), (14 * sf).roundToInt(), (9 * sf).roundToInt())
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = 40 * sf
-                    setColor(0xCC1E2A3A.toInt())
-                    setStroke((1.5f * sf).roundToInt().coerceAtLeast(1), 0xFF6EE7B7.toInt())
-                }
-                isClickable = true
-                setOnClickListener { readMapsRoute() }
-            }
-            container.addView(
-                btn,
-                FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START),
-            )
-            mapsReadBtn = btn
-        }
-
+        // The «📍 Ruta de Maps» lab button (#211) is gone: it covered the panels. [readMapsRoute] stays for a place out of the way.
         bringOverlaysToFront()
 
         if (commManager != null && videoDecoder != null) {
@@ -1531,6 +1510,8 @@ class ExtendedProjectionHost(
                         railView?.updateTelemetry(snap)
                         if (shellView?.visibility == View.VISIBLE) {
                             shellView?.bind(snap)
+                        } else {
+                            shellView?.followDriving(snap)
                         }
                         ActiveEvRouteBus.updateFromSnapshot(snap)
                         onLowSocSnapshot(snap)

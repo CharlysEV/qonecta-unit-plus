@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV: player controls, lists, films and series. -->
+<resources>
+    <string name="qz_tv_lists">Lists</string>
+    <string name="qz_tv_options">Options</string>
+    <string name="qz_tv_pause">Pause / resume</string>
+    <string name="qz_tv_resume">Resume</string>
+    <string name="qz_tv_retry">Try again</string>
+    <string name="qz_tv_live">LIVE</string>
+    <string name="qz_tv_go_live">Go to live</string>
+    <string name="qz_tv_favourites">Favourites</string>
+    <string name="qz_tv_recent">Recent</string>
+    <string name="qz_tv_links">My links</string>
+    <string name="qz_tv_fav_added">★ %1$s added to favourites</string>
+    <string name="qz_tv_fav_removed">%1$s removed from favourites</string>
+    <string name="qz_tv_section_live">TV</string>
+    <string name="qz_tv_section_films">Films</string>
+    <string name="qz_tv_section_series">Series</string>
+    <string name="qz_tv_nothing">Nothing here</string>
+    <string name="qz_tv_reconnecting">Connection lost. Reconnecting…</string>
+    <string name="qz_tv_paused_live">Paused. The channel is still being recorded: you will resume where you left it.</string>
+    <string name="qz_tv_paused_full">Paused. There is no room to record more.</string>
+    <string name="qz_tv_why_refused">The server does not let you in</string>
+    <string name="qz_tv_why_gone">This link no longer exists</string>
+    <string name="qz_tv_why_format">The player does not recognise this format</string>
+    <string name="qz_tv_why_decoder">The car cannot decode this video</string>
+    <string name="qz_tv_why_drm">Encrypted channel (DRM): it can only be watched in its own app</string>
+    <string name="qz_tv_why_network">No connection to the channel</string>
+    <string name="qz_tv_why_silent">The channel is not sending a picture</string>
+    <string name="qz_tv_auto">Automatic</string>
+    <string name="qz_tv_none">None</string>
+    <string name="qz_tv_opt_audio">Audio</string>
+    <string name="qz_tv_opt_subtitles">Subtitles</string>
+    <string name="qz_tv_opt_quality">Quality</string>
+    <string name="qz_tv_opt_picture">Picture</string>
+    <string name="qz_tv_opt_link">Channel link</string>
+    <string name="qz_tv_opt_speed">Speed</string>
+    <string name="qz_tv_fit">Whole</string>
+    <string name="qz_tv_zoom">Fill, cropping</string>
+    <string name="qz_tv_stretch">Stretch</string>
+    <string name="qz_tv_open">Open</string>
+    <string name="qz_tv_url_help">Type a list (M3U, PLS, XSPF or JSON), an Xtream account or a single link: .m3u8, .ts, .mpd, .mp4, rtsp, rtmp, YouTube…</string>
+</resources>

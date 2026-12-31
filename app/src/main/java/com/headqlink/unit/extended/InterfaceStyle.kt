@@ -56,6 +56,7 @@ internal object InterfaceStyle {
             "collapse" to "M11 6L5 12L11 18 M19 6L13 12L19 18",
             "expand" to "M5 6L11 12L5 18 M13 6L19 12L13 18",
             "split" to "M3 4H21V20H3Z M12 4V20",
+            "apps" to "M4 4H10V10H4Z M14 4H20V10H14Z M4 14H10V20H4Z M14 14H20V20H14Z",
             "swap" to "M3 8H21L16 3 M21 16H3L8 21",
             "exit" to "M12 2V11 M6 5a9 9 0 1 0 12 0",
             "route" to "M6 3a3 3 0 1 0 .01 0 M18 15a3 3 0 1 0 .01 0 M9 6H17a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6H15",
@@ -69,6 +70,10 @@ internal object InterfaceStyle {
             "cover" to "M2 8L12 3L22 8 M4 8V21 M20 8V21 M8 10H16 M8 14H16 M8 18H16",
             "scene" to "M11 3L13 10L20 12L13 14L11 21L9 14L2 12L9 10Z M19 2V7 M16.5 4.5H21.5",
             "search" to "M10 3a7 7 0 1 0 .01 0 M15 15L21 21",
+            "play" to "M7 4L20 12L7 20Z",
+            "pause" to "M8 5V19 M16 5V19",
+            "back" to "M4 5V10H9 M4.6 10a8.5 8.5 0 1 1 -1 4",
+            "forward" to "M20 5V10H15 M19.4 10a8.5 8.5 0 1 0 1 4",
             "bolt" to "M14 2L4 14H11L10 22L20 10H13Z"
         ).mapValues { requireNotNull(PathParser.createPathFromPathData(it.value)) }
     }

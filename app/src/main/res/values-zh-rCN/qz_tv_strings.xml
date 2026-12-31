@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV: player controls, lists, films and series. -->
+<resources>
+    <string name="qz_tv_lists">列表</string>
+    <string name="qz_tv_options">选项</string>
+    <string name="qz_tv_pause">暂停 / 继续</string>
+    <string name="qz_tv_resume">继续</string>
+    <string name="qz_tv_retry">重试</string>
+    <string name="qz_tv_live">直播</string>
+    <string name="qz_tv_go_live">回到直播</string>
+    <string name="qz_tv_favourites">收藏</string>
+    <string name="qz_tv_recent">最近</string>
+    <string name="qz_tv_links">我的链接</string>
+    <string name="qz_tv_fav_added">★ 已收藏 %1$s</string>
+    <string name="qz_tv_fav_removed">已取消收藏 %1$s</string>
+    <string name="qz_tv_section_live">电视</string>
+    <string name="qz_tv_section_films">电影</string>
+    <string name="qz_tv_section_series">剧集</string>
+    <string name="qz_tv_nothing">这里没有内容</string>
+    <string name="qz_tv_reconnecting">连接中断，正在重连…</string>
+    <string name="qz_tv_paused_live">已暂停。频道仍在录制，可从此处继续。</string>
+    <string name="qz_tv_paused_full">已暂停。没有更多录制空间。</string>
+    <string name="qz_tv_why_refused">服务器拒绝访问</string>
+    <string name="qz_tv_why_gone">该链接已失效</string>
+    <string name="qz_tv_why_format">播放器无法识别此格式</string>
+    <string name="qz_tv_why_decoder">车机无法解码此视频</string>
+    <string name="qz_tv_why_drm">加密频道（DRM），只能在其官方应用中观看</string>
+    <string name="qz_tv_why_network">无法连接到频道</string>
+    <string name="qz_tv_why_silent">频道没有画面</string>
+    <string name="qz_tv_auto">自动</string>
+    <string name="qz_tv_none">无</string>
+    <string name="qz_tv_opt_audio">音轨</string>
+    <string name="qz_tv_opt_subtitles">字幕</string>
+    <string name="qz_tv_opt_quality">画质</string>
+    <string name="qz_tv_opt_picture">画面</string>
+    <string name="qz_tv_opt_link">频道链接</string>
+    <string name="qz_tv_opt_speed">速度</string>
+    <string name="qz_tv_fit">完整</string>
+    <string name="qz_tv_zoom">裁剪填充</string>
+    <string name="qz_tv_stretch">拉伸</string>
+    <string name="qz_tv_open">打开</string>
+    <string name="qz_tv_url_help">输入列表（M3U、PLS、XSPF 或 JSON）、Xtream 账号或单个链接：.m3u8、.ts、.mpd、.mp4、rtsp、rtmp、YouTube…</string>
+</resources>

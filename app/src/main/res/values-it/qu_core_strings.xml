@@ -306,6 +306,7 @@
     <string name="qu_home_bar_toast_off">Schermo intero immersivo attivo</string>
     <string name="qu_home_exit">Esci</string>
     <string name="qu_home_transport_label">TRASPORTO WIRELESS E USB</string>
+    <string name="qu_set_transport_row">Trasporto wireless e USB</string>
     <string name="qu_home_mode_p2p">Wi-Fi Direct 5 GHz</string>
     <string name="qu_home_mode_p2p_sub">Link diretto rapido</string>
     <string name="qu_home_mode_hotspot">Hotspot auto</string>

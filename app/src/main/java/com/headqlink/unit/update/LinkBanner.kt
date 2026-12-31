@@ -69,7 +69,7 @@ object LinkBanner {
             return
         }
         val parent = content(activity) ?: return
-        if (parent.findViewWithTag<View>(TAG) != null) return
+        if (parent.findViewWithTag<View>(TAG) != null || MyAppsLaunch.isShown(activity)) return
 
         val sf = PanelScale.factor(activity)
         fun u(v: Float): Int = (v * sf).roundToInt()

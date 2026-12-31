@@ -308,6 +308,7 @@
     <string name="qu_home_bar_toast_off">已启用沉浸式全屏</string>
     <string name="qu_home_exit">退出</string>
     <string name="qu_home_transport_label">无线与 USB 传输方式</string>
+    <string name="qu_set_transport_row">无线与 USB 传输方式</string>
     <string name="qu_home_mode_p2p">5 GHz Wi-Fi Direct</string>
     <string name="qu_home_mode_p2p_sub">高速直连通道</string>
     <string name="qu_home_mode_hotspot">车机热点</string>

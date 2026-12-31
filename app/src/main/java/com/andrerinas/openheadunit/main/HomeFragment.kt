@@ -347,6 +347,30 @@ class HomeFragment : Fragment() {
             ).show()
         }
 
+        // «Mis apps» one touch away, next to the folder.
+        view.findViewById<MaterialButton>(R.id.home_files_button)?.let { files ->
+            val row = files.parent as? ViewGroup ?: return@let
+            val button = MaterialButton(requireContext()).apply {
+                text = "🧩"
+                textSize = 18f
+                contentDescription = getString(R.string.qg_apps)
+                setPadding(0, 0, 0, 0)
+                insetTop = 0
+                insetBottom = 0
+                minWidth = 0
+                minimumWidth = 0
+                backgroundTintList = files.backgroundTintList
+                strokeColor = files.strokeColor
+                strokeWidth = files.strokeWidth
+                cornerRadius = files.cornerRadius
+                setOnClickListener {
+                    com.headqlink.unit.guest.GuestDeskActivity.open(requireContext())
+                }
+            }
+            val place = ViewGroup.MarginLayoutParams(files.layoutParams as ViewGroup.MarginLayoutParams)
+            row.addView(button, row.indexOfChild(files), android.widget.LinearLayout.LayoutParams(place))
+        }
+
         view.findViewById<View>(R.id.home_files_button)?.setOnClickListener {
             com.headqlink.unit.files.CarReturnPillOverlay.showIfPermitted(
                 requireContext(),
@@ -747,6 +771,9 @@ class HomeFragment : Fragment() {
         // Back from Settings (where the car may have been linked or checked): show a pending update, if any.
         view?.let { bindVersionBadge(it) }
         view?.postDelayed({ showLinkBanner() }, 1_200L)
+        view?.postDelayed({
+            activity?.let { act -> if (isResumed) com.headqlink.unit.update.CarMessages.check(act, needPark = false) { isResumed } }
+        }, 1_800L)
         homeCustomizer?.also { hc ->
             val pendingEdit = com.headqlink.unit.look.HomeCustomizer.pendingEdit
             com.headqlink.unit.look.HomeCustomizer.pendingEdit = false
@@ -2458,6 +2485,7 @@ class HomeFragment : Fragment() {
     override fun onPause() {
         stopConnectingUi()
         activity?.let { com.headqlink.unit.update.LinkBanner.hide(it) }
+        activity?.let { com.headqlink.unit.update.CarMessages.hide(it) }
         activeDialog?.dismiss()
         activeDialog = null
         super.onPause()

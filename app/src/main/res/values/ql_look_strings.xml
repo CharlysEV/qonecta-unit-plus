@@ -49,6 +49,11 @@
     <string name="ql_bg_car_reset_failed">The car did not allow the wallpaper to be restored.</string>
     <string name="ql_bg_car_reset_yes">Restore</string>
     <string name="ql_bg_car_reset_no">Cancel</string>
+    <string name="ql_bg_ink">Lettering at the top</string>
+    <string name="ql_bg_ink_auto">Automatic</string>
+    <string name="ql_bg_ink_white">White</string>
+    <string name="ql_bg_ink_black">Black</string>
+    <string name="ql_bg_ink_hint">The name, BT · Wi-Fi · USB and the version. Automatic looks at the background and picks the one that reads better.</string>
     <string name="ql_bg_dim" formatted="true">Darken: %1$d %%</string>
     <string name="ql_bg_failed">Could not open that picture.</string>
     <string name="ql_bg_no_picker">The car has no file picker for pictures.</string>

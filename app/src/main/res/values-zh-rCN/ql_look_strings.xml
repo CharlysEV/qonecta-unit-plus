@@ -49,6 +49,11 @@
     <string name="ql_bg_car_reset_failed">车机不允许恢复壁纸。</string>
     <string name="ql_bg_car_reset_yes">恢复</string>
     <string name="ql_bg_car_reset_no">取消</string>
+    <string name="ql_bg_ink">顶部文字</string>
+    <string name="ql_bg_ink_auto">自动</string>
+    <string name="ql_bg_ink_white">白色</string>
+    <string name="ql_bg_ink_black">黑色</string>
+    <string name="ql_bg_ink_hint">应用名称、BT · Wi-Fi · USB 和版本号。选择“自动”时,会根据背景挑选更清晰的颜色。</string>
     <string name="ql_bg_dim" formatted="true">调暗:%1$d %%</string>
     <string name="ql_bg_failed">无法打开该图片。</string>
     <string name="ql_bg_no_picker">车机没有图片文件选择器。</string>

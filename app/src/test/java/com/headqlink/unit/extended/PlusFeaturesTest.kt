@@ -266,7 +266,7 @@ class PlusFeaturesTest {
         val haSrc = locateAppFile("src/main/java/com/headqlink/unit/extended/plus/PlusHomeAssistantView.kt").readText()
         assertTrue(haSrc.contains("w.destroy()"))
 
-        val tvSrc = locateAppFile("src/main/java/com/headqlink/unit/extended/plus/PlusTvView.kt").readText()
+        val tvSrc = locateAppFile("src/main/java/com/headqlink/unit/extended/plus/tv/TvEngine.kt").readText()
         assertTrue(tvSrc.contains("p.release()"))
 
         val tvLayoutXml = locateAppFile("src/main/res/layout/qu_plus_tv_player.xml").readText()

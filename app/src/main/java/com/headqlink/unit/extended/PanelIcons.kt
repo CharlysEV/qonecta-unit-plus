@@ -43,10 +43,12 @@ object PanelIcons {
     /** Split view share (#163): "share50" ... "share30", one per step of SplitShare, drawn with those proportions. */
     const val ID_SHARE_PREFIX = "share"
     const val ID_COLLAPSE = "collapse"
+    /** «Mis apps». */
+    const val ID_APPS = "apps"
 
     val ALL_IDS: List<String> = listOf(
         ID_AA, ID_CAR, ID_RADIO, ID_TV, ID_WEB, ID_GAMES, ID_KARAOKE, ID_GUIDE, ID_HOME,
-        ID_SPLIT, ID_SWAP, ID_SETTINGS, ID_EXIT, ID_EXPAND, ID_COLLAPSE,
+        ID_SPLIT, ID_SWAP, ID_SETTINGS, ID_EXIT, ID_EXPAND, ID_COLLAPSE, ID_APPS,
     ) + SplitShare.STEPS.map(::shareId)
 
     /** Every split-share icon: one per step of [SplitShare.STEPS]. */
@@ -83,6 +85,7 @@ object PanelIcons {
             ID_GUIDE -> intArrayOf(0xFF34D399.toInt(), 0xFF047857.toInt())
             ID_HOME -> intArrayOf(0xFF29B6F6.toInt(), 0xFF0369A1.toInt())
             ID_SPLIT -> intArrayOf(0xFF14B8A6.toInt(), 0xFF0369A1.toInt())
+            ID_APPS -> intArrayOf(0xFF8B5CF6.toInt(), 0xFF4338CA.toInt())
             ID_SWAP -> intArrayOf(0xFF38BDF8.toInt(), 0xFF1D4ED8.toInt())
             ID_EXIT -> intArrayOf(0xFFFB7185.toInt(), 0xFFBE123C.toInt())
             ID_EXPAND, ID_COLLAPSE -> if (darkSurface) {
@@ -322,6 +325,7 @@ object PanelIcons {
                 ID_GUIDE -> drawGuide(cv, u, shadow)
                 ID_HOME -> drawHome(cv, u, shadow)
                 ID_SPLIT -> drawSplit(cv, u, shadow)
+                ID_APPS -> drawApps(cv, u, shadow)
                 ID_SWAP -> drawSwap(cv, u, shadow)
                 in SHARE_IDS -> drawShare(cv, u, shadow, sharePct(id) ?: SplitShare.EVEN)
                 ID_EXIT -> drawExit(cv, u, shadow)
@@ -649,6 +653,17 @@ object PanelIcons {
             cv.drawCircle(x, y, 4.4f * u, glyphPaint)
             fill(0xFFFFFFFF.toInt(), false)
             cv.drawCircle(x, y, 1.8f * u, glyphPaint)
+        }
+
+        /** Four tiles, the last one still to come. */
+        private fun drawApps(cv: Canvas, u: Float, shadow: Boolean) {
+            for (i in 0 until 4) {
+                val x = if (i % 2 == 0) -26f else 4f
+                val y = if (i < 2) -26f else 4f
+                tmp.set(x * u, y * u, (x + 22f) * u, (y + 22f) * u)
+                if (i == 3) stroke(0xF0FFFFFF.toInt(), 3.8f * u, shadow) else fill(0xFFFFFFFF.toInt(), shadow)
+                cv.drawRoundRect(tmp, 6f * u, 6f * u, glyphPaint)
+            }
         }
 
         private fun drawSplit(cv: Canvas, u: Float, shadow: Boolean) {

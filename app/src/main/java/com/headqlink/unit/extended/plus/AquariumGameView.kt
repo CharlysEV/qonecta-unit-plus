@@ -1,432 +1,330 @@
 package com.headqlink.unit.extended.plus
 
-import com.andrerinas.openheadunit.R
 import android.content.Context
-import com.headqlink.unit.extended.coerceInSafe
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.MotionEvent
 import android.view.View
+import com.andrerinas.openheadunit.R
+import com.headqlink.unit.extended.plus.AquariumLife.Kind
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Acuario interactivo portado de Qonecta+ (`AquariumView.java`) para **Qonecta Unit+ › Juegos**:
- * - Peces de 6 especies nadando libremente, rayos de luz, algas mecidas y burbujas ascendentes.
- * - Tocar el agua suelta escamas de comida (los peces acuden a comer); tocar un pez lo asusta;
- *   [addExtraFish] añade más peces (hasta 14).
- * - Se pausa al instante con [setActive](false) para consumir 0% CPU fuera de la pestaña Juegos.
+ * The aquarium of **Qonecta Unit+ › Games**. Who the fish are and what they do is in [AquariumLife]; what is painted once, in [AquariumArt].
+ * Here it is put together and moved: tap the water to feed them, tap a fish to startle it, rest a finger on the glass and the bold ones come.
+ * It stops at once with [setActive] (false), so it costs nothing out of sight.
  */
 class AquariumGameView(context: Context) : View(context) {
 
-    private data class Fish(
-        var x: Float,
-        var y: Float,
-        var vx: Float,
-        var vy: Float,
-        var tx: Float,
-        var ty: Float,
-        val size: Float,
-        val phase: Float,
-        val kind: Int,
-        var dir: Float = 1f,
-        val speed: Float,
-        var wanderUntilMs: Long = 0L,
-        var scaredUntilMs: Long = 0L,
-    )
+    private class Bubble(var x: Float, var y: Float, val r: Float, val speed: Float, val phase: Float)
+    private class Plant(val x: Float, val y: Float, val tall: Float, val wide: Float, val phase: Float, val dark: Int, val light: Int, val near: Boolean)
 
-    private data class Food(var x: Float, var y: Float, val drift: Float)
-    private data class Bubble(var x: Float, var y: Float, val r: Float, val speed: Float, val phase: Float)
+    private val life = AquariumLife()
+    private val rnd = Random(System.nanoTime())
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val box = RectF()
+    private val matrixA = Matrix()
 
-    private val fish = ArrayList<Fish>()
-    private val food = ArrayList<Food>()
+    private var reef: Bitmap? = null
+    private var sprites = HashMap<Kind, Bitmap>()
+    private var sideFins = HashMap<Kind, Bitmap>()
+    private val net by lazy { BitmapShader(AquariumArt.caustics(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
+    private val ray by lazy { AquariumArt.ray() }
+    private val bubbleArt by lazy { AquariumArt.bubble() }
+    private val shade by lazy { AquariumArt.spot(0x66041020) }
+    private val mote by lazy { AquariumArt.spot(0x99E8FBFF.toInt(), 24) }
+    private val leaves = HashMap<Int, Bitmap>()
+    private val leafMesh = FloatArray((LEAF + 1) * 4)
+    private val armNear by lazy { AquariumArt.leaf(0xFF9A4C7A.toInt(), 0xFFF0A6C8.toInt(), 40, 160, 0xFFFFE6F1.toInt()) }
+    private val armFar by lazy { AquariumArt.leaf(0xFF6E3458.toInt(), 0xFFC97AA3.toInt(), 40, 160, 0xFFF2C6DC.toInt()) }
+    private var vignette: Shader? = null
     private val bubbles = ArrayList<Bubble>()
-    private val rnd = Random(System.currentTimeMillis())
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
-    private val oval = RectF()
-    private var waterShader: LinearGradient? = null
-    private var sandShader: LinearGradient? = null
-    private var weedX = FloatArray(0)
-    private var weedH = FloatArray(0)
-    private var weedPhase = FloatArray(0)
-    private var pebbles = FloatArray(0)
+    private var plants = emptyList<Plant>()
+    private var motes = FloatArray(0)
+    private var arms = emptyList<FloatArray>()
+    private val mesh = FloatArray((COLS + 1) * (ROWS + 1) * 2)
+    private val order = ArrayList<AquariumLife.Fish>()
 
     private var active = false
-    private var lastFrameMs = 0L
-    private var nextBubbleMs = 0L
-    private var elapsedSec = 0f
+    private var last = 0L
+    private var nextBubble = 0f
+    private var downAt = 0L
+    private var held = false
 
     var onStatusChanged: ((String) -> Unit)? = null
 
     fun setActive(on: Boolean) {
         active = on
-        if (on) {
-            lastFrameMs = System.currentTimeMillis()
-            postInvalidateOnAnimation()
-        }
+        if (on) { last = System.nanoTime(); postInvalidateOnAnimation() } else life.hold(0f, 0f, false)
     }
 
     fun addExtraFish() {
-        if (fish.size < MAX_FISH && width > 0 && height > 0) {
-            spawnFish()
-            notifyStatus()
-        }
+        if (life.fish.size < MAX_FISH && width > 0 && height > 0) { life.add(); status(); invalidate() }
     }
 
     fun resetTank() {
-        fish.clear()
-        food.clear()
-        bubbles.clear()
-        if (width > 0 && height > 0) {
-            repeat(START_FISH) { spawnFish() }
-        }
-        notifyStatus()
-        invalidate()
+        life.clear(); bubbles.clear()
+        if (width > 0 && height > 0) repeat(START_FISH) { life.add() }
+        status(); invalidate()
     }
 
-    private fun notifyStatus() {
-        onStatusChanged?.invoke(context.getString(R.string.qz_aq_status, fish.size.toString()))
-    }
+    private fun status() { onStatusChanged?.invoke(context.getString(R.string.qz_aq_status, life.fish.size.toString())) }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         if (w <= 0 || h <= 0) return
-        waterShader = LinearGradient(
-            0f, 0f, 0f, h.toFloat(),
-            intArrayOf(0xFF1988B4.toInt(), 0xFF0E5280.toInt(), 0xFF062542.toInt()),
-            floatArrayOf(0f, 0.56f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        sandShader = LinearGradient(
-            0f, h * 0.84f, 0f, h.toFloat(),
-            0xFFD9B878.toInt(), 0xFF9F7E46.toInt(), Shader.TileMode.CLAMP,
-        )
-        val r = Random(w * 31L + h)
-        val n = max(6, w / 220)
-        weedX = FloatArray(n) { (it + 0.2f + r.nextFloat() * 0.6f) * w / n }
-        weedH = FloatArray(n) { h * (0.20f + r.nextFloat() * 0.28f) }
-        weedPhase = FloatArray(n) { r.nextFloat() * (2f * PI.toFloat()) }
-        val pCount = max(10, w / 85)
-        pebbles = FloatArray(pCount * 3)
-        for (i in 0 until pCount) {
-            val px = r.nextFloat() * w
-            val top = sandTop(px, h.toFloat())
-            pebbles[i * 3] = px
-            pebbles[i * 3 + 1] = top + 10f + r.nextFloat() * max(10f, h - top - 16f)
-            pebbles[i * 3 + 2] = 4f + r.nextFloat() * 7f
+        life.size(w.toFloat(), h.toFloat())
+        val u = life.unit
+        reef = AquariumArt.reef(w, h, life)
+        sprites.clear(); sideFins.clear()
+        vignette = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(0x33FFFFFF, 0, 0, 0x59020A16), floatArrayOf(0f, 0.04f, 0.70f, 1f), Shader.TileMode.CLAMP)
+
+        val r = Random(29)
+        fun tuft(cx: Float, n: Int, tall: Float, dark: Int, light: Int, near: Boolean) = List(n) {
+            val x = w * cx + (r.nextFloat() - 0.5f) * u * 0.11f
+            Plant(x, if (near) h * 1.02f else life.sand(x) + h * (0.01f + r.nextFloat() * 0.03f), h * tall * (0.55f + r.nextFloat() * 0.55f), u * (0.007f + r.nextFloat() * 0.006f) * if (near) 1.7f else 1f, r.nextFloat() * 6.28f, dark, light, near)
         }
-        if (fish.isEmpty()) {
-            repeat(START_FISH) { spawnFish() }
-            notifyStatus()
-        }
+        plants = tuft(0.035f, 9, 0.50f, 0xFF0C5B3F.toInt(), 0xFF4FC27A.toInt(), false) + tuft(0.33f, 6, 0.26f, 0xFF6B1F3A.toInt(), 0xFFE0637F.toInt(), false) +
+            tuft(0.42f, 7, 0.36f, 0xFF16663A.toInt(), 0xFF8ED65A.toInt(), false) + tuft(0.985f, 8, 0.56f, 0xFF0C5B3F.toInt(), 0xFF46B98A.toInt(), false) +
+            tuft(0.0f, 4, 0.34f, 0xFF04261F.toInt(), 0xFF0E5A45.toInt(), true) + tuft(1.0f, 3, 0.26f, 0xFF04261F.toInt(), 0xFF0E5A45.toInt(), true)
+        // The anemone: a cushion of arms, in rows.
+        arms = List(46) { val t = r.nextFloat() * 2f - 1f; floatArrayOf(t, r.nextFloat(), r.nextFloat() * 6.28f, 0.75f + r.nextFloat() * 0.45f) }.sortedBy { it[1] }
+        motes = FloatArray(44 * 4) { r.nextFloat() }
+        bubbles.clear()
+        if (life.fish.isEmpty()) { repeat(START_FISH) { life.add() }; status() }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        active = false
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_DOWN) {
-            val tx = event.x
-            val ty = event.y
-            val now = System.currentTimeMillis()
-            var scaredAny = false
-            for (f in fish) {
-                if (hypot(f.x - tx, f.y - ty) < f.size * 1.45f) {
-                    f.scaredUntilMs = now + 1_300L
-                    val dx = f.x - tx
-                    val dy = f.y - ty
-                    val d = max(1f, hypot(dx, dy))
-                    f.vx = (dx / d) * f.speed * 2.5f
-                    f.vy = (dy / d) * f.speed * 2.0f
-                    scaredAny = true
-                }
-            }
-            if (!scaredAny) {
-                repeat(FOOD_PER_TAP) {
-                    if (food.size >= MAX_FOOD) food.removeAt(0)
-                    food.add(
-                        Food(
-                            x = (tx + (rnd.nextFloat() - 0.5f) * 44f).coerceIn(24f, max(25f, width - 24f)),
-                            y = (ty + (rnd.nextFloat() - 0.5f) * 24f).coerceIn(20f, max(21f, height * 0.80f)),
-                            drift = (rnd.nextFloat() - 0.5f) * 18f,
-                        ),
-                    )
-                }
-            }
-            invalidate()
-            return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downAt = event.eventTime; held = false; life.tap(event.x, event.y); parent?.requestDisallowInterceptTouchEvent(false) }
+            MotionEvent.ACTION_MOVE -> if (event.eventTime - downAt > HOLD_MS) { held = true; life.hold(event.x, event.y, true) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { held = false; downAt = 0L; life.hold(0f, 0f, false) }
         }
-        return super.onTouchEvent(event)
+        touchX = event.x; touchY = event.y
+        invalidate()
+        return true
     }
+    private var touchX = 0f
+    private var touchY = 0f
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-
-        val now = System.currentTimeMillis()
-        val dt = if (lastFrameMs > 0L) ((now - lastFrameMs) / 1000f).coerceIn(0.004f, 0.05f) else 0.016f
-        lastFrameMs = now
+        val w = width.toFloat(); val h = height.toFloat()
+        val back = reef ?: return
+        val now = System.nanoTime()
+        val dt = if (last > 0L) ((now - last) / 1e9f).coerceIn(0.002f, 0.05f) else 0.016f
+        last = now
         if (active) {
-            elapsedSec += dt
-            stepSimulation(dt, now, w, h)
+            if (downAt > 0L && !held && android.os.SystemClock.uptimeMillis() - downAt > HOLD_MS) { held = true; life.hold(touchX, touchY, true) }
+            life.step(dt); blow(dt, w, h)
         }
+        val t = life.time; val u = life.unit
 
-        // 1. Agua degradada
-        paint.shader = waterShader
-        paint.style = Paint.Style.FILL
-        canvas.drawRect(0f, 0f, w, h, paint)
-        paint.shader = null
+        paint.alpha = 255
+        canvas.drawBitmap(back, 0f, 0f, paint)
+        rays(canvas, w, h, t)
+        light(canvas, u, t)
+        for (p in plants) if (!p.near) plant(canvas, p, t)
 
-        // 2. Rayos de sol suaves desde la superficie
-        paint.color = 0x16E8FAFF
-        for (i in 0..3) {
-            val bx = w * (0.14f + i * 0.24f) + sin(elapsedSec * 0.45f + i).toFloat() * 18f
-            path.rewind()
-            path.moveTo(bx - w * 0.04f, 0f)
-            path.lineTo(bx + w * 0.04f, 0f)
-            path.lineTo(bx + w * 0.11f, h * 0.88f)
-            path.lineTo(bx - w * 0.01f, h * 0.88f)
-            path.close()
-            canvas.drawPath(path, paint)
+        order.clear(); order.addAll(life.fish); order.sortBy { it.near }
+        for (f in order) shadow(canvas, f, h)
+        var anemone = false
+        for (f in order) {
+            // Half of the arms, in front of those that are farther back: the clownfish is among them.
+            if (!anemone && f.near > 0.5f) { anemone(canvas, u, t); anemone = true }
+            fish(canvas, f)
         }
+        if (!anemone) anemone(canvas, u, t)
 
-        // 3. Algas mecidas
-        for (i in weedX.indices) {
-            drawWeed(canvas, weedX[i], sandTop(weedX[i], h), weedH[i], weedPhase[i])
+        for (p in life.food) {
+            val s = u * 0.0042f * (0.8f + p.near * 0.5f)
+            canvas.save(); canvas.translate(p.x, p.y); canvas.rotate(p.seed * 57f + sin(p.age * 3f + p.seed) * 40f)
+            canvas.scale(1f, 0.45f + 0.5f * kotlin.math.abs(cos(p.age * 2.4f + p.seed)))
+            paint.color = 0xFF9C4A16.toInt(); canvas.drawCircle(0f, s * 0.25f, s, paint)
+            paint.color = 0xFFFFB347.toInt(); canvas.drawCircle(0f, 0f, s * 0.92f, paint)
+            canvas.restore()
         }
+        paint.alpha = 255
+        for (b in bubbles) { box.set(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r); canvas.drawBitmap(bubbleArt, null, box, paint) }
+        dust(canvas, w, h, u, t)
+        for (p in plants) if (p.near) plant(canvas, p, t)
+        paint.shader = vignette; paint.alpha = 255
+        canvas.drawRect(0f, 0f, w, h, paint); paint.shader = null
 
-        // 4. Fondo de arena + piedritas
-        path.rewind()
-        path.moveTo(0f, h)
-        val segs = 24
-        for (i in 0..segs) {
-            val sx = w * i / segs
-            path.lineTo(sx, sandTop(sx, h))
-        }
-        path.lineTo(w, h)
-        path.close()
-        paint.shader = sandShader
-        paint.style = Paint.Style.FILL
-        canvas.drawPath(path, paint)
-        paint.shader = null
-
-        paint.color = 0x554E3A1C
-        var pi = 0
-        while (pi + 2 < pebbles.size) {
-            canvas.drawCircle(pebbles[pi], pebbles[pi + 1], pebbles[pi + 2], paint)
-            pi += 3
-        }
-
-        // 5. Escamas de comida
-        paint.color = 0xFFFFD166.toInt()
-        for (fl in food) {
-            canvas.drawCircle(fl.x, fl.y, 4.5f, paint)
-        }
-
-        // 6. Burbujas
-        for (b in bubbles) {
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2f
-            paint.color = 0x88CCF4FF.toInt()
-            canvas.drawCircle(b.x, b.y, b.r, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = 0x99FFFFFF.toInt()
-            canvas.drawCircle(b.x - b.r * 0.3f, b.y - b.r * 0.3f, max(1.5f, b.r * 0.25f), paint)
-        }
-
-        // 7. Peces
-        for (f in fish) drawFish(canvas, f)
-
-        if (active) {
-            postInvalidateOnAnimation()
-        }
+        if (active) postInvalidateOnAnimation()
     }
 
-    private fun stepSimulation(dt: Float, now: Long, w: Float, h: Float) {
-        val maxY = h * 0.80f
-        // Burbujas
-        if (now >= nextBubbleMs && bubbles.size < 22) {
-            nextBubbleMs = now + 350L + rnd.nextLong(650L)
-            bubbles.add(
-                Bubble(
-                    x = w * (0.08f + rnd.nextFloat() * 0.84f),
-                    y = h * 0.86f,
-                    r = 4f + rnd.nextFloat() * 8f,
-                    speed = 38f + rnd.nextFloat() * 48f,
-                    phase = rnd.nextFloat() * 6.28f,
-                ),
-            )
-        }
-        val bit = bubbles.iterator()
-        while (bit.hasNext()) {
-            val b = bit.next()
-            b.y -= b.speed * dt
-            b.x += sin(elapsedSec * 2.5f + b.phase).toFloat() * 14f * dt
-            if (b.y < -b.r * 2f) bit.remove()
-        }
-
-        // Comida hundiéndose suave
-        val fit = food.iterator()
-        while (fit.hasNext()) {
-            val fl = fit.next()
-            fl.y += 28f * dt
-            fl.x = (fl.x + fl.drift * dt).coerceInSafe(20f, w - 20f)
-            if (fl.y > h * 0.85f) fit.remove()
-        }
-
-        // Peces
-        for (f in fish) {
-            val scared = now < f.scaredUntilMs
-            if (!scared) {
-                val nearestFood = food.minByOrNull { hypot(it.x - f.x, it.y - f.y) }
-                if (nearestFood != null) {
-                    f.tx = nearestFood.x
-                    f.ty = nearestFood.y
-                    if (hypot(nearestFood.x - f.x, nearestFood.y - f.y) < f.size * 0.55f) {
-                        food.remove(nearestFood)
-                    }
-                } else if (now > f.wanderUntilMs || hypot(f.tx - f.x, f.ty - f.y) < 35f) {
-                    f.tx = w * (0.10f + rnd.nextFloat() * 0.80f)
-                    f.ty = h * (0.14f + rnd.nextFloat() * 0.62f)
-                    f.wanderUntilMs = now + 2_200L + rnd.nextLong(3_200L)
-                }
-                val dx = f.tx - f.x
-                val dy = f.ty - f.y
-                val d = max(1f, hypot(dx, dy))
-                val targetSpeed = if (nearestFood != null) f.speed * 1.55f else f.speed
-                val desiredVx = (dx / d) * targetSpeed
-                val desiredVy = (dy / d) * targetSpeed
-                f.vx += (desiredVx - f.vx) * min(1f, dt * 3.2f)
-                f.vy += (desiredVy - f.vy) * min(1f, dt * 3.2f)
-            } else {
-                f.vx *= (1f - dt * 1.2f)
-                f.vy *= (1f - dt * 1.2f)
+    /** From the cave and from the small rock, in strings, as they come out of a real one. */
+    private fun blow(dt: Float, w: Float, h: Float) {
+        nextBubble -= dt
+        if (nextBubble <= 0f && bubbles.size < 46) {
+            val from = if (rnd.nextFloat() < 0.6f) life.caveX + life.unit * 0.05f else w * 0.48f
+            repeat(1 + rnd.nextInt(3)) {
+                bubbles.add(Bubble(from + (rnd.nextFloat() - 0.5f) * life.unit * 0.02f, life.sand(from) - h * 0.02f + it * life.unit * 0.02f, life.unit * (0.004f + rnd.nextFloat() * rnd.nextFloat() * 0.013f), h * (0.10f + rnd.nextFloat() * 0.05f), rnd.nextFloat() * 6.28f))
             }
+            nextBubble = if (rnd.nextFloat() < 0.7f) 0.12f + rnd.nextFloat() * 0.3f else 1.6f + rnd.nextFloat() * 2.6f
+        }
+        val i = bubbles.iterator()
+        while (i.hasNext()) {
+            val b = i.next()
+            b.y -= (b.speed + b.r * 5f) * dt
+            b.x += sin(life.time * 3.4f + b.phase) * b.r * 1.6f * dt
+            if (b.y < b.r) i.remove()
+        }
+    }
 
-            f.x += f.vx * dt
-            f.y += f.vy * dt
+    private fun rays(c: Canvas, w: Float, h: Float, t: Float) {
+        for (i in 0..5) {
+            val x = w * (0.02f + i * 0.17f) + sin(t * 0.13f + i * 1.9f) * w * 0.035f
+            val wide = w * (0.07f + 0.035f * sin(t * 0.21f + i * 2.3f))
+            glow.alpha = (58 + 42 * sin(t * 0.37f + i * 1.3f)).toInt()
+            c.save(); c.translate(x, -h * 0.03f); c.rotate(-13f + i * 1.6f)
+            box.set(-wide / 2f, 0f, wide / 2f, h * 1.02f)
+            c.drawBitmap(ray, null, box, glow); c.restore()
+        }
+    }
 
-            val margin = f.size * 0.9f
-            if (f.x < margin) { f.x = margin; f.vx = abs(f.vx) }
-            if (f.x > w - margin) { f.x = w - margin; f.vx = -abs(f.vx) }
-            if (f.y < margin) { f.y = margin; f.vy = abs(f.vy) }
-            if (f.y > maxY) { f.y = maxY; f.vy = -abs(f.vy) }
+    /** Two nets of light crossing over the sand and the rocks. */
+    private fun light(c: Canvas, u: Float, t: Float) {
+        glow.shader = net
+        for (k in 0..1) {
+            val s = u / 900f * (1.15f + k * 0.5f)
+            matrixA.setScale(s * 1.7f, s * 0.62f)
+            matrixA.postTranslate((if (k == 0) t * 14f else -t * 11f) * u / 900f, sin(t * 0.4f + k * 2f) * u * 0.012f)
+            net.setLocalMatrix(matrixA)
+            glow.alpha = if (k == 0) 62 else 46
+            c.drawRect(0f, height * 0.884f, width.toFloat(), height.toFloat(), glow)
+        }
+        glow.shader = null
+    }
 
-            if (abs(f.vx) > 8f) {
-                f.dir = if (f.vx >= 0f) 1f else -1f
+    /** The leaves of a plant and the arms of the anemone are one picture each, bent on a net: a curve costs nothing that way. */
+    private fun bend(c: Canvas, art: Bitmap, x: Float, y: Float, tall: Float, wide: Float, lean: (Float) -> Float) {
+        var i = 0
+        for (r in 0..LEAF) {
+            val up = 1f - r.toFloat() / LEAF
+            val cx = x + lean(up); val cy = y - tall * up
+            // Across the leaf, not just sideways: it does not get thinner as it bends.
+            val slope = (lean(up + 0.02f) - lean(up - 0.02f)) / (tall * 0.04f)
+            val n = 1f / kotlin.math.sqrt(1f + slope * slope)
+            leafMesh[i++] = cx - wide * n; leafMesh[i++] = cy - wide * slope * n
+            leafMesh[i++] = cx + wide * n; leafMesh[i++] = cy + wide * slope * n
+        }
+        c.drawBitmapMesh(art, 1, LEAF, leafMesh, 0, null, 0, paint)
+    }
+
+    private fun plant(c: Canvas, p: Plant, t: Float) {
+        val art = leaves.getOrPut(p.dark) { AquariumArt.leaf(p.dark, p.light, 48, 512) }
+        val sway = p.tall * (0.10f * sin(t * 0.8f + p.phase) + 0.05f * sin(t * 1.7f + p.phase * 2f)); val set = p.tall * 0.12f * sin(p.phase * 3f)
+        bend(c, art, p.x, p.y, p.tall, p.wide * 1.25f) { up -> (sway + set) * up * up + p.wide * 1.2f * up * sin(up * 5f + p.phase - t * 1.3f) }
+    }
+
+    private fun anemone(c: Canvas, u: Float, t: Float) {
+        val y = life.anemoneY - u * 0.012f
+        for (a in arms) {
+            val long = u * 0.074f * a[3] * (1.12f - 0.40f * a[0] * a[0])
+            val lean = long * (a[0] * 0.62f + 0.20f * sin(t * 1.1f + a[2]) + 0.09f * sin(t * 2.3f + a[2] * 2f))
+            bend(c, if (a[1] > 0.5f) armNear else armFar, life.anemoneX + a[0] * u * 0.062f, y + a[1] * u * 0.022f, long, u * 0.0085f) { up -> lean * up * up }
+        }
+    }
+
+    private fun shadow(c: Canvas, f: AquariumLife.Fish, h: Float) {
+        val floor = life.sand(f.x) + h * (0.02f + 0.07f * f.near)
+        val up = ((floor - f.y) / (h * 0.5f)).coerceIn(0f, 1f)
+        val s = f.size * (0.7f + 0.5f * up) * (0.35f + 0.65f * kotlin.math.abs(cos(f.yaw)))
+        paint.alpha = (150 * (1f - up)).toInt()
+        if (paint.alpha > 6) { box.set(f.x - s, floor - s * 0.14f, f.x + s, floor + s * 0.14f); c.drawBitmap(shade, null, box, paint) }
+        paint.alpha = 255
+    }
+
+    /**
+     * The picture of the fish on a net of [COLS] columns that is bent as a fish is: the wave runs down the body and grows towards the tail,
+     * and as it is seen from the side, what comes and goes is depth. That is also how it turns: around, not flipping like a card.
+     */
+    private fun fish(c: Canvas, f: AquariumLife.Fish) {
+        val depth = 0.78f + 0.34f * f.near
+        val long = f.size * 1.9f * depth
+        val art = sprites.getOrPut(f.kind) { AquariumArt.fish(f.kind, AquariumArt.spriteWidth(life.unit * 0.062f * f.kind.scale * 1.14f * 1.12f)) }
+        val tall = long * AquariumArt.SPRITE_RATIO
+        val cosY = cos(f.yaw); val sinY = sin(f.yaw)
+        val amp = long * (0.018f + 0.075f * f.effort)
+        var i = 0
+        var finX = 0f; var finLat = 0f
+        for (r in 0..ROWS) {
+            for (k in 0..COLS) {
+                val a = k.toFloat() / COLS                   // 0 at the tail, 1 at the snout
+                val back = 1f - a
+                val lat = amp * (0.12f + back * back * 1.25f) * sin(f.beat - back * 4.2f) + f.bend * long * 0.42f * (back - 0.35f) * (back - 0.35f)
+                val along = (a - 0.56f) * long * (1f - 0.10f * f.effort * back)
+                val x = along * cosY - lat * sinY
+                val z = along * sinY + lat * cosY
+                val persp = 1f + z / (long * 3.4f)
+                // Never as thin as paper when it looks at you.
+                val thick = (a - 0.56f) * long * 0.16f * sinY * sinY
+                mesh[i++] = x * persp + thick
+                mesh[i++] = (r.toFloat() / ROWS - 0.5f) * tall * persp
+                if (r == 0 && k == FIN_COL) { finX = x * persp; finLat = persp }
             }
         }
-    }
-
-    private fun drawWeed(cv: Canvas, baseX: Float, baseY: Float, h: Float, phase: Float) {
-        val sway = sin(elapsedSec * 1.3f + phase).toFloat() * 18f
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = 9f
-        paint.color = 0xAA17855E.toInt()
-        path.rewind()
-        path.moveTo(baseX, baseY + 8f)
-        path.cubicTo(
-            baseX - sway * 0.5f, baseY - h * 0.35f,
-            baseX + sway, baseY - h * 0.72f,
-            baseX + sway * 0.6f, baseY - h,
-        )
-        cv.drawPath(path, paint)
-    }
-
-    private fun drawFish(cv: Canvas, f: Fish) {
-        val pal = KINDS[f.kind % KINDS.size]
-        val s = f.size
-        val wag = sin(elapsedSec * 8f + f.phase).toFloat() * s * 0.14f
-
-        cv.save()
-        cv.translate(f.x, f.y)
-        cv.scale(f.dir, 1f)
-
-        // Cola
-        paint.style = Paint.Style.FILL
-        paint.color = pal[1]
-        path.rewind()
-        path.moveTo(-s * 0.45f, 0f)
-        path.lineTo(-s * 1.05f, -s * 0.42f + wag)
-        path.lineTo(-s * 0.88f, wag * 0.5f)
-        path.lineTo(-s * 1.05f, s * 0.42f + wag)
-        path.close()
-        cv.drawPath(path, paint)
-
-        // Aleta dorsal
-        path.rewind()
-        path.moveTo(-s * 0.25f, -s * 0.32f)
-        path.quadTo(0f, -s * 0.68f, s * 0.25f, -s * 0.28f)
-        path.close()
-        cv.drawPath(path, paint)
-
-        // Cuerpo ovalado
-        paint.color = pal[0]
-        oval.set(-s * 0.62f, -s * 0.38f, s * 0.62f, s * 0.38f)
-        cv.drawOval(oval, paint)
-
-        // Rayas opcionales (payaso / cebra)
-        if (pal[2] != 0) {
-            paint.color = pal[2]
-            cv.drawRect(-s * 0.15f, -s * 0.35f, -s * 0.02f, s * 0.35f, paint)
-            cv.drawRect(s * 0.14f, -s * 0.31f, s * 0.25f, s * 0.31f, paint)
+        c.save()
+        c.translate(f.x, f.y)
+        c.rotate(Math.toDegrees(f.pitch.toDouble()).toFloat() * if (cosY >= 0f) 1f else -1f)
+        if (f.mouth > 0f) c.scale(1f + 0.03f * sin(f.mouth * PI.toFloat()), 1f)
+        paint.alpha = 255
+        c.drawBitmapMesh(art, COLS, ROWS, mesh, 0, null, 0, paint)
+        // The fin of the side brakes and steers: it opens more when it goes slowly.
+        if (kotlin.math.abs(cosY) > 0.25f) {
+            val fin = sideFins.getOrPut(f.kind) { AquariumArt.sideFin(f.kind, max(48, art.width / 3)) }
+            val size = long * 0.19f
+            c.translate(finX, tall * 0.075f)
+            c.scale(cosY * (0.62f + 0.34f * sin(f.beat * 0.55f)), finLat)
+            c.rotate(-24f + 20f * sin(f.beat * 0.55f + 1f) - 14f * (1f - f.effort))
+            box.set(-size, -size * 0.5f, 0f, size * 0.5f)
+            c.drawBitmap(fin, null, box, paint)
         }
-
-        // Ojo
-        paint.color = 0xFFFFFFFF.toInt()
-        cv.drawCircle(s * 0.34f, -s * 0.08f, s * 0.11f, paint)
-        paint.color = 0xFF0A0E14.toInt()
-        cv.drawCircle(s * 0.37f, -s * 0.08f, s * 0.055f, paint)
-
-        cv.restore()
+        c.restore()
     }
 
-    private fun spawnFish() {
-        val baseSize = (min(width, height) * 0.068f).coerceIn(28f, 64f)
-        fish.add(
-            Fish(
-                x = width * (0.15f + rnd.nextFloat() * 0.70f),
-                y = height * (0.18f + rnd.nextFloat() * 0.55f),
-                vx = (rnd.nextFloat() - 0.5f) * 80f,
-                vy = (rnd.nextFloat() - 0.5f) * 30f,
-                tx = width * 0.5f,
-                ty = height * 0.45f,
-                size = baseSize * (0.82f + rnd.nextFloat() * 0.38f),
-                phase = rnd.nextFloat() * 6.28f,
-                kind = fish.size % KINDS.size,
-                speed = 70f + rnd.nextFloat() * 65f,
-            ),
-        )
+    private fun dust(c: Canvas, w: Float, h: Float, u: Float, t: Float) {
+        var i = 0
+        while (i + 3 < motes.size) {
+            val z = motes[i + 2]
+            val x = ((motes[i] + t * (0.002f + 0.004f * z) + 0.01f * sin(t * 0.3f + i)) % 1f) * w
+            val y = ((motes[i + 1] + t * 0.0025f * (z - 0.3f) + 1f) % 1f) * h * 0.9f
+            val s = u * (0.0016f + 0.0036f * z)
+            paint.alpha = (70 + 80 * motes[i + 3] * (0.6f + 0.4f * sin(t * 0.8f + i))).toInt().coerceIn(0, 255)
+            box.set(x - s, y - s, x + s, y + s); c.drawBitmap(mote, null, box, paint)
+            i += 4
+        }
+        paint.alpha = 255
     }
-
-    private fun sandTop(x: Float, h: Float): Float =
-        h * 0.87f + sin(x * 0.008f).toFloat() * 14f
 
     companion object {
-        private const val START_FISH = 7
-        private const val MAX_FISH = 14
-        private const val FOOD_PER_TAP = 5
-        private const val MAX_FOOD = 36
-
-        private val KINDS = arrayOf(
-            intArrayOf(0xFFFF7A1A.toInt(), 0xFFFF9A45.toInt(), 0xFFFFFFFF.toInt()), // Payaso
-            intArrayOf(0xFF2E6BEB.toInt(), 0xFFFFD23F.toInt(), 0),                  // Cirujano azul
-            intArrayOf(0xFFFFD23F.toInt(), 0xFFFFB300.toInt(), 0),                  // Cirujano amarillo
-            intArrayOf(0xFF9C6ADE.toInt(), 0xFF6A3FB5.toInt(), 0),                  // Morado
-            intArrayOf(0xFFE8505B.toInt(), 0xFFB83240.toInt(), 0xFFFFE0E0.toInt()), // Coral rayado
-            intArrayOf(0xFF00E5C7.toInt(), 0xFF059669.toInt(), 0),                  // Turquesa EV
-        )
+        private const val START_FISH = 9
+        private const val MAX_FISH = 18
+        private const val HOLD_MS = 350L
+        private const val COLS = 18
+        private const val ROWS = 2
+        private const val FIN_COL = 13
+        private const val LEAF = 7
     }
 }

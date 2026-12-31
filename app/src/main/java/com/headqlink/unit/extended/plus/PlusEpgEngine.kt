@@ -59,6 +59,10 @@ object PlusEpgEngine {
             return null
         }
 
+        /** By the id the list gives the channel, which is exact; its name only when that says nothing. */
+        fun programmes(channelName: String, epgId: String): List<Prog>? =
+            (if (epgId.isNotBlank()) byId[epgId] ?: idByNorm[normalizeName(epgId)]?.let { byId[it] } else null) ?: findList(channelName)
+
         private fun findList(name: String): List<Prog>? {
             val n = normalizeName(name)
             if (n.isEmpty()) return null
@@ -211,6 +215,44 @@ object PlusEpgEngine {
         factory.newSAXParser().parse(stream, handler)
         for (list in byId.values) list.sortBy { it.startMs }
         return Guide(byId, idByNorm, nowMs)
+    }
+
+    /** What to give up at: a provider's guide of every country would eat the phone's data and the car's memory. */
+    private const val MAX_OWN_BYTES = 30L * 1024 * 1024
+    @Volatile private var ownGuide: Pair<String, Guide>? = null
+
+    /** The guide a user's own list announces in its header, kept on disk for half a day. Never logs the address. */
+    fun loadOwn(context: Context, url: String): Guide? {
+        val now = System.currentTimeMillis()
+        ownGuide?.let { (u, g) -> if (u == url && now - g.parsedAtMs < REFRESH_MS / 2) return g }
+        val file = File(context.cacheDir, "qu_own_epg_" + Integer.toHexString(url.hashCode()) + ".xml")
+        if (!file.isFile || now - file.lastModified() > 2 * REFRESH_MS) {
+            val tmp = File(file.path + ".tmp")
+            val ok = runCatching {
+                val (conn, stream) = XtreamApi.open(url)
+                try {
+                    FileOutputStream(tmp).use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val n = stream.read(buf)
+                            if (n < 0) break
+                            total += n
+                            if (total > MAX_OWN_BYTES) error("guide too big")
+                            out.write(buf, 0, n)
+                        }
+                        total > 0
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrDefault(false)
+            if (ok) tmp.renameTo(file) else tmp.delete()
+        }
+        if (!file.isFile) return null
+        return runCatching { FileInputStream(file).use { parse(it, now) } }.getOrNull()
+            ?.takeIf { it.channelCount > 0 }
+            ?.also { ownGuide = url to it }
     }
 
     /** Descarga (o lee de caché en disco < 6 h) la guía XMLTV de TDTChannels. */

@@ -306,6 +306,7 @@
     <string name="qu_home_bar_toast_off">Vollbildmodus aktiviert</string>
     <string name="qu_home_exit">Beenden</string>
     <string name="qu_home_transport_label">FUNK- &amp; USB-VERBINDUNG</string>
+    <string name="qu_set_transport_row">Funk- &amp; USB-Verbindung</string>
     <string name="qu_home_mode_p2p">Wi-Fi Direct 5 GHz</string>
     <string name="qu_home_mode_p2p_sub">Direkte Funkverbindung</string>
     <string name="qu_home_mode_hotspot">Auto-Hotspot</string>

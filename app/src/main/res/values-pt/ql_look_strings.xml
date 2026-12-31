@@ -49,6 +49,11 @@
     <string name="ql_bg_car_reset_failed">O carro não permitiu repor o fundo.</string>
     <string name="ql_bg_car_reset_yes">Repor</string>
     <string name="ql_bg_car_reset_no">Cancelar</string>
+    <string name="ql_bg_ink">Letras de cima</string>
+    <string name="ql_bg_ink_auto">Automático</string>
+    <string name="ql_bg_ink_white">Branco</string>
+    <string name="ql_bg_ink_black">Preto</string>
+    <string name="ql_bg_ink_hint">O nome, BT · Wi-Fi · USB e a versão. Em automático, a app olha para o fundo e escolhe a cor que se lê melhor.</string>
     <string name="ql_bg_dim" formatted="true">Escurecer: %1$d %%</string>
     <string name="ql_bg_failed">Não foi possível abrir essa imagem.</string>
     <string name="ql_bg_no_picker">O carro não tem seletor de ficheiros para imagens.</string>

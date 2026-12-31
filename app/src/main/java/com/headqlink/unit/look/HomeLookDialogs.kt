@@ -278,6 +278,24 @@ object HomeLookDialogs {
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 16) })
             }
 
+            // Brisa writes on a plate of its own: there the picture cannot hide the lettering.
+            if (current != HomeLayout.BG_NONE && !HomeLook.brisa) {
+                content.addView(sectionTitle(context, R.string.ql_bg_ink))
+                val inks = row(context)
+                val labels = mapOf(HomeInk.AUTO to R.string.ql_bg_ink_auto, HomeInk.WHITE to R.string.ql_bg_ink_white, HomeInk.BLACK to R.string.ql_bg_ink_black)
+                for (mode in HomeInk.MODES) inks.addSpaced(context, chip(context, context.getString(labels.getValue(mode)), HomeLayout.ink(context) == mode) {
+                    HomeLayout.setInk(context, mode)
+                    onChanged()
+                    render()
+                })
+                content.addView(wrapScroll(context, inks))
+                content.addView(TextView(context).apply {
+                    setText(R.string.ql_bg_ink_hint)
+                    setTextColor(LookApplier.tone(ContextCompat.getColor(context, R.color.hql_text_faint)))
+                    textSize = 13f
+                })
+            }
+
             if (current != HomeLayout.BG_NONE) {
                 val label = sectionTitle(context, R.string.ql_bg_title).apply {
                     text = context.getString(R.string.ql_bg_dim, HomeLayout.dimPct(context))

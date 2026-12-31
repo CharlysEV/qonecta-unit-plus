@@ -308,6 +308,7 @@
     <string name="qu_home_bar_toast_off">Pantalla completa inmersiva activada</string>
     <string name="qu_home_exit">Salir</string>
     <string name="qu_home_transport_label">TRANSPORTE INALÁMBRICO Y USB</string>
+    <string name="qu_set_transport_row">Transporte inalámbrico y USB</string>
     <string name="qu_home_mode_p2p">Wi-Fi Direct 5 GHz</string>
     <string name="qu_home_mode_p2p_sub">Enlace directo rápido</string>
     <string name="qu_home_mode_hotspot">Hotspot coche</string>

@@ -748,10 +748,14 @@ class CarPlayHostActivity : FragmentActivity() {
         wirelessPermissionsReady = !wirelessEnabled || hasRequiredWirelessPermissions()
         maybeStartCarPlay()
         applyFullscreenMode()
+        window.decorView.postDelayed({
+            if (isForeground) com.headqlink.unit.update.CarMessages.check(this, needPark = true) { isForeground }
+        }, 15_000)
     }
 
     override fun onPause() {
         isForeground = false
+        com.headqlink.unit.update.CarMessages.hide(this)
         super.onPause()
     }
 

@@ -43,16 +43,13 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        // Helper processes of an embedded engine (lab: Firefox's page and media processes) also get an
-        // Application; nothing of ours belongs there. Public builds only have the main process.
+        // Helper processes (Firefox's page and media ones, those of «Mis apps») also get an
+        // Application; nothing of ours belongs there.
         if (Build.VERSION.SDK_INT >= 28 && getProcessName() != packageName) {
-            // Lab only: the process that runs a guest app (src/lab/.../guest). Looked up by name because the
-            // class does not exist in public builds.
-            if (BuildConfig.CAR_LAB && getProcessName().endsWith(":guest")) {
+            // The processes that run the apps of «Mis apps».
+            if (getProcessName().contains(":guest")) {
                 runCatching {
-                    Class.forName("com.headqlink.unit.guest.GuestRuntime")
-                        .getMethod("install", Application::class.java)
-                        .invoke(null, this)
+                    com.headqlink.unit.guest.GuestRuntime.install(this)
                 }.onFailure { android.util.Log.e("QuGuest", "guest runtime did not start", it) }
             }
             return

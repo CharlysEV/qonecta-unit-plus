@@ -150,6 +150,14 @@ object HomeLayout {
         prefs(context).edit().putInt("bg_dim", pct.coerceIn(0, 85)).apply()
     }
 
+    /** Colour of the lettering that sits straight on the background: one of [HomeInk.MODES]. */
+    fun ink(context: Context): String =
+        prefs(context).getString("bg_ink", HomeInk.AUTO)?.takeIf { it in HomeInk.MODES } ?: HomeInk.AUTO
+
+    fun setInk(context: Context, mode: String) {
+        if (mode in HomeInk.MODES) prefs(context).edit().putString("bg_ink", mode).apply()
+    }
+
     fun imageFile(context: Context): File = File(context.applicationContext.filesDir, "home_background.jpg")
 
     /** Layout back to the original: everything shown, original order, no background. The theme stays. */

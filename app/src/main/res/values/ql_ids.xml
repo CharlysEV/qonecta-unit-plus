@@ -12,4 +12,6 @@
     <item name="ql_tag_base_bg_alpha" type="id" />
     <item name="ql_tag_skip" type="id" />
     <item name="ql_tag_zoom" type="id" />
+    <item name="ql_tag_ink" type="id" />
+    <item name="ql_tag_ink_said" type="id" />
 </resources>

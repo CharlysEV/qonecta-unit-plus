@@ -36,4 +36,10 @@
     <string name="qz_chart_dc_stop">DC stop</string>
     <string name="qz_last_trip_cost">LAST TRIP COST</string>
     <string name="qz_aq_status">🐠 %1$s fish · Tap the water to feed them</string>
+    <string name="qz_video_lock_title">Lock TV and video while driving</string>
+    <string name="qz_video_lock_desc">Above 10 km/h it covers the TV and the pages of the Web tab, and stops them. They come back when you put the car in P. Maps and route planners (ABRP, Electromaps, Chargemap…) keep working.</string>
+    <string name="qz_video_lock_msg">TV and video come back when you put the car in P.</string>
+    <string name="qz_video_lock_web_home">🏠 Web shortcuts</string>
+    <string name="qz_tv_folders">Folders</string>
+    <string name="qz_tv_folders_find">Find a folder</string>
 </resources>

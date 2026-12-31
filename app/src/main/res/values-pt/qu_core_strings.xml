@@ -306,6 +306,7 @@
     <string name="qu_home_bar_toast_off">Ecrã inteiro imersivo ativado</string>
     <string name="qu_home_exit">Sair</string>
     <string name="qu_home_transport_label">TRANSPORTE SEM FIOS E USB</string>
+    <string name="qu_set_transport_row">Transporte sem fios e USB</string>
     <string name="qu_home_mode_p2p">Wi-Fi Direct 5 GHz</string>
     <string name="qu_home_mode_p2p_sub">Ligação direta rápida</string>
     <string name="qu_home_mode_hotspot">Hotspot carro</string>

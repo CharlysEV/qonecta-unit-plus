@@ -65,6 +65,9 @@ object DiagnosticReport {
             appendLine("--- Recent app logs (up to 6000 lines) ---")
             if (lines.isEmpty()) appendLine("No recent app logs available. Reproduce the issue and save a new report.")
             lines.forEach { appendLine(it) }
+            // Not in the app's own log: which apps were opened and how they ended, never what they wrote.
+            append(com.headqlink.unit.bridgehost.CompanionBridgeHost.myAppsLog(context))
+            appendLine()
         }
     }
 

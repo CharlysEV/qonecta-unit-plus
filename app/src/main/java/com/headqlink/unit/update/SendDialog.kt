@@ -48,7 +48,12 @@ object SendDialog {
     internal fun canSend(kind: UnitUpdateClient.SendKind, text: String, withLog: Boolean): Boolean =
         if (kind == UnitUpdateClient.SendKind.LOG) withLog else text.trim().length >= 5
 
-    fun show(activity: Activity): Dialog {
+    /** What travels when the driver answers our answer: which one it is about, and the words. */
+    internal fun withReference(about: UnitUpdateClient.Sent?, text: String): String =
+        if (about == null) text else "↩ ${about.id.take(8)} ${about.body.replace(Regex("\\s+"), " ").take(60)}".trim() + "\n" + text
+
+    /** [about]: the driver answers this message of ours. */
+    fun show(activity: Activity, about: UnitUpdateClient.Sent? = null): Dialog {
         if (!UnitUpdateClient.isLinked(activity)) {
             return UnitUpdateDialogs.showLink(activity, onClosed = {
                 if (UnitUpdateClient.isLinked(activity) && !activity.isFinishing) show(activity)
@@ -83,8 +88,8 @@ object SendDialog {
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val dialog = Dialog(activity)
-        var kind = UnitUpdateClient.SendKind.BUG
-        var withLog = true
+        var kind = if (about?.kind == "idea") UnitUpdateClient.SendKind.IDEA else UnitUpdateClient.SendKind.BUG
+        var withLog = about == null
         var log: String? = null
         var sending = false
 
@@ -94,6 +99,11 @@ object SendDialog {
         }
         col.addView(text(activity.getString(R.string.qus_title), 22.5f, MAIN, true))
         col.addView(text(activity.getString(R.string.qus_intro), 15.5f, BODY).apply { setPadding(0, u(6f), 0, u(14f)) })
+        if (about != null) col.addView(text("💬 " + about.reply, 15.5f, MAIN).apply {
+            maxLines = 4
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, 0, 0, u(14f))
+        })
 
         val field = EditText(activity).apply {
             hint = activity.getString(R.string.qus_hint_bug)
@@ -189,7 +199,7 @@ object SendDialog {
             say(activity.getString(R.string.qus_sending))
             scope.launch {
                 val attached = if (withLog) report() else ""
-                val result = withContext(Dispatchers.IO) { UnitUpdateClient.send(activity, kind, field.text.toString().trim(), attached) }
+                val result = withContext(Dispatchers.IO) { UnitUpdateClient.send(activity, kind, withReference(about, field.text.toString().trim()), attached) }
                 sending = false
                 when (result) {
                     UnitUpdateClient.SendResult.SENT -> {

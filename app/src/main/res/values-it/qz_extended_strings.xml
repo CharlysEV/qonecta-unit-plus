@@ -36,4 +36,10 @@
     <string name="qz_chart_dc_stop">Sosta DC</string>
     <string name="qz_last_trip_cost">COSTO ULTIMO VIAGGIO</string>
     <string name="qz_aq_status">🐠 %1$s pesci · Tocca l\'acqua per dar loro da mangiare</string>
+    <string name="qz_video_lock_title">Blocca TV e video in marcia</string>
+    <string name="qz_video_lock_desc">Sopra i 10 km/h copre la TV e le pagine della scheda Web, e le ferma. Tornano quando metti la P. Mappe e pianificatori di percorso (ABRP, Electromaps, Chargemap…) continuano a funzionare.</string>
+    <string name="qz_video_lock_msg">La TV e i video tornano quando metti la P.</string>
+    <string name="qz_video_lock_web_home">🏠 Inizio del Web</string>
+    <string name="qz_tv_folders">Cartelle</string>
+    <string name="qz_tv_folders_find">Cerca cartella</string>
 </resources>

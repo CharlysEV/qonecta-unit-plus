@@ -36,4 +36,10 @@
     <string name="qz_chart_dc_stop">直流快充停靠</string>
     <string name="qz_last_trip_cost">上次行程费用</string>
     <string name="qz_aq_status">🐠 %1$s 条鱼 · 轻点水面喂食</string>
+    <string name="qz_video_lock_title">行车时锁定电视和视频</string>
+    <string name="qz_video_lock_desc">车速超过 10 km/h 时遮住电视和“网页”标签中的页面并停止播放，挂入 P 挡后恢复。地图和路线规划（ABRP、Electromaps、Chargemap 等）仍可使用。</string>
+    <string name="qz_video_lock_msg">挂入 P 挡后即可继续观看电视和视频。</string>
+    <string name="qz_video_lock_web_home">🏠 网页首页</string>
+    <string name="qz_tv_folders">文件夹</string>
+    <string name="qz_tv_folders_find">搜索文件夹</string>
 </resources>

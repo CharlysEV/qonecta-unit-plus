@@ -49,6 +49,11 @@
     <string name="ql_bg_car_reset_failed">El coche no ha dejado restaurar el fondo.</string>
     <string name="ql_bg_car_reset_yes">Restaurar</string>
     <string name="ql_bg_car_reset_no">Cancelar</string>
+    <string name="ql_bg_ink">Letras de arriba</string>
+    <string name="ql_bg_ink_auto">Automático</string>
+    <string name="ql_bg_ink_white">Blanco</string>
+    <string name="ql_bg_ink_black">Negro</string>
+    <string name="ql_bg_ink_hint">El nombre, BT · Wi-Fi · USB y la versión. En automático se mira el fondo y se elige el que se lee mejor.</string>
     <string name="ql_bg_dim" formatted="true">Oscurecer: %1$d %%</string>
     <string name="ql_bg_failed">No se ha podido abrir esa imagen.</string>
     <string name="ql_bg_no_picker">El coche no tiene selector de archivos para imágenes.</string>

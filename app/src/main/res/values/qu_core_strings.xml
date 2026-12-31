@@ -308,6 +308,7 @@
     <string name="qu_home_bar_toast_off">Immersive full screen enabled</string>
     <string name="qu_home_exit">Exit</string>
     <string name="qu_home_transport_label">WIRELESS &amp; USB TRANSPORT</string>
+    <string name="qu_set_transport_row">Wireless &amp; USB transport</string>
     <string name="qu_home_mode_p2p">Wi-Fi Direct 5 GHz</string>
     <string name="qu_home_mode_p2p_sub">Fast direct link</string>
     <string name="qu_home_mode_hotspot">Car Hotspot</string>

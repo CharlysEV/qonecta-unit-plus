@@ -231,6 +231,10 @@ class HomeCustomizer(
     fun attach() {
         applyOrder()
         installLongPress()
+        // The picture behind the lettering is another one once it moves (first layout, split screen, edited order).
+        v(R.id.home_app_name)?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (l != ol || t != ot || r != or || b != ob) root.post { applyInk() }
+        }
         applyBackground()
         afterRefresh()
         if (resumeEditing) {
@@ -252,6 +256,7 @@ class HomeCustomizer(
         if (HomeLook.companionStyle) CompanionScene.style(root)
         applySizes()
         refitIfChanged()
+        applyInk()
         overlay?.invalidate()
     }
 
@@ -502,7 +507,11 @@ class HomeCustomizer(
             root.background = HomeBackgroundDrawable(mode, bmp, dim, LookApplier.accent(ctx), base, ctx.resources.displayMetrics.density, root.resources)
         }
         applyCardTranslucency()
+        applyInk()
     }
+
+    /** White or black for the name, BT · Wi-Fi · USB and the version. Brisa puts a plate behind them, so there it is not needed. */
+    private fun applyInk() = HomeInk.apply(root, (root.background as? HomeBackgroundDrawable)?.takeIf { !HomeLook.brisa }, HomeLayout.ink(ctx))
 
     /** With a background, the cards let some of it through (no blur: it would cost frames on the car). */
     private fun applyCardTranslucency() {
@@ -554,6 +563,7 @@ class HomeCustomizer(
         if (editing) return
         val content = (root.rootView.findViewById<View>(android.R.id.content) as? FrameLayout) ?: return
         editing = true
+        editorOpen = true
         applyHidden()
         (root as? FitScrollView)?.refit()
         val appRoot = root.rootView.findViewById<View>(R.id.root)?.takeIf { it !== root }
@@ -566,6 +576,7 @@ class HomeCustomizer(
     fun exitEdit(save: Boolean = true) {
         if (!editing) return
         editing = false
+        editorOpen = false
         overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
         overlay = null
         for (item in items()) for (view in item.views) if (view.alpha == HIDDEN_ALPHA) view.alpha = 1f
@@ -618,6 +629,14 @@ class HomeCustomizer(
 
         /** Set from Settings: the home opens the editor next time it shows. */
         @Volatile var pendingEdit = false
+
+        @Volatile private var editorOpen = false
+
+        /**
+         * The driver is editing the home screen (or on the way to it, or back from picking a photo): with a phone
+         * connected the projection must not come back in front and hide the editor.
+         */
+        val keepsHomeInFront: Boolean get() = pendingEdit || resumeEditing || editorOpen
 
         private var imageCache: Pair<Long, Bitmap>? = null
 

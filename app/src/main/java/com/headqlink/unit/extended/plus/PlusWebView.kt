@@ -152,6 +152,9 @@ class PlusWebView(
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                     openUrl(PlusAdBlocker.resolveInputToUrl(text.toString()))
+                    // The keyboard would stay over half of the page.
+                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                        ?.hideSoftInputFromWindow(windowToken, 0)
                     true
                 } else false
             }
@@ -694,6 +697,11 @@ class PlusWebView(
         contentHost.addView(w, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         return w
     }
+
+    /** Where the page on screen really is, also after it moved on by itself (#244). */
+    val pageUrl: String? get() = (if (useAlt) null else webView?.url) ?: currentPageUrl()
+
+    fun goHome() = showHome()
 
     /** The page on screen (null on the shortcuts screen). */
     private fun currentPageUrl(): String? =

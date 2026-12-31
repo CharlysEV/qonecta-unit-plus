@@ -59,6 +59,24 @@ class HomeBackgroundDrawable(
         if (dim > 0) canvas.drawColor(Color.argb((dim * 255 / 100f).roundToInt(), 0, 0, 0))
     }
 
+    /**
+     * How light the background is behind [area] (in this drawable's own coordinates), with the darkening
+     * in: relative luminance, 0..1. Null while the size is not known.
+     */
+    fun lightAt(area: Rect): Float? {
+        val r = Rect(area)
+        if (bounds.isEmpty || !r.intersect(bounds)) return null
+        val small = runCatching { Bitmap.createBitmap(LIGHT_W, LIGHT_H, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
+        val c = Canvas(small)
+        c.scale(LIGHT_W / r.width().toFloat(), LIGHT_H / r.height().toFloat())
+        c.translate(-r.left.toFloat(), -r.top.toFloat())
+        draw(c)
+        val pixels = IntArray(LIGHT_W * LIGHT_H)
+        small.getPixels(pixels, 0, LIGHT_W, 0, 0, LIGHT_W, LIGHT_H)
+        small.recycle()
+        return HomeInk.light(pixels)
+    }
+
     private fun drawCover(canvas: Canvas, bmp: Bitmap, b: Rect) {
         val scale = max(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())
         val dx = b.left + (b.width() - bmp.width * scale) / 2f
@@ -185,6 +203,11 @@ class HomeBackgroundDrawable(
         Color.colorToHSV(color, hsv)
         hsv[0] = ((hsv[0] + by) % 360f + 360f) % 360f
         return Color.HSVToColor(hsv)
+    }
+
+    private companion object {
+        const val LIGHT_W = 32
+        const val LIGHT_H = 8
     }
 
     override fun onBoundsChange(bounds: Rect) {

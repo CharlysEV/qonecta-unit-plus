@@ -626,6 +626,18 @@ object SafeLeapBatteryProbe {
         }
     }
 
+    /** Degrees of the steering wheel and gear, read right now (for a game, with the car in P). Null: the car is not there. */
+    fun wheelNow(context: Context): Pair<Double, Int>? {
+        if (com.andrerinas.openheadunit.BuildConfig.CAR_LAB) {
+            // Without a car: `settings put global qu_wheel_test <degrees>` in the emulator.
+            android.provider.Settings.Global.getString(context.contentResolver, "qu_wheel_test")?.toDoubleOrNull()?.let { return it to 0 }
+        }
+        val binder = autoSdkBinder?.takeIf { it.isBinderAlive } ?: return null
+        fun read(tx: Int) = LIVE_PROBES.firstOrNull { it.txCode == tx }?.let { transactValueDetailed(binder, it).first as? Number }
+        val angle = read(44)?.toDouble()?.takeIf { it in -720.0..720.0 } ?: Double.NaN
+        return angle to (read(36)?.toInt() ?: -1)
+    }
+
     private fun noteCarOutsideTemp(readingC: Double, wallMs: Long, pushedByCar: Boolean) {
         val forecast = com.headqlink.unit.extended.plus.PlusWeatherBus.latestTempC
         if (!outsideTemp.offer(readingC, wallMs, forecast, pushedByCar)) return

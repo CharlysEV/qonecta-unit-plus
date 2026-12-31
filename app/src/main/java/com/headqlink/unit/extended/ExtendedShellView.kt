@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
 import com.headqlink.unit.extended.plus.PlusGamesView
 import com.headqlink.unit.extended.plus.PlusGuideView
@@ -55,24 +56,23 @@ class ExtendedShellView(
     private var nightAutoDismissed = false
 
     /** A panel of the «lab» build shown over the content (its apps run inside Unit+). */
-    interface LabOverlay {
+    interface LabApps {
+        /** An app is open: a change of theme must not close it. */
+        val busy: Boolean
         fun handleBack(): Boolean
+        fun onShown()
+        fun onHidden()
     }
 
-    private var labOverlay: View? = null
+    /** Tab «Mis apps». */
+    private var appsView: View? = null
 
-    /** Lab build only: [view] covers the content until a tab is chosen or it closes itself. */
-    fun showLabOverlay(view: View) {
-        closeLabOverlay()
-        labOverlay = view
-        addView(view, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        nightPanelView?.bringToFront()
-    }
+    /** Set by the projection's host: go to «Mis apps» (true) or back to the projection (false). */
+    var onAppsTab: ((Boolean) -> Unit)? = null
 
-    fun closeLabOverlay() {
-        labOverlay?.let { removeView(it) }
-        labOverlay = null
-    }
+    /** #244: the optional lock on TV and web videos while driving, and what covers them meanwhile. */
+    private var videoLocked = false
+    private var videoLockView: VideoLockView? = null
 
     init {
         setBackgroundColor(PanelFormat.BG)
@@ -99,7 +99,6 @@ class ExtendedShellView(
             syncVisibilityAndLifecycle()
             return
         }
-        if (activeTab != target) closeLabOverlay()
         pauseCurrentIfNeeded()
         if (themeStaleTab != null && themeStaleTab != target) rebuildStaleTab()
         activeTab = target
@@ -125,6 +124,7 @@ class ExtendedShellView(
 
     fun bind(snap: SafeLeapBatteryProbe.VehicleSnapshot, nowMs: Long = System.currentTimeMillis()) {
         lastSnapshot = snap
+        updateVideoLock(snap)
         updateNightAuto(snap)
         nightPanelView?.bind(snap)
         when (activeTab) {
@@ -137,6 +137,9 @@ class ExtendedShellView(
         }
     }
 
+    /** The panel is not on screen: it still follows the car, so that it knows the drive goes on at a red light. */
+    fun followDriving(snap: SafeLeapBatteryProbe.VehicleSnapshot) = updateVideoLock(snap)
+
     fun refreshFreshness(nowMs: Long = System.currentTimeMillis()) {
         if (activeTab == DriverSideRailView.Tab.CAR) {
             carHubView?.refreshFreshness(nowMs)
@@ -144,7 +147,8 @@ class ExtendedShellView(
     }
 
     fun handleBack(): Boolean {
-        (labOverlay as? LabOverlay)?.let { return it.handleBack() }
+        if (activeTab == DriverSideRailView.Tab.APPS) return (appsView as? LabApps)?.handleBack() == true
+        if (videoLockView != null) return false
         if (activeTab == DriverSideRailView.Tab.WEB) {
             return webView?.handleBack() == true
         }
@@ -267,9 +271,10 @@ class ExtendedShellView(
         destroyViews(keep)
         for (i in childCount - 1 downTo 0) {
             val child = getChildAt(i)
-            if (child !== keep && child !== keepSettings) removeViewAt(i)
+            if (child !== keep && child !== keepSettings && child !== appsView) removeViewAt(i)
         }
         settingsView = keepSettings
+        videoLockView = null
         themeStaleTab = if (keep != null) tab else null
         nightPanelView = null
         hostVisible = wasVisible
@@ -285,12 +290,15 @@ class ExtendedShellView(
 
     fun destroy() {
         themeStaleTab = null
-        destroyViews(keep = null)
+        destroyViews(keep = null, all = true)
     }
 
-    private fun destroyViews(keep: View?) {
+    private fun destroyViews(keep: View?, all: Boolean = false) {
         hostVisible = false
-        closeLabOverlay()
+        if (all || (appsView as? LabApps)?.busy != true) {
+            appsView?.let { removeView(it) }
+            appsView = null
+        }
         carHubView?.destroy(); carHubView = null
         radioView?.destroy(); radioView = null
         if (tvView !== keep) { tvView?.destroy(); tvView = null }
@@ -388,8 +396,17 @@ class ExtendedShellView(
                     v
                 }
             }
+            DriverSideRailView.Tab.APPS -> {
+                appsView ?: (createApps() ?: return ensureCreated(DriverSideRailView.Tab.CAR)).also {
+                    appsView = it
+                    addView(it, match)
+                }
+            }
         }
     }
+
+    private fun createApps(): View? = runCatching { com.headqlink.unit.guest.GuestPanel.create(this) }
+        .onFailure { com.andrerinas.openheadunit.utils.AppLog.e("My apps: the tab did not open", it) }.getOrNull()
 
     private fun viewFor(tab: DriverSideRailView.Tab): View? = when (tab) {
         DriverSideRailView.Tab.CAR, DriverSideRailView.Tab.AUTO -> carHubView
@@ -401,6 +418,7 @@ class ExtendedShellView(
         DriverSideRailView.Tab.GUIDE -> guideView
         DriverSideRailView.Tab.HOME -> homeView
         DriverSideRailView.Tab.SETTINGS -> settingsView
+        DriverSideRailView.Tab.APPS -> appsView
     }
 
     private fun pauseCurrentIfNeeded() {
@@ -416,21 +434,59 @@ class ExtendedShellView(
 
     private fun syncVisibilityAndLifecycle() {
         val activeView = ensureCreated(activeTab)
-        val allViews = listOfNotNull(carHubView, radioView, tvView, webView, gamesView, karaokeView, guideView, homeView, settingsView)
+        val allViews = listOfNotNull(carHubView, radioView, tvView, webView, gamesView, karaokeView, guideView, homeView, settingsView, appsView)
         for (v in allViews) {
             v.visibility = if (v === activeView) View.VISIBLE else View.GONE
         }
 
         carHubView?.setHostVisible(hostVisible && activeTab == DriverSideRailView.Tab.CAR)
         if (hostVisible && activeTab == DriverSideRailView.Tab.RADIO) radioView?.onShown() else radioView?.onHidden()
-        if (hostVisible && activeTab == DriverSideRailView.Tab.TV) tvView?.onShown() else tvView?.onHidden()
-        if (hostVisible && activeTab == DriverSideRailView.Tab.WEB) webView?.onShown() else webView?.onHidden()
+        val covered = coveredByVideoLock()
+        if (hostVisible && !covered && activeTab == DriverSideRailView.Tab.TV) tvView?.onShown() else tvView?.onHidden()
+        if (hostVisible && !covered && activeTab == DriverSideRailView.Tab.WEB) webView?.onShown() else webView?.onHidden()
+        showVideoLock(covered)
         if (hostVisible && activeTab == DriverSideRailView.Tab.GAMES) gamesView?.onShown() else gamesView?.onHidden()
         if (hostVisible && activeTab == DriverSideRailView.Tab.KARAOKE) karaokeView?.onShown() else karaokeView?.onHidden()
         if (hostVisible && activeTab == DriverSideRailView.Tab.GUIDE) guideView?.onShown() else guideView?.onHidden()
         if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) (settingsView as? PlusSettingsView)?.onShown()
         if (hostVisible && activeTab == DriverSideRailView.Tab.HOME) homeView?.onShown() else homeView?.onHidden()
+        (appsView as? LabApps)?.let { if (hostVisible && activeTab == DriverSideRailView.Tab.APPS) it.onShown() else it.onHidden() }
         if (hostVisible && activeTab == DriverSideRailView.Tab.SETTINGS) (settingsView as? PlusSettingsView)?.onShown()
+    }
+
+    private fun updateVideoLock(snap: SafeLeapBatteryProbe.VehicleSnapshot) {
+        val was = videoLocked
+        videoLocked = VideoLock.next(was, settings.blockVideoWhileDriving, snap.isDemo, snap.speedKmh, snap.gear)
+        if (was != videoLocked) AppLog.i("VideoLock: ${if (videoLocked) "closed" else "open"} (speed=${snap.speedKmh} gear=${snap.gear})")
+        // Also looked at with no change of the lock: the page on screen may have gone from a map to a video.
+        if (hostVisible && coveredByVideoLock() != (videoLockView != null)) syncVisibilityAndLifecycle()
+    }
+
+    /** The tab on screen is the TV, or a web page that is not a map, and the lock is closed. */
+    private fun coveredByVideoLock(): Boolean = videoLocked && when (activeTab) {
+        DriverSideRailView.Tab.TV -> true
+        DriverSideRailView.Tab.WEB -> webView?.let { it.hasOpenPage && !VideoLock.isMapPage(it.pageUrl) } == true
+        else -> false
+    }
+
+    private fun showVideoLock(covered: Boolean) {
+        if (!covered) {
+            videoLockView?.let { removeView(it) }
+            videoLockView = null
+            return
+        }
+        val cover = videoLockView ?: VideoLockView(context) {
+            webView?.goHome()
+            syncVisibilityAndLifecycle()
+        }.also {
+            // The keyboard of the page behind would stay up over the cover.
+            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+            videoLockView = it
+            addView(it, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        cover.setForWeb(activeTab == DriverSideRailView.Tab.WEB)
+        cover.bringToFront()
+        nightPanelView?.bringToFront()
     }
 
     private companion object {

@@ -74,8 +74,8 @@ android {
         applicationId = "com.tencent.qqmusiccar"
         minSdk = 28
         targetSdk = 36
-        versionCode = 242
-        versionName = "0.6.201-extended"
+        versionCode = 257
+        versionName = "0.6.216-extended"
         setProperty("archivesBaseName", "QonectaUnit_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -222,6 +222,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -318,9 +319,9 @@ dependencies {
     // Reads the destination card of Google Maps on the Android Auto picture (on-device, bundled model).
     // Lab only while it is tested in the car (MapsOcrSession lives in src/lab).
     "labImplementation"("com.google.mlkit:text-recognition:16.0.1")
-    // Guest apps (lab only, src/lab/.../guest): opens the platform internals the engine needs to run an APK
+    // «Mis apps» (.../guest): opens the platform internals the engine needs to run an APK
     // inside Unit+. Apache-2.0.
-    "labImplementation"("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 
     // Apple CarPlay (AirPlay 2 / HomeKit / MFi / Bonjour mDNS)
     implementation("org.bouncycastle:bcprov-jdk18on:1.79")
@@ -333,4 +334,11 @@ dependencies {
     // Canales DASH (.mpd) de las listas m3u: sin él, Media3 lanza «No suitable media source factory» y Unit+ se cerraba (#178).
     implementation("androidx.media3:media3-exoplayer-dash:1.3.1")
     implementation("androidx.media3:media3-ui:1.3.1")
+    // TV: the other ways an IPTV link can arrive (SmoothStreaming, RTSP, RTMP).
+    implementation("androidx.media3:media3-exoplayer-smoothstreaming:1.3.1")
+    implementation("androidx.media3:media3-exoplayer-rtsp:1.3.1")
+    implementation("androidx.media3:media3-datasource-rtmp:1.3.1")
+    // Dolby (AC-3, E-AC-3), DTS, MP2: many cars have no decoder for them. GPL-3.0, as Unit+ is AGPL-3.0.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2")
 }

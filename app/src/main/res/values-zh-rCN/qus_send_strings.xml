@@ -24,4 +24,11 @@
     <string name="qus_state_new">已发送</string>
     <string name="qus_state_seen">已查看</string>
     <string name="qus_state_done">已解决</string>
+    <string name="qus_msg_title">您有一条来自 Qonecta 的消息</string>
+    <string name="qus_msg_about">关于您在 %1$s 发送的内容：“%2$s”</string>
+    <string name="qus_msg_about_log">关于您在 %1$s 发送的日志</string>
+    <string name="qus_msg_ok">知道了</string>
+    <string name="qus_msg_reply">回复</string>
+    <string name="qus_msg_switch">在车内接收 Qonecta 消息</string>
+    <string name="qus_msg_switch_desc">我们回复您发送的内容后，会在停车时显示在这里。关闭后，可在“发送给 Qonecta”中查看回复。</string>
 </resources>

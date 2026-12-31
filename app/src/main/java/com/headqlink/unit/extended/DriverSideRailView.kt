@@ -34,7 +34,10 @@ class DriverSideRailView(
     private var panelRight: Boolean = false,
 ) : FrameLayout(context) {
 
-    enum class Tab { AUTO, CAR, RADIO, TV, WEB, GAMES, KARAOKE, GUIDE, HOME, SETTINGS }
+    enum class Tab { AUTO, CAR, RADIO, TV, WEB, GAMES, KARAOKE, GUIDE, HOME, SETTINGS,
+        /** «Mis apps»: other apps running inside Unit+. */
+        APPS,
+    }
 
     interface Callbacks {
         fun onSelectTab(tab: Tab)
@@ -59,7 +62,8 @@ class DriverSideRailView(
 
     /** «Qonecta Interface» gives the rows more air; it goes back to the usual height when the tabs do not fit. */
     private var roomyRows = true
-    private var brisaInset = 0
+    /** Taken from each row, above and below, until every tab fits. */
+    private var fitInset = 0
 
     private val navRows = LinkedHashMap<Tab, NavItemRow>()
     private val splitRow: NavItemRow
@@ -165,6 +169,10 @@ class DriverSideRailView(
                 },
             )
         }
+        val apps = NavItemRow(context, PanelIcons.ID_APPS, context.getString(R.string.qg_apps)) { callbacks?.onSelectTab(Tab.APPS) }
+        navRows[Tab.APPS] = apps
+        // Second, right below Android Auto: last of all it fell below the fold.
+        navListCol.addView(apps.root, 1, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = u(5) })
         navScroll.addView(navListCol, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         contentCol.addView(navScroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -285,12 +293,13 @@ class DriverSideRailView(
         super.onLayout(changed, left, top, right, bottom)
         // The last tab must never fall below the fold (it did with the exit button on a short screen).
         val window = (navListCol.parent as? View)?.height ?: return
-        if (PanelLook.brisa && window > 0 && navListCol.height > window && brisaInset < u(7)) {
-            val excess = navListCol.height - window
-            brisaInset += (excess / (2 * navListCol.childCount.coerceAtLeast(1)) + 1)
-            post { applyVisualState() }
-        } else if (roomyRows && PanelLook.interfaceStyle && window > 0 && navListCol.height > window) {
+        if (window <= 0 || navListCol.height <= window) return
+        if (roomyRows && PanelLook.interfaceStyle && !PanelLook.brisa) {
             roomyRows = false
+            post { applyVisualState() }
+        } else if (fitInset < rowPad()) {
+            val excess = navListCol.height - window
+            fitInset += (excess / (2 * navListCol.childCount.coerceAtLeast(1)) + 1)
             post { applyVisualState() }
         }
     }
@@ -381,7 +390,7 @@ class DriverSideRailView(
         currentTab = tab
         if (isExpanded != expanded || this.splitActive != splitActive) {
             roomyRows = true
-            brisaInset = 0
+            fitInset = 0
         }
         isExpanded = expanded
         this.splitSupported = splitSupported
@@ -544,8 +553,7 @@ class DriverSideRailView(
             root.gravity = if (expanded) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
             val padStart = if (expanded) u(10) else u(4)
             val padEnd = if (expanded) u(10) else u(4)
-            val padV = if (PanelLook.brisa) (u(7) - brisaInset).coerceAtLeast(0)
-                else u(if (PanelLook.interfaceStyle && roomyRows) 7 else 5)
+            val padV = (rowPad() - fitInset).coerceAtLeast(0)
             root.setPadding(padStart, padV, padEnd, padV)
 
             val iconSize = if (expanded) u(28).coerceIn(36, 52) else u(30).coerceIn(40, 56)
@@ -570,6 +578,8 @@ class DriverSideRailView(
             } else null
         }
     }
+
+    private fun rowPad(): Int = u(if (PanelLook.brisa || (PanelLook.interfaceStyle && roomyRows)) 7 else 5)
 
     private fun u(v: Int): Int = (v * sf).roundToInt()
 }
