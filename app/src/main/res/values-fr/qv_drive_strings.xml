@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qv_bar_regen">◀ RÉGÉN.</string>
+    <string name="qv_bar_power">PUISSANCE ▶</string>
+    <string name="qv_reset">Réinitialiser</string>
+    <string name="qv_g_brake">FREIN</string>
+    <string name="qv_g_accel">ACCÉL.</string>
+    <string name="qv_g_left">GAUCHE</string>
+    <string name="qv_g_right">DROITE</string>
+    <string name="qv_g_now">ACTUEL</string>
+    <string name="qv_g_peak">PIC</string>
+    <string name="qv_dial_trip">TRAJET</string>
+    <string name="qv_dial_avg">MOY.</string>
+    <string name="qv_dial_steer">DIR.</string>
+    <string name="qv_trip_distance">DISTANCE</string>
+    <string name="qv_trip_avg_speed">VIT. MOY.</string>
+    <string name="qv_trip_consumption">CONSOMMATION</string>
+    <string name="qv_trip_cost_saving">COÛT / ÉCONOMIE</string>
+    <string name="qv_trip_co2_avoided">CO₂ ÉVITÉ</string>
+    <string name="qv_dial_pace">RYTHME</string>
+    <string name="qv_dial_speed">VITESSE</string>
+</resources>

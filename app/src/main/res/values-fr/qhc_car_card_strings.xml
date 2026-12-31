@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qhc_battery">Batterie</string>
+    <string name="qhc_charging">En recharge</string>
+    <string name="qhc_range">Autonomie</string>
+    <string name="qhc_cabin">Habitacle</string>
+    <string name="qhc_outside">Extérieur</string>
+    <string name="qhc_outside_fmt">Extérieur %1$s</string>
+    <string name="qhc_time">Heure</string>
+    <string name="qhc_open_panel">Ouvrir le panneau de la voiture</string>
+</resources>

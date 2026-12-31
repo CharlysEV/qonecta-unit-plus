@@ -31,6 +31,7 @@ object LegalDisclaimer {
             raw.startsWith("it") -> "it"
             raw.startsWith("pt") -> "pt"
             raw.startsWith("zh") && !traditional -> "zh"
+            raw.startsWith("fr") -> "fr"
             else -> "en"
         }
     }
@@ -41,6 +42,7 @@ object LegalDisclaimer {
         "it" -> "Avviso legale ed esclusione di responsabilità"
         "pt" -> "Aviso legal e uso experimental"
         "zh" -> "法律声明与实验性使用"
+        "fr" -> "Mentions légales et usage expérimental"
         else -> "Legal Disclaimer & Experimental Use"
     }
 
@@ -50,6 +52,7 @@ object LegalDisclaimer {
         "it" -> "Progetto indipendente, gratuito, open-source e sperimentale non affiliato a Leapmotor, Stellantis, Google o Apple. Uso a proprio rischio."
         "pt" -> "Projeto independente, gratuito, open-source e experimental sem relação com Leapmotor, Stellantis, Google ou Apple. Uso sob sua responsabilidade."
         "zh" -> "独立、免费、开源的实验性项目，与零跑（Leapmotor）、Stellantis、Google 和 Apple 均无关联。使用风险自负。"
+        "fr" -> "Projet indépendant, gratuit, open source et expérimental, sans lien avec Leapmotor, Stellantis, Google ni Apple. Utilisation à vos propres risques."
         else -> "Independent, free, open-source, experimental project with no affiliation to Leapmotor, Stellantis, Google, or Apple. Use at your own risk."
     }
 
@@ -99,6 +102,15 @@ Qonecta Unit（CORE 与 Extended）和 Qonecta Companion 是由社区开发的�
 
 • 自行判断、自负其责：继续即表示你确认自愿安装并使用这些应用，自行判断并独自承担全部风险，始终遵守交通法规，切勿在驾驶时调整设置。
         """.trimIndent()
+        "fr" -> """
+Qonecta Unit (CORE et Extended) et Qonecta Companion sont des applications communautaires gratuites, indépendantes, open source et expérimentales.
+
+• Aucun lien officiel : ce projet n'a AUCUN lien avec Leapmotor, Stellantis, Google ou Apple, qui ne le parrainent, ne l'autorisent ni ne le soutiennent. Toutes les marques citées appartiennent à leurs propriétaires respectifs.
+
+• Aucune garantie ni responsabilité : ce logiciel est fourni « en l'état » (AS IS), sans garantie d'aucune sorte. L'auteur et les contributeurs déclinent toute responsabilité pour tout dommage, dysfonctionnement, perte de garantie, sanction ou préjudice direct ou indirect résultant de son installation ou de son utilisation.
+
+• Votre décision, sous votre responsabilité : en continuant, vous confirmez installer et utiliser ces applications de votre plein gré, selon votre propre jugement et sous votre seule responsabilité, en respectant toujours le code de la route et sans modifier de réglages en conduisant.
+        """.trimIndent()
         else -> """
 Qonecta Unit (CORE & Extended) and Qonecta Companion are free, independent, open-source, experimental community apps.
 
@@ -116,6 +128,7 @@ Qonecta Unit (CORE & Extended) and Qonecta Companion are free, independent, open
         "it" -> "Ho capito e accetto"
         "pt" -> "Entendo e aceito"
         "zh" -> "我已了解并接受"
+        "fr" -> "J'ai compris et j'accepte"
         else -> "I understand and accept"
     }
 
@@ -125,6 +138,7 @@ Qonecta Unit (CORE & Extended) and Qonecta Companion are free, independent, open
         "it" -> "Chiudi"
         "pt" -> "Fechar"
         "zh" -> "关闭"
+        "fr" -> "Fermer"
         else -> "Close"
     }
 

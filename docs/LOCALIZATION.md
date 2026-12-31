@@ -18,5 +18,12 @@ completed generic Spanish text where it previously contained English placeholder
 Protocol names, product names and explicitly non-translatable developer controls
 remain unchanged.
 
+French (`fr`) covers every translatable resource of `values/` in `values-fr/`. The
+Extended panels and Qonecta Companion keep their texts inline in `tr(...)` calls;
+their French comes from catalogs keyed by the Spanish text, `ExtendedFrStrings` and
+`CompanionFrStrings`, so the existing calls stay unchanged. A text that carries
+runtime values is a template with `{0}`, `{1}`… holes; a new text without a French
+entry falls back to English until one is added.
+
 Run `python3 scripts/check_localization.py` to check coverage and format arguments
-for the five core languages and to check the system language configuration.
+for the core languages and to check the system language configuration.

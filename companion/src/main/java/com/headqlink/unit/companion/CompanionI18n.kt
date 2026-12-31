@@ -5,8 +5,9 @@ import java.util.Locale
 
 /**
  * Sistema de internacionalización en vivo de Qonecta Companion.
- * Soporta Español (es), Inglés (en), Alemán (de) y Portugués (pt),
- * con detección automática del idioma del móvil ("auto" / "") o selección manual instantánea.
+ * Soporta Español (es), Inglés (en), Alemán (de), Italiano (it), Portugués (pt), Chino (zh) y Francés (fr,
+ * por catálogo: [CompanionFrStrings]), con detección automática del idioma del móvil ("auto" / "") o
+ * selección manual instantánea.
  */
 object CompanionI18n {
 
@@ -22,6 +23,7 @@ object CompanionI18n {
         IT("it", "🇮🇹", "IT", "Italiano"),
         PT("pt", "🇵🇹", "PT", "Português"),
         ZH("zh", "🇨🇳", "ZH", "简体中文"),
+        FR("fr", "🇫🇷", "FR", "Français"),
     }
 
     @Volatile
@@ -63,6 +65,7 @@ object CompanionI18n {
             sys.startsWith("it") -> Lang.IT
             sys.startsWith("pt") -> Lang.PT
             sys.startsWith("zh") -> Lang.ZH
+            sys.startsWith("fr") -> Lang.FR
             else -> Lang.EN
         }
     }
@@ -76,6 +79,7 @@ object CompanionI18n {
             "it" -> Lang.IT
             "pt" -> Lang.PT
             "zh", "zh-cn", "zh_cn", "zh-hans" -> Lang.ZH
+            "fr" -> Lang.FR
             else -> systemLang()
         }
     }
@@ -90,6 +94,7 @@ object CompanionI18n {
             "it" -> return Lang.IT
             "pt" -> return Lang.PT
             "zh", "zh-cn", "zh-hans" -> return Lang.ZH
+            "fr" -> return Lang.FR
         }
         if (!isAutoMode()) return currentLang()
         val hdr = acceptLangHeader?.lowercase(Locale.ROOT).orEmpty()
@@ -101,6 +106,7 @@ object CompanionI18n {
                 primary.startsWith("it") -> return Lang.IT
                 primary.startsWith("pt") -> return Lang.PT
                 primary.startsWith("zh") -> return Lang.ZH
+                primary.startsWith("fr") -> return Lang.FR
                 primary.startsWith("en") -> return Lang.EN
             }
         }
@@ -132,6 +138,7 @@ object CompanionI18n {
         Lang.IT -> it
         Lang.PT -> pt
         Lang.ZH -> CompanionZhStrings.translate(es, en)
+        Lang.FR -> CompanionFrStrings.translate(es) ?: en
     })
 
     @JvmStatic
@@ -142,6 +149,7 @@ object CompanionI18n {
         Lang.IT -> it
         Lang.PT -> pt
         Lang.ZH -> zh
+        Lang.FR -> CompanionFrStrings.translate(es) ?: en
     })
 
     @JvmStatic
@@ -152,6 +160,7 @@ object CompanionI18n {
         Lang.IT -> it
         Lang.PT -> pt
         Lang.ZH -> CompanionZhStrings.translate(es, en)
+        Lang.FR -> CompanionFrStrings.translate(es) ?: en
     })
 
     @JvmStatic
@@ -162,5 +171,6 @@ object CompanionI18n {
         Lang.IT -> en
         Lang.PT -> pt
         Lang.ZH -> CompanionZhStrings.translate(es, en)
+        Lang.FR -> CompanionFrStrings.translate(es) ?: en
     })
 }

@@ -19,7 +19,7 @@ object LocaleHelper {
      *
      * English is always included as it's the default language in the base "values/" folder.
      */
-    /** Official 6 fully-localized Qonecta Unit CORE languages (ES, EN, DE, IT, PT, ZH-CN). */
+    /** Official 7 fully-localized Qonecta Unit CORE languages (ES, EN, DE, IT, PT, ZH-CN, FR). */
     fun getAvailableLocales(context: Context): List<Locale> {
         return listOf(
             Locale("es"),
@@ -28,6 +28,7 @@ object LocaleHelper {
             Locale.ITALIAN,
             Locale("pt"),
             Locale.SIMPLIFIED_CHINESE,
+            Locale.FRENCH,
         )
     }
 

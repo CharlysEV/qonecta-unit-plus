@@ -47,6 +47,27 @@ public class CarCommandVoiceTest {
         assertEquals(CarCommand.Kind.TRUNK_OPEN, kind("abre a bagageira"));
     }
 
+    /** Las frases que sugieren los textos franceses del widget. */
+    @Test
+    public void french() {
+        assertEquals(CarCommand.Kind.LOCK, kind("verrouille la voiture"));
+        assertEquals(CarCommand.Kind.UNLOCK, kind("déverrouille la voiture"));
+        assertEquals(CarCommand.Kind.TRUNK_OPEN, kind("ouvre le coffre"));
+        assertEquals(CarCommand.Kind.TRUNK_CLOSE, kind("ferme le coffre"));
+        assertEquals(CarCommand.Kind.FIND, kind("localise la voiture"));
+        assertEquals(CarCommand.Kind.FIND, kind("où est ma voiture"));
+        assertEquals(CarCommand.Kind.DEFROST, kind("dégivre"));
+        assertEquals(CarCommand.Kind.CLIMATE_OFF, kind("coupe la clim"));
+        assertEquals(CarCommand.Kind.CABLE_UNLOCK, kind("déverrouille le câble de recharge"));
+        assertEquals(CarCommand.Kind.WINDOWS_CLOSE, kind("ferme les vitres"));
+        assertEquals(50, CarCommand.parse("ouvre les vitres à moitié").openPct);
+        assertEquals(20, CarCommand.parse("entrouvre les vitres").openPct);
+        CarCommand clim = CarCommand.parse("clim à 21");
+        assertEquals(CarCommand.Kind.CLIMATE_ON, clim.kind);
+        assertEquals(21, clim.tempC);
+        assertEquals(CarCommand.Mode.HEAT, CarCommand.parse("chauffe à 23").mode);
+    }
+
     @Test
     public void spanishAndEnglishStillWork() {
         assertEquals(CarCommand.Kind.LOCK, kind("cierra el coche"));

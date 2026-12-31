@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qt_ota_wifi">Réception par Wi-Fi : %1$s%%…</string>
+    <string name="qt_ota_bt_start">Réception de l\'APK par Bluetooth…</string>
+    <string name="qt_ota_bt">Réception par Bluetooth : %1$s%%…</string>
+    <string name="qt_ota_verifying">Vérification de l\'intégrité SHA-256…</string>
+    <string name="qt_ota_sha_mismatch">⚠️ La signature SHA-256 ne correspond pas. Fichier rejeté.</string>
+    <string name="qt_ota_error">⚠️ Erreur de mise à jour : %1$s</string>
+</resources>

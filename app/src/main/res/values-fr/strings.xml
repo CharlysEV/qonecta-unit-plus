@@ -1,0 +1,1032 @@
+<resources>
+    <string name="app_name">Qonecta Unit</string>
+    <string name="menu">Menu</string>
+    <string name="settings">Réglages</string>
+
+    <!-- Settings tabs and search (redesign) -->
+    <string name="settings_tab_basic">Basique</string>
+    <string name="settings_tab_advanced">Avancé</string>
+    <string name="settings_search_hint">Rechercher dans les réglages</string>
+
+    <!-- Connection mode selector -->
+    <string name="connection_mode">Mode de connexion</string>
+    <string name="connection_kind_usb_cable">Câble USB (direct)</string>
+    <string name="connection_kind_usb_wireless_adapter">Adaptateur USB sans fil</string>
+    <string name="connection_kind_wifi">Wi-Fi</string>
+    <string name="connection_kind_unset">Non défini</string>
+
+    <!-- Onboarding wizard -->
+    <string name="onb_next">Suivant</string>
+    <string name="onb_skip">Passer</string>
+    <string name="onb_ready_finish">Terminer</string>
+    <string name="onb_welcome_title">Bienvenue dans Qonecta Unit</string>
+    <string name="onb_welcome_body">Connectez sans fil votre téléphone Android à votre voiture. Commencez par passer en revue l\'essentiel et activer les autorisations. Vous pourrez régler l\'affichage et le son plus tard dans les Réglages.</string>
+    <string name="onb_safety_title">La sécurité avant tout</string>
+    <string name="onb_safety_accept">J\'ai lu et j\'accepte les conditions</string>
+    <string name="onb_connection_title">Comment vous connectez-vous ?</string>
+    <string name="onb_connection_help">Choisissez comment votre téléphone se connecte. L\'écran des réglages n\'affichera ainsi que ce qui vous concerne.</string>
+    <string name="onb_connection_cable_detail">Téléphone branché directement sur l\'écran de la voiture avec un câble USB. Les options sans fil restent masquées.</string>
+    <string name="onb_connection_adapter_detail">Un dongle USB relie le câble à une liaison sans fil. Les options sans fil sont affichées.</string>
+    <string name="onb_connection_wifi_detail">Le téléphone se connecte en Wi-Fi.</string>
+    <string name="onb_display_title">Affichage</string>
+    <!-- %1$d width, %2$d height, %3$d dpi, %4$s codec -->
+    <string name="onb_display_detected">Écran détecté : %1$d x %2$d px, %3$d dpi, matériel %4$s.</string>
+    <string name="onb_display_size_label">Taille de l\'écran</string>
+    <string name="onb_display_orientation_label">Orientation</string>
+    <string name="onb_display_apply">Appliquer les réglages recommandés</string>
+    <!-- %1$s resolution, %2$d dpi, %3$s codec, %4$s view mode -->
+    <string name="onb_display_result">Appliqué : %1$s, %2$d dpi, %3$s, vue %4$s.</string>
+    <string name="onb_appearance_title">Apparence</string>
+    <string name="onb_appearance_theme_label">Thème de l\'appli</string>
+    <string name="onb_theme_auto">Auto</string>
+    <string name="onb_theme_light">Clair</string>
+    <string name="onb_theme_dark">Sombre</string>
+    <string name="onb_appearance_night_label">Mode nuit d\'Android Auto</string>
+    <string name="onb_night_auto">Automatique</string>
+    <string name="onb_night_day">Jour</string>
+    <string name="onb_night_night">Nuit</string>
+    <string name="onb_night_light_sensor_available">Un capteur de luminosité a été détecté : le mode Automatique peut donc suivre la lumière ambiante.</string>
+    <string name="onb_night_no_light_sensor">Aucun capteur de luminosité détecté : le mode Automatique suit donc le lever et le coucher du soleil.</string>
+    <string name="onb_ready_title">Tout est prêt</string>
+    <!-- %1$s connection, %2$s resolution, %3$s codec -->
+    <string name="onb_ready_summary">Connexion : %1$s\nRésolution : %2$s\nCodec : %3$s\n\nVous pouvez tout affiner dans les Réglages.</string>
+    <string name="onb_summary_vehicle_format">Véhicule : %1$s</string>
+    <!-- %1$d granted, %2$d total -->
+    <string name="onb_summary_permissions_format">Autorisations : %1$d sur %2$d accordées</string>
+    <string name="onb_ready_loading_intro">Encore une chose : vous pouvez maintenant définir un écran de chargement personnalisé, affiché pendant que la voiture se connecte.</string>
+    <string name="onb_ready_loading_button">Configurer un écran de chargement</string>
+    <!-- Ready step optional-extras card -->
+    <string name="onb_ready_extras_title">Avant de terminer, vous pouvez aussi configurer :</string>
+    <string name="onb_extra_loading_desc">Une image personnalisée affichée pendant que la voiture se connecte</string>
+
+    <!-- Onboarding wizard: permissions step + Settings > Permissions -->
+    <string name="onb_permissions_title">Activer les autorisations</string>
+    <string name="onb_permissions_help">Activez les autorisations dont l\'appli a besoin pour que tout fonctionne sans demandes inattendues plus tard. Vous pouvez les modifier à tout moment.</string>
+    <string name="onb_perms_enable_all">Tout activer</string>
+    <string name="perm_allow">Autoriser</string>
+    <string name="perm_granted">Accordée</string>
+    <!-- %1$s permission name -->
+    <string name="perm_optional_format">%1$s (facultatif)</string>
+    <string name="permissions">Autorisations</string>
+    <string name="permissions_desc">Vérifier et accorder les autorisations dont l\'appli a besoin</string>
+    <string name="perm_mic_title">Microphone</string>
+    <string name="perm_mic_help">Permet à Android Auto d\'utiliser les commandes vocales, l\'Assistant Google et les appels téléphoniques.</string>
+    <string name="perm_location_title">Position</string>
+    <string name="perm_location_help">Envoie le GPS au téléphone pour la navigation, recherche les connexions sans fil et pilote le mode nuit basé sur la position.</string>
+    <string name="perm_nearby_title">Appareils à proximité</string>
+    <string name="perm_nearby_help">Nécessaire pour se connecter en Bluetooth et en Wi-Fi, transmettre l\'audio Bluetooth et démarrer automatiquement sur un appareil appairé.</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_help">Affiche la notification permanente pendant qu\'Android Auto est actif.</string>
+    <string name="perm_overlay_title">Afficher par-dessus les autres applis</string>
+    <string name="perm_overlay_help">Permet à l\'appli d\'ouvrir l\'écran de projection par-dessus les autres applis, y compris au démarrage automatique.</string>
+    <string name="perm_write_settings_title">Modifier les réglages système</string>
+    <string name="perm_write_settings_help">Permet à l\'appli d\'activer automatiquement le point d\'accès pour les connexions sans fil.</string>
+    <string name="perm_storage_title">Stockage</string>
+    <string name="perm_storage_help">Nécessaire pour sauvegarder et restaurer vos réglages, et pour choisir une image de chargement personnalisée.</string>
+
+    <!-- Onboarding wizard: car brand / vehicle identity -->
+    <string name="onb_vehicle_title">Votre voiture</string>
+    <string name="onb_vehicle_input_hint">Marque ou nom</string>
+    <string name="onb_vehicle_help_aa">Ce nom est envoyé à Android Auto. Il apparaît dans l\'historique des connexions de votre téléphone et sur l\'écran de bienvenue d\'Android Auto.</string>
+    <string name="onb_vehicle_help_sideload">Choisir une vraie marque de voiture affiche aussi son logo sur le bouton de sortie d\'Android Auto, mais Android Auto cesse alors d\'afficher les applis installées en dehors du Play Store. Gardez « Google » ou « Qonecta Unit » si vous utilisez ces applis.</string>
+    <string name="onb_vehicle_help_advanced">Vous pouvez affiner les détails de votre véhicule dans l\'onglet Avancé. Nous n\'utilisons pas ces données ; elles sont uniquement envoyées à Android Auto, qui les exige.</string>
+    <string-array name="vehicle_brands">
+        <item>Google</item>
+        <item>Android</item>
+        <item>Audi</item>
+        <item>BMW</item>
+        <item>Chevrolet</item>
+        <item>Chrysler</item>
+        <item>Fiat</item>
+        <item>Ford</item>
+        <item>Honda</item>
+        <item>Hyundai</item>
+        <item>Jeep</item>
+        <item>Kia</item>
+        <item>Mazda</item>
+        <item>Mercedes-Benz</item>
+        <item>Nissan</item>
+        <item>Peugeot</item>
+        <item>Renault</item>
+        <item>Subaru</item>
+        <item>Suzuki</item>
+        <item>Tesla</item>
+        <item>Toyota</item>
+        <item>Volkswagen</item>
+        <item>Volvo</item>
+    </string-array>
+
+    <!-- Onboarding wizard (round 2) -->
+    <string name="onb_language_help">Choisissez la langue de l\'appli.</string>
+    <string name="connection_kind_usb">USB</string>
+    <string name="onb_connection_usb_detail">Téléphone connecté en USB, par câble direct ou via un adaptateur USB sans fil.</string>
+    <string name="onb_conn_usb_label">USB (ou adaptateur)</string>
+    <string name="onb_connection_self_detail">Le mode autonome exécute Android Auto sur cet appareil sans connecter de téléphone.</string>
+    <string name="connection_kind_all">Tous</string>
+
+    <!-- Resolution recommendation / bandwidth warnings -->
+    <string name="resolution_recommended_format">%1$s (recommandée)</string>
+    <string name="resolution_high_bandwidth_format">%1$s · bande passante élevée</string>
+    <string name="resolution_too_high_title">Résolution supérieure à celle de l\'écran</string>
+    <string name="resolution_too_high_message">Cette résolution dépasse ce que votre écran prend en charge. L\'image est limitée à ce que votre écran peut afficher (%1$s) : une résolution plus élevée consomme donc plus de bande passante sans améliorer la qualité.</string>
+    <string name="resolution_high_bandwidth_title">Bande passante plus élevée requise</string>
+    <string name="resolution_high_bandwidth_message">Cette résolution consomme beaucoup plus de bande passante et exige une connexion solide : un bon Wi-Fi 5 GHz ou une connexion USB stable. En cas de latence, choisissez une résolution plus basse.</string>
+    <string name="resolution_use_anyway">Utiliser quand même</string>
+    <string name="resolution_use_recommended">Utiliser la recommandée</string>
+    <!-- DPI: warning when the chosen resolution is higher than the panel supports -->
+    <string name="dpi_resolution_over_panel_warning">La résolution choisie (%1$s) est supérieure à celle de votre écran. Elle est limitée à %2$s, et le DPI est calculé en conséquence. Si l\'affichage semble incorrect, utilisez la résolution recommandée (%2$s).</string>
+    <!-- First-projection renderer confirmation (issue #767) -->
+    <string name="renderer_confirm_question">Voyez-vous l\'écran Android Auto ?</string>
+    <string name="renderer_confirm_yes">Oui</string>
+    <string name="renderer_confirm_switch">Changer de moteur de rendu</string>
+    <string name="renderer_switched_to">Moteur de rendu : %1$s</string>
+    <string name="onb_connection_all_detail">Affiche les réglages USB et Wi-Fi.</string>
+    <string name="onb_connection_warning">Choisir un type de connexion masque les réglages qui ne s\'y appliquent pas, dans Basique comme dans Avancé. Pour les revoir, choisissez plus tard un autre mode dans les réglages de connexion.</string>
+    <string name="onb_more_appearance">Plus de réglages d\'apparence</string>
+    <string name="onb_automation_title">Automatisation</string>
+    <string name="onb_automation_help">Choisissez comment l\'appli démarre et se connecte d\'elle-même. Ouvrez les réglages de connexion auto pour faire glisser l\'ordre de priorité.</string>
+    <string name="onb_gps_title">Position</string>
+    <string name="onb_gps_help">Quel GPS Android Auto doit-il utiliser pour la navigation ?</string>
+    <string name="onb_gps_this_device">Cet appareil</string>
+    <string name="onb_gps_phone">Téléphone connecté</string>
+    <string name="onb_do_it_later">Le faire plus tard</string>
+    <string name="onb_display_dpi_label">Taille d\'Android Auto</string>
+    <!-- Full-word DPI size names, used as accessibility labels for the S/M/L/XL buttons -->
+    <string name="onb_dpi_small">Petit</string>
+    <string name="onb_dpi_medium">Moyen</string>
+    <string name="onb_dpi_large">Grand</string>
+    <string name="onb_dpi_huge">Très grand</string>
+    <string name="onb_appearance_more_hint">Vous trouverez d\'autres options de mode sombre dans les Réglages.</string>
+    <string name="onb_automation_more_hint">Vous trouverez d\'autres options dans les réglages de connexion auto et de démarrage auto.</string>
+    <string name="onb_dpi_help">Un DPI plus élevé agrandit les icônes et le texte d\'Android Auto : moins d\'éléments tiennent à l\'écran. Un DPI plus bas les réduit : davantage d\'éléments tiennent. Le réglage s\'applique à la connexion d\'Android Auto.</string>
+    <!-- %1$d recommended DPI value -->
+    <string name="onb_dpi_recommended">Recommandé pour votre écran : %1$d dpi</string>
+    <string name="onb_change_later">Vous pourrez modifier ce choix plus tard dans les Réglages.</string>
+    <string name="dpi_automatic">Automatique</string>
+    <string name="dpi_automatic_desc">Utiliser la densité de l\'appareil</string>
+    <string name="dpi_automatic_desc_format">Utilise la densité de l\'appareil (%1$d DPI)</string>
+    <string name="dpi_value_format">%1$d DPI</string>
+    <string name="dpi_input_hint">DPI</string>
+
+    <string name="title_activity_settings">SettingsActivity</string>
+    <string name="dummy_button">Bouton factice</string>
+    <string name="dummy_content">CONTENU\nFACTICE</string>
+    <string name="allowed">Autorisé</string>
+    <string name="ignored">Ignoré</string>
+    <string name="exit">Quitter</string>
+    <string name="video">Android Auto</string>
+    <string name="self_mode">Mode autonome</string>
+    <string name="to_android_auto">Vers Android Auto</string>
+    <string name="title">Qonecta Unit+</string>
+    <string name="remove">Supprimer</string>
+    <string name="usb">USB</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="dpi">Densité de pixels (DPI)</string>
+    <string name="pixel_aspect_ratio">Rapport d\'aspect des pixels</string>
+    <string name="mic_sample_rate">Fréquence d\'échantillonnage du micro</string>
+    <string name="keymap">Affectation des touches</string>
+    <string name="night_mode">Mode sombre (Android Auto)</string>
+    <string name="night_mode_threshold">Seuil du mode nuit</string>
+    <string name="enter_threshold_value">Saisir la valeur du seuil</string>
+    <string name="threshold_lux_desc">Valeur en lux (0–10000). En dessous = nuit.</string>
+    <string name="threshold_brightness_desc">Valeur de luminosité (0–255). En dessous = nuit.</string>
+    <string name="threshold_light_title">Sensibilité à la lumière</string>
+    <string name="threshold_brightness_title">Niveau de luminosité</string>
+    <string name="threshold_light_hint">Le mode sombre s\'active quand la lumière ambiante descend sous ce niveau</string>
+    <string name="threshold_brightness_hint">Le mode sombre s\'active quand la luminosité de l\'écran est inférieure à cette valeur. Android exprime la luminosité de 0 à 255, mais la plage réelle peut varier selon l\'appareil. Vous devrez peut-être faire des essais pour trouver le bon seuil pour votre appareil.</string>
+    <string name="current_light_reading">Lumière actuelle : %d lux</string>
+    <string name="current_brightness_reading">Luminosité actuelle : %d / 255</string>
+    <string name="enable_fine_lux_control">Réglage fin (0–100 lux)</string>
+    <string name="night_mode_start">Heure de début du mode nuit</string>
+    <string name="night_mode_end">Heure de fin du mode nuit</string>
+
+    <string name="app_theme">Mode sombre (application)</string>
+    <string name="app_theme_description">Gérer l\'apparence visuelle de l\'appli</string>
+    <string name="change_app_theme">Changer le thème de l\'appli</string>
+    <string name="monochrome_icons">Icônes monochromes</string>
+    <string name="monochrome_icons_description">Utiliser des icônes en niveaux de gris sur l\'écran d\'accueil en mode Sombre ou Sombre extrême</string>
+    <string name="use_extreme_dark">Utiliser le mode Sombre extrême</string>
+    <string name="use_extreme_dark_description">Utiliser un fond noir pur quand le mode sombre est actif</string>
+    <string name="use_gradient_background">Utiliser un fond dégradé</string>
+    <string name="use_gradient_background_description_on">L\'appli dessine son propre fond avec le cercle dégradé centré</string>
+    <string name="use_gradient_background_description_off">Le fond classique de l\'appli est utilisé</string>
+    <string name="use_gradient_background_description_on_auto">L\'appli dessine son propre fond avec le cercle dégradé centré. Ne s\'applique pas au mode Sombre extrême</string>
+    <string name="use_gradient_background_description_off_auto">Le fond classique de l\'appli est utilisé. Ne s\'applique pas au mode Sombre extrême</string>
+    <string name="category_dark_mode">Mode sombre</string>
+    <string name="category_automation">Automatisation</string>
+    <string name="dark_mode_settings">Réglages du mode sombre</string>
+    <string name="app_theme_short">Appli</string>
+    <string name="night_mode_short">Android Auto</string>
+    <string name="aa_monochrome">Android Auto en monochrome</string>
+    <string name="aa_monochrome_description">Réduit les couleurs d\'Android Auto pour la conduite de nuit. Nécessite le mode d\'affichage GLES. Ne s\'applique que si le mode sombre est activé</string>
+    <string name="aa_desaturation">Désaturation</string>
+    <string name="aa_desaturation_description">Règle la quantité de couleur retirée. Ne s\'applique que si le mode sombre est activé</string>
+    <string name="gles_required_title">GLES requis</string>
+    <string name="gles_required_message">Le mode monochrome a besoin du rendu GLES pour appliquer un filtre en niveaux de gris à la sortie vidéo. Activer GLES ?</string>
+    <string name="enable_gles">Activer GLES</string>
+    <string name="category_navigation">Navigation</string>
+    <string name="category_wireless">Connexion sans fil</string>
+
+    <string name="reconnection_required_title">Reconnexion nécessaire</string>
+    <string name="reconnection_required_message">L\'appareil est en attente. Débranchez puis rebranchez le câble USB pour relancer Android Auto.</string>
+
+    <string name="bluetooth_address_s">Adresse Bluetooth</string>
+    <string name="enter_bluetooth_mac">Saisir l\'adresse MAC Bluetooth</string>
+    <string name="reset">Réinitialiser</string>
+    <string name="reset_settings">Rétablir les valeurs par défaut</string>
+    <string name="reset_settings_confirm">Voulez-vous vraiment rétablir tous les réglages à leurs valeurs par défaut ? L\'appli va redémarrer.</string>
+    <string name="reset_settings_description">Efface toute la configuration, les données en cache et les préférences de connexion auto. L\'appli redémarrera pour appliquer les valeurs d\'usine.</string>
+    <string name="gps_for_navigation">GPS pour la navigation</string>
+    <string name="gps_for_navigation_description">Utiliser le GPS pour la navigation</string>
+    <string name="enabled">Activé</string>
+    <string name="disabled">Désactivé</string>
+    <string name="resolution">Résolution</string>
+    <string name="change_resolution">Changer la résolution</string>
+    <string name="change_dpi">Changer le DPI</string>
+    <string name="change_view_mode">Changer le mode d\'affichage</string>
+    <string name="view_mode">Mode d\'affichage</string>
+    <string name="surface_view">SurfaceView</string>
+    <string name="texture_view">TextureView</string>
+    <string name="gles_view">GLES20</string>
+    <string name="auto">Auto</string>
+    <string name="screen_orientation">Orientation de l\'écran</string>
+    <string name="change_screen_orientation">Changer l\'orientation de l\'écran</string>
+    <string name="orientation_system_default">Par défaut du système</string>
+    <string name="orientation_auto_sensor">Auto (capteur)</string>
+    <string name="orientation_landscape">Paysage (0°)</string>
+    <string name="orientation_landscape_reverse">Paysage inversé (180°)</string>
+    <string name="orientation_portrait">Portrait (90°)</string>
+    <string name="orientation_portrait_reverse">Portrait inversé (270°)</string>
+    <string name="enter_dpi_value">Saisir la valeur DPI (0 pour auto)</string>
+    <string name="enter_pixel_aspect_ratio_value">Rapport d\'aspect des pixels x10000 (10000 = pixels carrés)</string>
+    <string name="custom_margin">Marges personnalisées</string>
+    <string name="custom_margin_description">Définir des marges d\'affichage personnalisées (0 pour auto)</string>
+    <string name="enter_custom_margins">Saisir les marges personnalisées (0 pour auto)</string>
+    <string name="margin_left">Gauche</string>
+    <string name="margin_top">Haut</string>
+    <string name="margin_right">Droite</string>
+    <string name="margin_bottom">Bas</string>
+
+    <string name="start_in_fullscreen_mode">Mode d\'écran</string>
+    <string name="start_in_fullscreen_mode_description">Choisissez comment gérer les barres système (état et navigation).</string>
+    <string name="fullscreen_none">Normal (toutes les barres visibles)</string>
+    <string name="fullscreen_immersive">Immersif (par-dessus l\'encoche)</string>
+    <string name="fullscreen_status_only">Masquer uniquement la barre d\'état</string>
+    <string name="fullscreen_immersive_avoid_notch">Immersif (éviter l\'encoche)</string>
+    <string name="fullscreen_immersive_avoid_notch_desc">Masque toutes les barres et ajoute une marge pour que l\'encoche ne recouvre pas la projection.</string>
+
+    <string name="usb_status">État USB : %s</string>
+    <string name="projection_status">État de la projection : %s</string>
+    <string name="connected">Connecté</string>
+    <string name="disconnected">Déconnecté</string>
+    <string name="running">En cours</string>
+    <string name="not_running">Arrêté</string>
+    <string name="no_android_auto_device_connected">Aucun appareil Android Auto connecté. Vérifiez la connexion USB.</string>
+    <string name="no_usb_device_connected">Aucun appareil USB connecté.</string>
+    <string name="press_back_again_to_exit">Appuyez à nouveau sur Retour pour quitter</string>
+    <string name="back">Retour</string>
+    <string name="debug_mode">Mode débogage</string>
+    <string name="debug_mode_description">Activer une journalisation plus détaillée</string>
+    <string name="log_level">Niveau des journaux</string>
+    <string name="log_level_description">Filtrer le niveau des journaux à l\'export</string>
+    <string name="log_source">Source des journaux</string>
+    <string name="log_source_logcat">Logcat</string>
+    <string name="log_source_applog_file">Directement dans un fichier</string>
+    <string name="log_location">Emplacement des journaux</string>
+    <string name="log_location_default">Par défaut (stockage de l\'appli)</string>
+    <string name="log_location_downloads">Dossier Téléchargements</string>
+    <string name="start_log_capture">Démarrer la capture des journaux</string>
+    <string name="start_log_capture_description">Commencer à enregistrer des journaux complets pour le débogage</string>
+    <string name="start_log_capture_in_applog_file">Les messages ne sont écrits dans un fichier que pendant la capture</string>
+    <string name="start_log_capture_in_silent">Impossible de démarrer l\'enregistrement : niveau de journalisation Silencieux sélectionné</string>
+    <string name="stop_log_capture">Arrêter la capture des journaux</string>
+    <string name="stop_log_capture_description">Enregistrement en cours… appuyez pour arrêter</string>
+    <string name="export_logs">Exporter les journaux</string>
+    <string name="export_logs_description">Enregistrer les journaux pour le débogage</string>
+
+
+    <string name="not_set">Non défini</string>
+    <string name="keymap_description">Modifier l\'affectation des touches de l\'écran de la voiture</string>
+
+    <string name="key_soft_left">Touche gauche</string>
+    <string name="key_soft_right">Touche droite</string>
+    <string name="key_dpad_up">D-pad haut</string>
+    <string name="key_dpad_down">D-pad bas</string>
+    <string name="key_dpad_left">D-pad gauche</string>
+    <string name="key_dpad_right">D-pad droite</string>
+    <string name="key_dpad_center">D-pad centre (OK)</string>
+    <string name="key_media_play">Lecture</string>
+    <string name="key_media_pause">Pause</string>
+    <string name="key_media_play_pause">Lecture/pause</string>
+    <string name="key_media_next">Piste suivante</string>
+    <string name="key_media_prev">Piste précédente</string>
+    <string name="key_search">Commande vocale</string>
+    <string name="key_double_press_assistant">Commande vocale – double appui</string>
+    <string name="key_double_press_hint">Appuyez une fois sur la touche à utiliser (par exemple le clic de la molette). Deux appuis rapides ouvrent l\'assistant vocal ; un appui simple garde sa fonction habituelle, environ 0,5 s plus tard.</string>
+    <string name="key_call">Téléphone (décrocher)</string>
+    <string name="key_endcall">Fin d\'appel (refuser)</string>
+    <string name="key_music">Musique</string>
+    <string name="key_nav">Navigation</string>
+    <string name="key_night">Basculer le mode nuit</string>
+    <string name="key_enter">Entrée</string>
+    <string name="key_home">Accueil</string>
+    <string name="key_app_switch">Changer d\'appli / Récentes</string>
+    <string name="key_button_a">Bouton A (sélection)</string>
+    <string name="key_button_b">Bouton B (retour)</string>
+
+    <!-- Language Settings -->
+    <string name="app_language">Langue de l\'appli</string>
+    <string name="system_default">Par défaut du système</string>
+    <string name="change_language">Changer de langue</string>
+
+    <!-- Categories for SettingsFragment -->
+    <string name="category_general">Général</string>
+    <string name="auto_start_self_mode">Démarrage auto du mode autonome</string>
+    <string name="auto_start_self_mode_description">Démarrer automatiquement le mode autonome à l\'ouverture de l\'application.</string>
+    <string name="usb_auto_connect">Connexion USB auto</string>
+    <string name="usb_auto_connect_description">Se connecter automatiquement à un appareil USB connu à l\'ouverture de l\'application.</string>
+    <string name="auto_start_bt_label">Démarrage auto via Bluetooth</string>
+    <string name="auto_start_bt_description">Ouvrir automatiquement Qonecta Unit quand un appareil Bluetooth donné se connecte.</string>
+    <string name="listen_for_usb_devices_label">Détecter les appareils USB</string>
+    <string name="listen_for_usb_devices_description">Afficher l\'invite système Android quand un appareil USB est branché.</string>
+    <string name="show_toast_messages">Afficher les messages contextuels</string>
+    <string name="show_toast_messages_description">Afficher des messages d\'état lors de la connexion, de la déconnexion et du changement de mode.</string>
+    <string name="auto_start_usb_label">Démarrage auto via USB</string>
+    <string name="auto_start_usb_description">Ouvrir automatiquement l\'appli et tenter la connexion quand un appareil USB est branché</string>
+    <string name="auto_start_settings">Réglages du démarrage auto</string>
+    <string name="auto_start_settings_description">Choisir quand l\'appli démarre automatiquement</string>
+    <string name="auto_start_oem_warning">Cet appareil peut exiger d\'activer le démarrage automatique et de retirer l\'optimisation de batterie ou les restrictions en arrière-plan pour cette appli.\n\nSur les écrans de voiture avec Quick Boot (démarrage rapide), le démarrage auto peut ne pas fonctionner. Cherchez « DuraSpeed » dans les réglages système et activez-y cette appli. Sur certains écrans de voiture, DuraSpeed est masqué et une appli comme « Hidden Settings » peut être nécessaire pour le trouver. Si vous n\'avez pas DuraSpeed, essayez de désactiver Quick Boot.</string>
+    <string name="auto_start_on_boot_label">Lancer au démarrage</string>
+    <string name="auto_start_on_boot_description">Ouvrir automatiquement l\'appli au démarrage de l\'appareil. Nécessite l\'autorisation « Afficher par-dessus les autres applis » sur Android 10+</string>
+    <string name="auto_start_screen_on_label">Lancer à l\'allumage de l\'écran</string>
+    <string name="auto_start_screen_on_description">Ouvrir l\'appli chaque fois que l\'écran s\'allume. Idéal pour les écrans de voiture qui ne s\'éteignent jamais complètement ou qui utilisent un démarrage rapide où les autres options de démarrage auto ne fonctionnent pas. Déconseillé sur téléphone ou tablette.</string>
+    <string name="select_bt_device">Choisir un appareil Bluetooth</string>
+    <string name="bt_device_not_set">Non défini</string>
+    <string name="auto_start_wifi_label">Démarrage auto via Wi-Fi</string>
+    <string name="auto_start_wifi_description">Ouvrir automatiquement Qonecta Unit à la connexion à un SSID Wi-Fi donné.</string>
+    <string name="auto_start_wifi_ssid_label">SSID Wi-Fi</string>
+    <string name="auto_start_wifi_ssid_description">Se connecter uniquement si connecté à ce SSID Wi-Fi</string>
+    <string name="auto_start_wifi_warning">Fonction héritée : elle peut ne pas fonctionner de façon fiable sur Android 8+ en raison des restrictions en arrière-plan. Vérifiez que l\'appli est exclue de l\'optimisation de batterie.</string>
+    <string name="enter_wifi_ssid">Saisir le SSID Wi-Fi</string>
+    <string name="wifi_ssid_not_set">Non défini</string>
+    <string name="bt_permission_denied_title">Autorisation Bluetooth requise</string>
+    <string name="bt_permission_denied_message">L\'autorisation Bluetooth est nécessaire pour choisir des appareils appairés. Accordez-la dans les réglages de l\'appli.</string>
+    <string name="overlay_permission_title">Autorisation de démarrage en arrière-plan</string>
+    <string name="overlay_permission_description">Pour que Qonecta Unit s\'ouvre automatiquement à la connexion Bluetooth, activez l\'autorisation « Afficher par-dessus les autres applis » sur l\'écran suivant.</string>
+    <string name="open_settings">Réglages</string>
+    <string name="cannot_open_settings">Impossible d\'ouvrir les réglages système</string>
+    <string name="right_hand_drive">Conduite à droite</string>
+    <string name="right_hand_drive_description">Placer l\'interface pour la conduite à droite</string>
+    <string name="wireless_connection_settings">Connexion sans fil</string>
+    <string name="category_graphic">Graphismes</string>
+
+    <string name="static_bssid_title">BSSID fixe</string>
+    <string name="static_bssid_enter_value">Saisir le BSSID (XX:XX:XX:XX:XX:XX)</string>
+    <string name="static_bssid_desc">Définir manuellement le BSSID pour la négociation sans fil si la détection auto est bloquée par les autorisations système</string>
+
+    <string name="custom_insets">Retraits personnalisés (marges)</string>
+    <string name="inset_top">Haut</string>
+    <string name="inset_bottom">Bas</string>
+    <string name="inset_left">Gauche</string>
+    <string name="inset_right">Droite</string>
+    <string name="category_debug">Débogage</string>
+
+    <!-- Video Settings -->
+    <string name="category_video">Vidéo</string>
+    <string name="force_software_decoding">Forcer le décodage logiciel</string>
+    <string name="force_software_decoding_description">Peut corriger des problèmes sur certains appareils, mais moins performant</string>
+    <string name="software_video_decoder">Source du décodeur logiciel</string>
+    <string name="software_video_decoder_bundled">FFmpeg intégré</string>
+    <string name="software_video_decoder_device">MediaCodec de l\'appareil</string>
+    <string name="wireless_mode">Mode sans fil</string>
+    <string name="wireless_mode_description">Choisir comment l\'appli se connecte sans fil (liste manuelle, recherche auto du téléphone ou mode Wireless Launcher)</string>
+    <string-array name="wireless_connection_modes">
+        <item>Manuel (liste)</item>
+        <item>Recherche auto (Headunit Server)</item>
+        <item>Wireless Helper (en attente du téléphone)</item>
+        <item>Android Auto natif (négociation officielle)</item>
+    </string-array>
+    <string name="auto_connect_last_session">Reconnexion auto à la dernière session</string>
+    <string name="auto_connect_last_session_description">Se reconnecter automatiquement au dernier appareil utilisé au lancement de l\'appli</string>
+    <string name="auto_connect_single_usb">Connexion auto de l\'appareil USB</string>
+    <string name="auto_connect_single_usb_description">Se connecter automatiquement quand un seul appareil compatible est disponible</string>
+    <string name="auto_connect_settings">Réglages de connexion auto</string>
+    <string name="auto_connect_settings_description">Configurer les méthodes de connexion auto et leur ordre de priorité</string>
+    <string name="auto_connect_help">Ces méthodes s\'exécutent automatiquement à l\'ouverture de l\'appli. Activez celles que vous voulez, puis faites-les glisser pour définir l\'ordre. La première méthode activée qui réussit sera utilisée.</string>
+    <string name="auto_connect_priority">Priorité %d</string>
+    <string name="auto_connect_all_disabled">Toutes désactivées</string>
+    <string name="drag_to_reorder">Faire glisser pour réorganiser</string>
+    <string name="move_up">Monter</string>
+    <string name="move_down">Descendre</string>
+    <string name="auto_connecting_single_usb">Connexion auto à l\'appareil USB…</string>
+    <string name="video_codec">Codec vidéo</string>
+    <string name="fps_limit">Limite de FPS</string>
+    <string name="save">Enregistrer</string>
+    <string name="save_and_restart">Enregistrer (reconnexion nécessaire)</string>
+    <string name="add_new">Ajouter</string>
+    <string name="cancel">Annuler</string>
+    <string name="enable">Activer</string>
+    <string name="pref_stretch_screen_title">Étirer pour remplir l\'écran</string>
+    <string name="pref_stretch_screen_summary">Ignore le format d\'image pour remplir tout l\'écran (supprime les bandes noires)</string>
+    <string name="forced_scale">Mise à l\'échelle forcée (correctif hérité)</string>
+    <string name="forced_scale_description">Corrige des problèmes de mise à l\'échelle sur certains appareils anciens utilisant SurfaceView. À n\'utiliser que si l\'image paraît déformée ou décalée.</string>
+    <string name="hud_mirroring">Mode HUD (miroir horizontal)</string>
+    <string name="hud_mirroring_description">Inverse l\'affichage horizontalement pour le reflet sur le pare-brise (affichage tête haute). Nécessite le mode d\'affichage TextureView ou GLES20 (ne fonctionne pas avec SurfaceView).</string>
+    <string name="use_measured_touch_surface">Correctif expérimental d\'alignement tactile</string>
+    <string name="use_measured_touch_surface_description">Normalise la saisie tactile par rapport à la zone de projection mesurée. Peut aider si les petites commandes d\'Android Auto semblent décalées.</string>
+
+
+    <!-- Audio Settings -->
+    <string name="category_audio">Audio</string>
+    <string name="enable_audio_sink">Récepteur audio</string>
+    <string name="enable_audio_sink_description">Si désactivé, l\'écran de la voiture ne recevra pas l\'audio. Le son sera joué par le téléphone.</string>
+    <string name="static_audio_focus">Focus audio statique</string>
+    <string name="static_audio_focus_description">Fait croire au téléphone que le focus audio est toujours détenu, ce qui évite les pertes de routage audio sur les écrans de voiture génériques. Atténue aussi le son par logiciel pendant les instructions vocales de navigation.</string>
+    <string name="media_key_routing">Envoyer les touches multimédia à Android Auto</string>
+    <string name="media_key_routing_always">Toujours</string>
+    <string name="media_key_routing_auto">Automatique</string>
+    <string name="media_key_routing_never">Jamais</string>
+    <string name="media_key_routing_always_hint">Suivant, précédent et lecture/pause sont toujours envoyés à Android Auto. Utilisez ce mode, sauf si un appui saute deux pistes.</string>
+    <string name="media_key_routing_auto_hint">Cesse de les envoyer tant que cet écran de voiture a une connexion multimédia Bluetooth avec le téléphone, car cette connexion effectue déjà l\'action. Choisissez ce mode si un appui saute deux pistes et que votre téléphone est appairé à cet écran de voiture.</string>
+    <string name="media_key_routing_never_hint">Ne les envoie jamais et laisse les touches au Bluetooth. Choisissez ce mode si un appui saute deux pistes et que votre téléphone est appairé au système d\'origine de la voiture plutôt qu\'à cet écran — le mode Automatique ne peut pas détecter cette connexion.</string>
+    <string name="media_key_routing_hint_common">Seules les touches multimédia sont concernées. Les molettes, le D-pad, Retour et Entrée arrivent toujours à Android Auto.</string>
+    <string name="playback_focus_mode">Mettre en pause les autres sources audio pendant la lecture</string>
+    <string name="playback_focus_mode_auto">Automatique</string>
+    <string name="playback_focus_mode_always">Toujours</string>
+    <string name="playback_focus_mode_never">Jamais</string>
+    <string name="playback_focus_mode_auto_hint">Met en pause un autre lecteur de l\'écran de la voiture (par exemple la radio) pendant la lecture audio d\'Android Auto, mais pas si une liaison audio Bluetooth est connectée — cette liaison est généralement le même téléphone, et la mettre en pause couperait le son d\'Android Auto lui-même.</string>
+    <string name="playback_focus_mode_always_hint">Met toujours en pause les autres sources audio pendant la lecture d\'Android Auto. Si votre musique s\'arrête au bout d\'une ou deux secondes dès que le Bluetooth est activé, revenez sur Automatique.</string>
+    <string name="playback_focus_mode_never_hint">Ne touche jamais au focus audio du système. Les autres sources audio de l\'écran de la voiture peuvent continuer à jouer par-dessus Android Auto.</string>
+    <string name="playback_focus_mode_static_hint">Avec le focus audio statique activé, ce réglage s\'applique dès la connexion du téléphone et dure toute la session, et pas seulement pendant la lecture audio.</string>
+    <string name="separate_audio_streams">Flux audio séparés</string>
+    <string name="separate_audio_streams_description">Canaux audio séparés pour la musique, les appels et les notifications au lieu d\'un flux multimédia unique (peut mal fonctionner sur certains appareils).</string>
+    <string name="use_aac_audio">Utiliser l\'audio AAC</string>
+    <string name="use_aac_audio_description">Utiliser le codec AAC pour l\'audio afin d\'économiser de la bande passante (expérimental).</string>
+    <string name="attach_hw_dsp_equalizer">Déclencheur d\'égaliseur DSP matériel</string>
+    <string name="attach_hw_dsp_equalizer_description">Attache un effet d\'égaliseur factice à la session audio pour forcer le routage DSP matériel sur certains écrans de voiture. Laissez désactivé si vous utilisez ViPER4Android / ViperFX ou si le son est étouffé sur les anciennes versions d\'Android.</string>
+    <string name="audio_volume_offset">Décalage du volume audio</string>
+    <string name="media_volume_offset">Décalage du volume multimédia</string>
+    <string name="assistant_volume_offset">Décalage du volume de l\'assistant</string>
+    <string name="navigation_volume_offset">Décalage du volume de navigation</string>
+    <string name="microphone_settings">Réglages du micro</string>
+    <string name="microphone_settings_description">Configurer l\'entrée du micro et le traitement audio.</string>
+    <string name="mic_input_source">Source d\'entrée du micro</string>
+    <string name="mic_input_source_description">Choisir la source audio du micro.</string>
+    <string-array name="mic_input_sources">
+        <item>Par défaut (choix du système)</item>
+        <item>Micro intégré (entrée brute)</item>
+        <item>Reconnaissance vocale (bruit réduit)</item>
+        <item>Communication vocale (écho + bruit supprimés)</item>
+        <item>Casque Bluetooth (SCO)</item>
+    </string-array>
+    <string name="mic_echo_canceler">Annulation d\'écho (AEC)</string>
+    <string name="mic_echo_canceler_description">Tente de supprimer l\'écho du micro. Désactivez en cas de silence ou de distorsion.</string>
+    <string name="mic_noise_suppressor">Suppression du bruit (NS)</string>
+    <string name="mic_noise_suppressor_description">Tente de réduire le bruit de fond. Désactivez si votre voix semble étouffée.</string>
+    <string name="mic_auto_gain_control">Contrôle automatique du gain (AGC)</string>
+    <string name="mic_auto_gain_control_description">Ajuste automatiquement le volume du micro. Désactivez si le volume est instable.</string>
+    <string name="mic_feature_unsupported">Cette fonction n\'est pas prise en charge par votre appareil.</string>
+
+    <!-- Info Settings -->
+    <string name="category_info">Infos</string>
+    <string name="about">À propos &amp; assistance</string>
+    <string name="about_description">Plus d\'informations sur Qonecta Unit. Basé sur DiAuto (shihabal3amri) et Open Headunit, AGPL-3.0.</string>
+
+    <!-- Support / report a problem screen -->
+    <string name="support">Signaler un problème</string>
+    <string name="support_description">Rechercher ou signaler des bugs sur GitHub</string>
+    <string name="support_title">Signaler un problème</string>
+    <string name="support_help">Si vous rencontrez un bug ou un problème, cherchez-le d\'abord dans la liste des tickets GitHub. Si personne ne l\'a encore signalé, ouvrez un nouveau ticket en décrivant ce qui se passe, votre écran de voiture et les étapes pour le reproduire.</string>
+    <string name="support_open_issues">Ouvrir la page des tickets GitHub</string>
+    <string name="support_scan_qr">Ou scannez ce code QR pour ouvrir la liste des tickets sur un autre appareil.</string>
+    <string name="support_github_account_warning">Remarque : un compte GitHub gratuit est nécessaire pour créer un ticket.</string>
+
+    <!-- Reporting rules modal (shown from a button under the QR on the Support screen) -->
+    <string name="support_rules_button">Règles de signalement</string>
+    <string name="support_rules_intro">Seules deux choses sont obligatoires. Tout le reste est facultatif, mais aide à résoudre votre problème bien plus vite.</string>
+    <string name="support_rules_section_required">Obligatoire</string>
+    <string name="support_rules_section_recommend">Recommandations (facultatif)</string>
+    <string name="support_rules_english_desc">Rédigez toujours votre ticket en anglais. C\'est la seule langue que partagent le mainteneur et la plupart des personnes qui aident ici, et un fil en plusieurs langues devient vite une petite tour de Babel où personne ne peut aider personne. Personne ne vous juge, ni votre niveau d\'anglais ni votre façon d\'écrire : ne vous inquiétez pas des fautes. Si besoin, un traducteur comme Google Traduction ou DeepL, ou une IA comme ChatGPT ou Claude, peut rédiger et mettre au propre votre message en anglais.</string>
+    <string name="support_rules_device_title">Indiquez ce qui exécute l\'appli</string>
+    <string name="support_rules_device_desc">La version d\'Android de l\'appareil qui projette Android Auto (votre écran de voiture ou autre écran), ainsi que sa marque et son modèle si vous les connaissez.</string>
+    <string name="support_rules_connection_title">Indiquez comment vous vous connectez</string>
+    <string name="support_rules_connection_desc">Câble USB, adaptateur USB sans fil, Wi-Fi Direct, Wi-Fi (Headunit Server) ou mode autonome. En sans fil, précisez le modèle de l\'adaptateur ou du dongle.</string>
+    <string name="support_rules_appversion_title">Indiquez la version de l\'appli</string>
+    <string name="support_rules_appversion_desc">La version de Qonecta Unit, affichée sur l\'écran À propos.</string>
+    <string name="support_rules_logs_title">Joignez les journaux, juste après l\'incident</string>
+    <string name="support_rules_logs_desc">Dans les Réglages, passez à l\'onglet Avancé, activez le Mode débogage dans la section Débogage, reproduisez le problème, puis appuyez sur Exporter les journaux juste après, pour que le journal couvre le moment de la panne et pas seulement le début. Joignez ce fichier à votre ticket.</string>
+    <string name="support_rules_search_title">Pas de doublons</string>
+    <string name="support_rules_search_desc">Cherchez d\'abord parmi les tickets existants. Si un ticket ouvert décrit déjà votre problème, ajoutez-y vos détails en commentaire au lieu d\'en ouvrir un nouveau. N\'ouvrez un nouveau ticket que si aucun ne correspond.</string>
+    <string name="support_rules_phone_title">Votre téléphone compte aussi</string>
+    <string name="support_rules_phone_desc">Le modèle de votre téléphone, sa version d\'Android et la version de l\'appli Android Auto sur le téléphone. Certains problèmes viennent d\'une version précise d\'Android Auto.</string>
+    <string name="support_rules_describe_title">Décrivez-le clairement</string>
+    <string name="support_rules_describe_desc">Ce que vous avez fait, ce que vous attendiez et ce qui s\'est réellement passé. Une capture d\'écran ou une courte vidéo aide beaucoup pour les problèmes visuels.</string>
+    <string name="support_rules_oneissue_title">Un problème par ticket</string>
+    <string name="support_rules_oneissue_desc">Limitez chaque ticket à un seul problème pour qu\'il puisse être suivi et corrigé. Ouvrez des tickets distincts pour des problèmes sans rapport.</string>
+    <string name="version">Version</string>
+    <string name="about_title">À propos de Qonecta Unit</string>
+    <string name="copyright">© 2025-%d André Rinas · Qonecta Unit © 2026 CharlysEV</string>
+
+    <!-- Safety Disclaimer -->
+    <string name="disclaimer_title">Sécurité et responsabilité</string>
+    <string name="disclaimer_header">Avertissement important</string>
+    <string name="disclaimer_accept">J\'ai compris et j\'accepte</string>
+    <string name="disclaimer_text"><![CDATA[
+        <b>1. Concentrez-vous sur la route</b><br/>
+        Utiliser ce logiciel en conduisant peut être source de distraction et de danger. Donnez toujours la priorité à une conduite sûre et respectez le code de la route en vigueur. N\'utilisez cette application que lorsque vous pouvez le faire en toute sécurité.<br/><br/>
+        <b>2. Limitation de responsabilité</b><br/>
+        Qonecta Unit est fourni « en l\'état », sans garantie d\'aucune sorte. Les développeurs déclinent toute responsabilité en cas d\'accident, de dommage à votre véhicule ou à votre appareil, ou de conséquences juridiques découlant de l\'utilisation de ce logiciel.<br/><br/>
+        <b>3. Aucune affiliation</b><br/>
+        Ce projet est une initiative open source indépendante. Il n\'est ni affilié à Google LLC ou à la marque Android Auto, ni approuvé par eux, ni lié à eux de quelque manière que ce soit.
+    ]]></string>
+
+    <!-- Toast Messages -->
+    <string name="searching">Recherche…</string>
+    <string name="auto_connecting_to">Connexion automatique à %s…</string>
+    <string name="auto_connecting_usb">Connexion automatique au périphérique USB…</string>
+    <string name="already_connected">Déjà connecté</string>
+    <string name="already_scanning">Recherche déjà en cours…</string>
+    <string name="searching_headunit_server">Recherche du Headunit Server…</string>
+    <string name="already_searching_phone">Recherche du téléphone déjà en cours…</string>
+    <string name="searching_phone">Recherche du téléphone…</string>
+    <string name="key_mappings_reset">Attribution des touches réinitialisée</string>
+    <string name="press_key_to_assign">Appuyez sur une touche à attribuer à « %s »…</string>
+    <string name="key_assigned">« %1$s » attribuée à « %2$s »</string>
+    <string name="last_key_press">Dernière touche : %1$s (%2$d)</string>
+    <string name="scan">Rechercher</string>
+    <string name="scanning_network">Analyse du réseau…</string>
+    <string name="found_connecting">%s trouvé, connexion…</string>
+    <string name="no_devices_found">Aucun appareil trouvé</string>
+    <string name="unsaved_changes">Modifications non enregistrées</string>
+    <string name="unsaved_changes_message">Certaines modifications n\'ont pas été enregistrées. Voulez-vous les abandonner ?</string>
+    <string name="discard">Abandonner</string>
+    <string name="stopping_service">Arrêt du service pour appliquer les modifications…</string>
+    <string name="settings_saved">Réglages enregistrés</string>
+    <string name="category_backup">Sauvegarde</string>
+    <string name="export_settings">Exporter les réglages</string>
+    <string name="export_settings_description">Enregistrer une sauvegarde des réglages dans un fichier JSON</string>
+    <string name="export_settings_choose_location">Choisir l\'emplacement</string>
+    <string name="export_settings_downloads">Enregistrer dans Téléchargements</string>
+    <string name="export_settings_app_folder">Enregistrer dans le dossier de sauvegarde de l\'appli</string>
+    <string name="import_settings">Importer les réglages</string>
+    <string name="import_settings_description">Restaurer les réglages depuis une sauvegarde Qonecta Unit</string>
+    <string name="import_settings_choose_file">Choisir le fichier de sauvegarde</string>
+    <string name="import_settings_downloads">Importer depuis Téléchargements</string>
+    <string name="import_settings_app_folder">Importer depuis le dossier de sauvegarde de l\'appli</string>
+    <string name="settings_exported">Réglages exportés</string>
+    <string name="settings_backup_saved_to">Sauvegarde des réglages enregistrée dans :\n%1$s</string>
+    <string name="settings_export_failed">Échec de l\'export des réglages : %1$s</string>
+    <string name="settings_import_failed">Échec de l\'import des réglages : %1$s</string>
+    <string name="settings_imported">Réglages importés : %1$d appliqués, %2$d ignorés</string>
+    <string name="import_settings_discard_pending">Importer une sauvegarde abandonnera vos modifications de réglages non enregistrées. Continuer ?</string>
+    <string name="reset_settings_confirm_message">Tous les réglages vont revenir à leurs valeurs par défaut. Les sauvegardes et les fichiers de l\'appli ne seront pas supprimés. Continuer ?</string>
+    <string name="reset_settings_discard_pending">Réinitialiser les réglages abandonnera vos modifications de réglages non enregistrées. Continuer ?</string>
+    <string name="settings_reset">Réglages par défaut rétablis</string>
+    <string name="settings_reset_failed">Échec de la réinitialisation des réglages : %1$s</string>
+    <string name="storage_permission_denied_backup">Autorisation de stockage refusée. Impossible d\'utiliser Téléchargements.</string>
+    <string name="no_file_picker_title">Aucun sélecteur de fichiers disponible</string>
+    <string name="no_file_picker_message">Cet appareil ne dispose d\'aucun sélecteur de fichiers compatible. Vous pouvez utiliser Téléchargements ou le dossier de sauvegarde de l\'appli à la place.</string>
+    <string name="no_settings_backups_title">Aucune sauvegarde trouvée</string>
+    <string name="no_settings_backups_message">Aucune sauvegarde Qonecta Unit n\'a été trouvée dans le dossier de sauvegarde de l\'appli. Exportez d\'abord une sauvegarde dans ce dossier, puis importez-la ici.</string>
+    <string name="no_settings_backups_downloads_message">Aucune sauvegarde Qonecta Unit n\'a été trouvée dans Téléchargements. Exportez d\'abord une sauvegarde dans Téléchargements, puis importez-la ici.</string>
+    <string name="share_settings_backup">Partager la sauvegarde des réglages</string>
+    <string name="logs_exported">Journaux exportés</string>
+    <string name="log_saved_to">Journal enregistré dans :\n%s</string>
+    <string name="share">Partager</string>
+    <string name="close">Fermer</string>
+    <string name="failed_export_logs">Échec de l\'export des journaux</string>
+    <string name="failed_export_in_silent_logs">Impossible d\'exporter les journaux : le niveau de journalisation Silencieux est sélectionné</string>
+    <string name="switching_to_android_auto">Passage à Android Auto…</string>
+    <string name="switch_failed">Échec du basculement</string>
+    <string name="requesting_usb_permission">Demande d\'autorisation USB…</string>
+    <string name="enter_ip_address">Saisir l\'adresse IP</string>
+    <string name="switching_usb_accessory_mode">Passage du périphérique USB en mode accessoire %s</string>
+    <string name="success">Réussi</string>
+    <string name="failed">Échec</string>
+    <string name="failed_start_android_auto">Impossible de démarrer Android Auto</string>
+    <string name="failed_self_mode_android10">Le mode autonome est probablement bloqué par Google sous Android 10 (AA 16.4+).</string>
+    <string name="android_auto_starting">Démarrage d\'Android Auto…</string>
+    <string name="connection_interrupted">Connexion perdue</string>
+    <string name="connection_interrupted_detail">Nouvelle tentative…</string>
+    <string name="renderer_fallback_surface">La vidéo se figeait sans cesse : l\'affichage est passé à SurfaceView pour cette session. Si l\'image reste stable, réglez le mode d\'affichage sur SurfaceView dans les Réglages.</string>
+    <string name="wifi_disconnect_toast">Android Auto déconnecté : si vous utilisez AA sans fil, désactivez « Basculer entre les réseaux » ou « Accélération réseau » dans les réglages Wi-Fi du téléphone</string>
+    <string name="reset_usb_option">Réinitialiser la connexion USB</string>
+    <string name="reset_usb_timeout">Périphérique USB introuvable. Vérifiez la connexion.</string>
+    <string name="notification_service_running">Qonecta Unit est en cours d\'exécution</string>
+    <string name="boot_loop_paused_title">Démarrage sans fil suspendu</string>
+    <string name="boot_loop_paused_generic">Cet appareil a redémarré trois fois de suite peu après le lancement du sans-fil par Qonecta Unit ; le sans-fil a donc été laissé désactivé cette fois-ci. L\'USB fonctionne toujours. Ouvrez l\'appli pour le réactiver.</string>
+    <string name="boot_loop_paused_native_wifi_direct">Cet appareil a redémarré trois fois de suite peu après le lancement du sans-fil par Qonecta Unit ; le sans-fil a donc été laissé désactivé cette fois-ci. Sur certains écrans de voiture, la puce Wi-Fi fait planter tout le système quand un téléphone rejoint un réseau Wi-Fi Direct. Essayez de passer le mode Android Auto sur le point d\'accès de l\'écran de la voiture. L\'USB fonctionne toujours.</string>
+    <string name="notification_projection_active">Projection Android Auto en cours</string>
+    <string name="shortcut_connect_title">Connecter</string>
+    <string name="shortcut_connect_desc">Connexion auto au dernier téléphone</string>
+    <string name="shortcut_selfmode_title">Mode autonome</string>
+    <string name="shortcut_selfmode_desc">Lancer Android Auto sur cet appareil</string>
+    <string name="shortcut_disconnect_title">Déconnecter</string>
+    <string name="shortcut_disconnect_desc">Terminer la session en cours</string>
+    <string name="shortcut_exit_title">Quitter l\'appli</string>
+    <string name="shortcut_exit_desc">Arrêter tous les services et fermer l\'appli</string>
+    <string name="shortcut_night_mode_auto_title">Mode : auto</string>
+    <string name="shortcut_night_mode_auto_desc">Rétablir le mode nuit automatique</string>
+    <string name="shortcut_night_mode_day_title">Mode : jour</string>
+    <string name="shortcut_night_mode_day_desc">Forcer le mode jour</string>
+    <string name="shortcut_night_mode_night_title">Mode : nuit</string>
+    <string name="shortcut_night_mode_night_desc">Forcer le mode nuit</string>
+    <string name="setup_welcome_title">Configuration rapide</string>
+    <string name="setup_welcome_msg">Cet assistant vous aide à choisir les meilleurs réglages pour une expérience Android Auto fluide.\n\nVous pourrez toujours modifier ces réglages plus tard ou relancer cet assistant depuis les réglages de l\'appli.</string>
+    <string name="setup_start">Commencer</string>
+    <string name="setup_size_title">Taille de l\'écran</string>
+    <string name="setup_size_phone">Téléphone / petit (4-6\")</string>
+    <string name="setup_size_small">Petite tablette (7-8\")</string>
+    <string name="setup_size_standard">Standard (9-10\")</string>
+    <string name="setup_size_large">Grand (11\"+)</string>
+    <string name="setup_orientation_title">Orientation de l\'appareil</string>
+    <string name="setup_orientation_landscape">Paysage (horizontal)</string>
+    <string name="setup_orientation_portrait">Portrait (vertical)</string>
+    <string name="setup_result_title">Optimisation terminée</string>
+    <string name="setup_apply">Appliquer</string>
+    <string name="setup_widescreen_detected">Écran large détecté.</string>
+    <string name="auto_optimize">Optimiser les réglages automatiquement</string>
+    <string name="auto_optimize_desc">Lancer la vérification du système pour trouver les meilleurs réglages pour votre appareil.</string>
+
+    <!-- Navigation notifications (from any AA nav app) -->
+    <string name="show_navigation_notifications">Notifications de navigation</string>
+    <string name="show_navigation_notifications_description">Afficher « Dans X mètres, faites Y » et la rue actuelle dans les notifications (pour le débogage)</string>
+    <string name="media_session_aa_status_placeholder">Connecté</string>
+    <string name="sync_media_session_aa_metadata">Lecture en cours AA dans la session multimédia</string>
+    <string name="sync_media_session_aa_metadata_description">Afficher le titre, l\'artiste, la durée et la pochette provenant du téléphone dans la session multimédia du système et dans la notification multimédia</string>
+    <string name="nav_notification_channel_name">Navigation</string>
+    <string name="nav_notification_channel_description">Indications de navigation pas à pas d\'Android Auto</string>
+    <string name="nav_notification_title_format">Dans %1$d m — %2$s</string>
+    <string name="nav_notification_street_format">Rue : %1$s</string>
+    <string name="nav_action_unknown">Manœuvre</string>
+    <string name="nav_action_depart">Départ</string>
+    <string name="nav_action_name_change">Changement de nom</string>
+    <string name="nav_action_slight_turn">Virage léger</string>
+    <string name="nav_action_turn">Virage</string>
+    <string name="nav_action_sharp_turn">Virage serré</string>
+    <string name="nav_action_uturn">Demi-tour</string>
+    <string name="nav_action_on_ramp">Entrée sur la route</string>
+    <string name="nav_action_off_ramp">Bretelle de sortie</string>
+    <string name="nav_action_merge">Insertion</string>
+    <string name="nav_action_roundabout_enter">Entrer dans le rond-point</string>
+    <string name="nav_action_roundabout_exit">Sortir du rond-point</string>
+    <string name="nav_action_roundabout">Rond-point</string>
+    <string name="nav_action_straight">Tout droit</string>
+    <string name="nav_action_ferry">Ferry</string>
+    <string name="nav_action_ferry_train">Ferry / train</string>
+    <string name="nav_action_destination">Arrivée</string>
+    <string name="show_fps_counter">Afficher le compteur FPS</string>
+    <string name="show_fps_counter_description">Afficher les FPS en temps réel dans le coin supérieur gauche pendant la projection.</string>
+
+    <!-- Auto-start permission strings -->
+    <string name="reopen_on_reconnection_label">Rouvrir à la reconnexion</string>
+    <string name="reopen_on_reconnection_description">Quand vous appuyez sur le bouton Quitter, l\'appli reste active en arrière-plan et continue de surveiller les connexions USB. Si un appareil se reconnecte, l\'appli se rouvre automatiquement.</string>
+    <string name="overlay_permission_required">Le démarrage auto nécessite l\'autorisation « Afficher par-dessus les autres applis »</string>
+    <string name="usb_permission_denied">Autorisation USB refusée. Autorisez l\'accès USB pour vous connecter automatiquement.</string>
+    <string name="overlay_permission_denied_auto_start_disabled">Autorisation de superposition refusée. Le démarrage auto a été désactivé.</string>
+
+    <!-- Theme -->
+    <string name="use_white_background">Utiliser un fond d\'écran d\'accueil blanc</string>
+    <string name="category_input">Réglages de saisie</string>
+    <string name="enable_rotary">Activer le contrôleur rotatif</string>
+    <string name="enable_rotary_description">Annoncer la prise en charge des molettes et boutons rotatifs physiques. Désactivez cette option si votre écran tactile ne fonctionne pas correctement.</string>
+
+    <string name="kill_on_disconnect">Fermer l\'appli à la déconnexion</string>
+    <string name="kill_on_disconnect_description">Fermer automatiquement l\'appli quand Android Auto se déconnecte</string>
+    <string name="kill_on_disconnect_warning_title">Attention</string>
+    <string name="kill_on_disconnect_warning">Les réglages de reconnexion suivants sont incompatibles avec la fermeture de l\'appli à la déconnexion :\n\n%1$s\n\nVos réglages de connexion initiale (connexion auto, démarrage auto) fonctionneront toujours à l\'allumage de l\'écran de la voiture. En revanche, après la première déconnexion, l\'appli se fermera immédiatement au lieu de tenter de se reconnecter.\n\nRemarque : certains écrans de voiture de seconde monte ne s\'éteignent jamais complètement ; ils se mettent en veille prolongée, comme un téléphone qui verrouille son écran sans jamais s\'éteindre vraiment. Avec cette option activée, l\'appli se fermera après la première déconnexion et risque de ne pas se rouvrir automatiquement à la prochaine mise du contact.\n\nVoulez-vous désactiver les réglages de reconnexion listés ci-dessus ?</string>
+    <string name="kill_on_disconnect_disable_and_enable">Désactiver et activer</string>
+    <string name="kill_on_disconnect_enable_anyway">Activer quand même</string>
+    <string name="kill_on_disconnect_conflicts_disabled">Les réglages incompatibles ont été désactivés</string>
+    <string name="kill_on_disconnect_boot_warning">« Lancer au démarrage » est activé. Si l\'appli se ferme à la déconnexion et que cet appareil se met en veille au lieu de s\'éteindre, l\'appli risque de ne pas se rouvrir automatiquement à la prochaine mise du contact, car aucun événement de démarrage n\'est déclenché : l\'appareil sort simplement de veille.</string>
+    <string name="kill_on_disconnect_screen_on_warning">« Lancer à l\'allumage de l\'écran » est activé. Ce réglage ouvre l\'appli chaque fois que l\'écran s\'allume. Combiné à la fermeture à la déconnexion, l\'appli se fermera après la déconnexion mais se rouvrira dès que l\'écran se rallumera, ce qui crée une boucle de redémarrage.</string>
+
+    <string name="wifi_disabled_info">Info : le Wi-Fi est désactivé.</string>
+    <string name="bt_not_enabled">Le Bluetooth est désactivé</string>
+    <string name="bt_permission_denied">Autorisation Bluetooth refusée. Impossible de rechercher des appareils.</string>
+
+    <!-- Vehicle Info Settings -->
+    <string name="vehicle_info_settings">Informations du véhicule</string>
+    <string name="vehicle_info_settings_description">Personnaliser l\'affichage de votre véhicule sur votre téléphone</string>
+    <string name="ui_scale">Échelle de l\'interface</string>
+    <string name="ui_scale_home">Écran d\'accueil</string>
+    <string name="ui_scale_settings">Écran des réglages</string>
+    <string name="category_vehicle">Véhicule</string>
+    <string name="category_head_unit">Écran de la voiture</string>
+    <string name="vehicle_display_name_label">Nom affiché</string>
+    <string name="vehicle_display_name_description">Nom de ce véhicule affiché sur votre téléphone</string>
+    <string name="vehicle_make_label">Marque</string>
+    <string name="vehicle_make_description">Constructeur du véhicule (ex. : Honda, Toyota)</string>
+    <string name="vehicle_model_label">Modèle</string>
+    <string name="vehicle_model_description">Modèle du véhicule (ex. : Civic, Corolla)</string>
+    <string name="vehicle_year_label">Année</string>
+    <string name="vehicle_year_description">Année du véhicule</string>
+    <string name="vehicle_id_label">ID du véhicule</string>
+    <string name="vehicle_id_description">Identifiant interne uniquement. Le modifier amènera votre téléphone à considérer ce véhicule comme un autre, ce qui réinitialisera vos préférences Android Auto pour cette voiture.</string>
+    <string name="head_unit_make_label">Marque</string>
+    <string name="head_unit_make_description">Fabricant de l\'écran de la voiture</string>
+    <string name="head_unit_make_hint">Votre téléphone affiche ce nom dans les réglages Android Auto.\n\nAvec une vraie marque automobile, le logo de cette marque apparaît sur le bouton de sortie d\'Android Auto, mais Android Auto cesse alors de lister les applis installées hors du Play Store. Remettez « Google » pour que ces applis soient de nouveau listées.</string>
+    <string name="vehicle_make_hint">Avec une vraie marque automobile, le logo de cette marque apparaît sur le bouton de sortie d\'Android Auto, mais Android Auto cesse alors de lister les applis installées hors du Play Store. Remettez « Google » pour que ces applis soient de nouveau listées.</string>
+    <string name="head_unit_model_label">Modèle</string>
+    <string name="head_unit_model_description">Modèle de l\'écran de la voiture</string>
+    <string name="vehicle_year_error_invalid">Saisissez une année valide</string>
+    <string name="vehicle_year_error_max">L\'année ne peut pas dépasser %1$d</string>
+    <string name="vehicle_info_restart_note">Ces données sont envoyées à Android Auto à chaque connexion.</string>
+
+    <string name="auto_enable_hotspot">Activation auto du point d\'accès</string>
+    <string name="auto_enable_hotspot_description">Démarre automatiquement un point d\'accès Wi-Fi sur cet appareil. (Ne fonctionne pas sur tous les appareils)</string>
+    <string name="hotspot_warning_title">Fonction expérimentale</string>
+    <string name="hotspot_warning_message">Cette fonction utilise la réflexion et peut ne pas fonctionner sur tous les appareils. Elle peut aussi nécessiter d\'accorder manuellement l\'autorisation « Modifier les paramètres système ».</string>
+    <string name="hotspot_permission_title">Autorisation requise</string>
+    <string name="hotspot_permission_message">La fonction point d\'accès nécessite l\'autorisation « Modifier les paramètres système ». Activez-la sur l\'écran suivant.</string>
+
+    <string name="supported_nativeaa">Prise en charge sans fil améliorée</string>
+    <string name="supported_nativeaa_desc">Bonne nouvelle ! Votre appareil prend en charge le mode « Sans fil natif », qui offre une expérience Android Auto plus fluide. \n\nPour l\'activer, il faut actualiser le cache Bluetooth. Veuillez : \n1. Supprimer l\'appairage existant sur votre téléphone \n2. Appuyer sur OK pour redémarrer le Bluetooth \n3. Appairer de nouveau votre téléphone \n\nVoulez-vous passer au mode AA natif maintenant ?</string>
+    <string name="not_supported_nativeaa">Le sans-fil natif ne semble pas pris en charge</string>
+    <string name="not_supported_nativeaa_desc">Votre appareil ne prend peut-être pas en charge les fonctions Bluetooth ou Wi-Fi requises par le sans-fil natif. Vous pouvez quand même essayer, mais en cas d\'échec, utilisez plutôt le mode « Wireless Helper » ou « Auto (Headunit Server) ».</string>
+    <string name="external_bt_nativeaa">Le sans-fil natif ne peut pas fonctionner sur cet écran de voiture</string>
+    <string name="external_bt_nativeaa_desc">Cet écran de voiture utilise son propre module Bluetooth (%1$s) au lieu de celui qu\'Android expose aux applis. Votre téléphone s\'appaire avec ce module, donc tout ce que cette appli envoie en Bluetooth ne l\'atteint jamais : la connexion semblera fonctionner, puis se bloquera.\n\nIl s\'agit d\'une limite matérielle impossible à contourner depuis l\'appli. Utilisez l\'USB, ou le mode « Wireless Helper » ou « Auto (Headunit Server) », qui n\'ont pas besoin de la négociation Bluetooth.</string>
+
+    <string name="wait_for_wifi">Attendre le Wi-Fi avant le Wi-Fi Direct</string>
+    <string name="wait_for_wifi_description">Au démarrage, attendre que le Wi-Fi soit connecté avant de lancer le Wi-Fi Direct. Activez cette option si votre écran de voiture a besoin de quelques secondes pour se connecter au Wi-Fi après la mise sous tension.</string>
+    <string name="wait_for_wifi_timeout">Délai d\'attente du Wi-Fi</string>
+    <string name="wireless_24ghz_warning">Remarque : Android Auto sans fil sur un appareil 2,4 GHz peut provoquer des ralentissements, des saccades et des déconnexions. En cas de problème, testez en USB pour vérifier s\'il s\'agit d\'une limite du réseau.</string>
+    <string name="fake_speed_title">Désactiver le blocage vidéo (fausse vitesse)</string>
+    <string name="fake_speed_description">Indique au téléphone une vitesse faible constante (0,5 m/s) pour éviter que les contenus vidéo soient bloqués pendant la conduite. À utiliser avec prudence.</string>
+    <string name="wireless_mode_helper">Wireless Helper</string>
+    <string name="wireless_mode_native">Natif</string>
+    <string name="wireless_mode_server">Headunit Server</string>
+    <string name="server_mode_label">Mode serveur</string>
+    <string name="server_mode_manual">Manuel</string>
+    <string name="server_mode_auto">Auto</string>
+
+    <string name="helper_strategy_label">Stratégie de connexion (Helper)</string>
+    <string-array name="helper_strategies">
+        <item>Wi-Fi commun (NSD)</item>
+        <item>Wi-Fi Direct (P2P)</item>
+        <item>Google Nearby (bêta)</item>
+        <item>Point d\'accès du téléphone (hôte)</item>
+        <item>Point d\'accès de la voiture (passif)</item>
+    </string-array>
+
+    <string name="select_nearby_device">Sélectionner un appareil à proximité</string>
+    <string name="nearby_device_found">Appareil à proximité trouvé</string>
+    <string name="connecting_to_nearby">Connexion à %s…</string>
+
+    <string name="exit_dialog_title">Quitter Android Auto</string>
+    <string name="exit_dialog_stop">Arrêter la connexion</string>
+    <string name="exit_dialog_pip">Incrustation d\'image</string>
+    <string name="exit_dialog_background">Passer en arrière-plan</string>
+    <string name="exit_dialog_settings">Réglages rapides</string>
+    <string name="gesture_hint">Astuce : balayez depuis le bord gauche avec 2 doigts pour ouvrir le menu de sortie.</string>
+    <string name="audio_latency_multiplier">Multiplicateur de latence audio</string>
+    <string name="audio_latency_multiplier_description">Ajuster la taille du tampon audio (plus bas = moins de latence, plus haut = moins de saccades)</string>
+    <string name="audio_queue_capacity">Capacité de la file audio (backpressure)</string>
+
+    <!-- Custom loading screen -->
+    <string name="loading_screen">Écran de chargement</string>
+    <string name="loading_screen_default">Par défaut</string>
+    <string name="loading_screen_custom">Personnalisé</string>
+    <string name="loading_screen_dialog_title">Écran de chargement personnalisé</string>
+    <string name="loading_screen_select_file">Choisir un fichier</string>
+    <string name="loading_screen_remove">Supprimer</string>
+    <string name="loading_screen_recommendation">Résolution recommandée : %1$dx%2$d</string>
+    <string name="loading_screen_supported_formats">Formats pris en charge : images (PNG, JPG, BMP, WEBP, GIF) • vidéos (MP4, MKV, WEBM, 3GP) • max. : 10 Mo</string>
+    <string name="loading_screen_no_media">Aucun média personnalisé sélectionné</string>
+    <string name="loading_screen_file_too_large">Fichier trop volumineux (10 Mo max.)</string>
+    <string name="loading_screen_unsupported_format">Format non pris en charge. Utilisez un fichier image ou vidéo</string>
+    <string name="loading_screen_file_error">Impossible de charger le fichier sélectionné</string>
+    <string name="loading_screen_show_text">Afficher le texte « Démarrage d\'Android Auto »</string>
+    <string name="loading_screen_tap_preview">Appuyer pour un aperçu en plein écran</string>
+    <string name="loading_screen_tap_to_close">Appuyez n\'importe où pour fermer</string>
+    <string name="loading_screen_keep_aspect_ratio">Conserver les proportions</string>
+    <string name="loading_screen_scale">Mise à l\'échelle</string>
+    <string name="loading_screen_recommended_aspect_ratio">Format recommandé : %1$d:%2$d</string>
+    <string name="loading_screen_tap_fullscreen_hint">Appuyez sur l\'aperçu pour l\'afficher en plein écran</string>
+    <string name="loading_screen_loop_video">Lire en boucle les animations courtes</string>
+    <string name="media_action_previous">Précédent</string>
+    <string name="media_action_play">Lecture</string>
+    <string name="media_action_pause">Pause</string>
+    <string name="media_action_next">Suivant</string>
+    <string name="error_usb_permission_failed">Erreur système : impossible d\'afficher la demande d\'autorisation USB.</string>
+    <string name="wifi_autostart_title">Démarrage auto par Wi-Fi</string>
+    <string name="wifi_autostart_content">Connecté à %s. Appuyez pour lancer Android Auto.</string>
+
+    <!-- New strings merged from 2.3.1 -->
+    <string name="key_back">Retour</string>
+    <string name="bt_devices_selected">appareils sélectionnés</string>
+    <string name="bluetooth_adapter_label">Adaptateur Bluetooth</string>
+    <string name="bluetooth_adapter_description">Choisir l\'adaptateur/contrôleur Bluetooth à utiliser pour la négociation. Utile pour les systèmes à double Bluetooth.</string>
+    <string name="select_bt_adapter">Choisir l\'adaptateur Bluetooth</string>
+    <string name="manual_secondary_bt_service_title">Radio secondaire manuelle</string>
+    <string name="manual_secondary_bt_service_message">Avancé : force une radio Bluetooth supplémentaire, pour les écrans de voiture à double radio dont la seconde radio n\'est pas détectée automatiquement. Trouvez-la avec « adb shell service list » (cherchez une entrée qui évoque le Bluetooth, en plus de bluetooth_manager) ou dans un menu d\'ingénierie, puis collez soit le nom avant les deux-points, soit l\'interface indiquée entre crochets : les deux fonctionnent. Aucune garantie que cela aide partout : certains écrans de voiture utilisent une pile Bluetooth personnalisée à laquelle ce réglage ne peut pas se raccorder, quoi que vous saisissiez ici. Laissez vide pour désactiver.</string>
+    <string name="native_ap_transport">Transport réseau</string>
+    <string name="native_ap_transport_wifi_direct">Wi-Fi Direct</string>
+    <string name="native_ap_transport_hotspot">Point d\'accès</string>
+    <string name="native_local_hotspot_wifi_settings">Ouvrir les réglages Wi-Fi de la voiture</string>
+    <string name="native_local_hotspot_wifi_settings_unavailable">Ouvrez le Wi-Fi depuis l\'appli Réglages de la voiture.</string>
+    <string name="native_ap_transport_local_hotspot">Point d\'accès local</string>
+    <string name="native_ap_transport_local_hotspot_hint">Expérimental. Qonecta Unit utilise un point d\'accès local distinct pour Android Auto ; aucun forfait Internet pour la voiture n\'est nécessaire. Les anciennes versions d\'Android doivent permettre à l\'appli de vérifier un point d\'accès 5 GHz via le pilote Wi-Fi. Si la carte ou la musique saccadent sur DiLink 5.1, essayez de désactiver l\'interrupteur Wi-Fi dans les réglages de la voiture. Laissez le Bluetooth et le Wi-Fi de votre téléphone activés. La compatibilité dépend de la voiture.</string>
+    <string name="native_ap_transport_hint">Expérimental. Le téléphone rejoint le point d\'accès de cet appareil au lieu d\'un groupe Wi-Fi Direct. Activez vous-même le point d\'accès avant de vous connecter, et réglez-le sur 5 GHz si possible : en 2,4 GHz, le téléphone se connecte puis perd la session à répétition sans aucune image, sauf si vous baissez la résolution et la fréquence d\'images. Si le nom du réseau ne peut pas être lu automatiquement, saisissez-le ci-dessous.</string>
+    <string name="hotspot_interface_override">Interface réseau du point d\'accès</string>
+    <string name="hotspot_interface_override_message">Laissez vide pour la détecter automatiquement. Renseignez-la si le journal indique que plusieurs interfaces peuvent servir de point d\'accès, ou s\'il choisit la mauvaise. Le nom est celui que le journal indique après « Providing credentials from », ou l\'entrée contenant l\'adresse de votre point d\'accès dans « ip -brief addr » depuis un shell. Noms courants : ap0, wlan0, wlan1, wlan2, softap0, ra0.</string>
+    <string name="hotspot_ssid_override">Nom du point d\'accès (manuel)</string>
+    <string name="hotspot_ssid_override_message">Laissez vide pour lire automatiquement le nom dans les réglages de point d\'accès de cet appareil. Certains appareils empêchent les applis de le lire : si le journal indique que le nom n\'a pas pu être lu, saisissez-le ici exactement tel qu\'il apparaît dans vos réglages de point d\'accès.</string>
+    <string name="hotspot_password_override">Mot de passe du point d\'accès (manuel)</string>
+    <string name="hotspot_password_override_message">Laissez vide pour lire automatiquement le mot de passe. Nécessaire sur les appareils qui empêchent les applis de lire la configuration du point d\'accès. Ce mot de passe sera transmis au téléphone pour qu\'il se connecte.</string>
+    <string name="hotspot_config_unreadable_toast">Impossible de lire le nom du point d\'accès de cet appareil. Renseignez-le manuellement dans les Réglages, sous Nom/mot de passe du point d\'accès.</string>
+    <string name="native_wifi_version_exchange">Négociation moderne (échange de version)</string>
+    <string name="native_wifi_version_exchange_description">Commence la négociation Bluetooth en indiquant au téléphone la version de protocole que parle cet écran de voiture, comme le font les écrans d\'origine, au lieu de passer directement aux informations de connexion. Désactivé par défaut. À essayer si le sans-fil fonctionnait avant une mise à jour d\'Android Auto et ne fonctionne plus depuis ; si cela ne change rien, désactivez-le de nouveau.</string>
+    <!-- QR Code Generator -->
+    <string name="share_hotspot_qr_title">Configurer Wireless Helper</string>
+    <string name="share_hotspot_qr_desc">Afficher le QR code pour la connexion auto du téléphone</string>
+    <string name="hotspot_ssid_hint">SSID du point d\'accès</string>
+    <string name="hotspot_pass_hint">Mot de passe du point d\'accès</string>
+    <string name="hotspot_qr_description">QR code de configuration de Wireless Helper</string>
+    <string name="scan_with_wireless_helper">Scannez ce QR code avec le lecteur QR de Wireless Helper sur votre téléphone.</string>
+    <string name="share_hotspot_qr_error">Impossible de récupérer les identifiants du point d\'accès Wi-Fi actif. Vérifiez que votre point d\'accès est activé et que la localisation est activée.</string>
+    <string name="use_libusb">Utiliser le pilote USB natif</string>
+    <string name="use_libusb_description">Utiliser libusb pour la communication. Désactivez pour utiliser l\'API USB standard d\'Android.</string>
+
+    <string name="btn_show_qr">Afficher le QR code</string>
+    <string name="su_needed_keymaps_warning">Attention : votre écran de voiture doit être rooté ou disposer de Shizuku. Si c\'est le cas, vous devez accorder les droits SU lorsqu\'ils sont demandés. Les touches au volant ne fonctionneront probablement pas tant que ce n\'est pas réglé.</string>
+
+    <string name="self_mode_overlay_permission_description">Pour que le mode autonome démarre de façon fiable en arrière-plan, activez l\'autorisation « Afficher par-dessus les autres applis » sur l\'écran suivant.</string>
+
+    <!-- Manual coordinates (night mode) and geofenced locations -->
+    <string name="delete">Supprimer</string>
+    <string name="night_mode_coordinates">Coordonnées</string>
+    <string name="geofence_locations_title">Lieux</string>
+    <string name="geofence_none">Aucun</string>
+    <string name="geofence_count_summary">%1$d zones</string>
+    <string name="geofence_empty_hint">Aucun lieu pour l\'instant. Ajoutez-en un pour forcer le mode jour ou nuit selon la zone, ou pour limiter le démarrage auto à une zone.</string>
+    <string name="geofence_unnamed">Lieu sans nom</string>
+    <string name="geofence_add">Ajouter un lieu</string>
+    <string name="geofence_pick_location">Choisir un lieu</string>
+    <string name="geofence_name_hint">Nom (ex. : Maison)</string>
+    <string name="geofence_force_dark">Forcer le mode sombre dans cette zone</string>
+    <string name="geofence_allow_automation">Démarrage / connexion auto uniquement dans cette zone</string>
+    <string name="geofence_use_gps">Utiliser ma position actuelle</string>
+    <string name="geofence_no_location">Aucune position disponible pour l\'instant</string>
+    <string name="geofence_saved">Lieu enregistré</string>
+    <string name="geofence_delete_title">Supprimer le lieu ?</string>
+    <string name="geofence_delete_message">Ce lieu sera supprimé.</string>
+    <string name="geofence_internet_title">Connexion Internet requise</string>
+    <string name="geofence_internet_message">La carte a besoin d\'une connexion Internet pour se charger. Les tuiles de carte ne sont téléchargées que pendant que vous définissez le lieu.</string>
+    <string name="geofence_radius_summary">Rayon : %1$d m</string>
+    <string name="geofence_mode_dark">Sombre</string>
+    <string name="geofence_mode_light">Clair</string>
+    <string name="geofence_gate_on">Démarrage auto restreint</string>
+
+    <!-- Round 2 UX: shared location section, scoped places, don't-show-again -->
+    <string name="location_section">Localisation</string>
+    <string name="sunrise_location_title">Position pour le lever/coucher du soleil</string>
+    <string name="sunrise_location_gps">GPS (automatique)</string>
+    <string name="sunrise_location_fixed">Point fixe</string>
+    <string name="geofence_pick_on_map">Choisir sur la carte</string>
+    <string name="geofence_overridden_note">Un lieu enregistré prend le dessus tant que vous vous y trouvez.</string>
+    <string name="geofence_current_status_label">Actuellement</string>
+    <string name="geofence_current_status">%1$s (dans %2$s)</string>
+    <string name="geofence_override_theme">Forcer un thème ici</string>
+    <string name="geofence_dark_inside">Sombre dans cette zone</string>
+    <string name="geofence_scope_label">S\'applique à</string>
+    <string name="geofence_scope_app">Appli</string>
+    <string name="geofence_scope_aa">Android Auto</string>
+    <string name="geofence_scope_both">Les deux</string>
+    <string name="geofence_gate_here">Démarrage / connexion auto uniquement ici</string>
+    <string name="dont_show_again">Ne plus afficher</string>
+
+    <!-- Round 3: single Location screen + tri-state appearance -->
+    <string name="location_open_entry">Lieux et point de lever du soleil</string>
+    <string name="sunrise_section">Lever / coucher du soleil</string>
+    <string name="location_places_hint">Forcez un aspect clair ou sombre dans une zone, et limitez-y éventuellement le démarrage auto. Utilise le GPS.</string>
+    <string name="appearance_label">Dans la zone, définir l\'apparence</string>
+    <string name="appearance_off">Désactivé</string>
+
+    <!-- Round 4: Location as a mode -->
+    <string name="location_manage_places">Lieux enregistrés</string>
+    <string name="location_outside_label">Hors des lieux enregistrés</string>
+    <string name="location_places_desc">Définissez un aspect clair ou sombre dans une zone tant que vous vous y trouvez. Utilise le GPS.</string>
+    <string name="coordinates_enter">Saisir des coordonnées</string>
+    <string name="coordinate_latitude">Latitude</string>
+    <string name="coordinate_longitude">Longitude</string>
+    <string name="coordinates_invalid">Coordonnées non valides</string>
+    <string name="coordinates_format_help">Degrés décimaux, avec point ou virgule. Exemple : 40.4168, -3.7038</string>
+    <string name="sunrise_reference_help">Point de référence utilisé pour calculer le lever et le coucher du soleil. Choisissez votre position une fois ; cela fonctionne sans GPS.</string>
+
+    <!-- One-time rename notice shown on the home screen. -->
+    <string name="rename_notice_title">Notre nom devient Qonecta Unit</string>
+    <string name="rename_notice_message">Headunit Revived grandit grâce à vous, et devient un projet à part entière : Qonecta Unit. Nous déployons le nouveau nom au fil des prochaines mises à jour ; vous verrez donc peut-être encore l\'ancien nom à certains endroits pendant un moment.\n\nMême appli, mêmes personnes derrière, et tous vos réglages restent exactement tels quels.</string>
+    <string name="rename_notice_button">Compris</string>
+    <string name="byd_navigation_title">HUD et combiné d\'instruments BYD</string>
+    <string name="byd_navigation_description">Afficher les indications d\'Android Auto sur les écrans BYD compatibles. Expérimental ; la compatibilité varie selon le véhicule.</string>
+    <string name="cluster_map_title">Carte sur le combiné : Android Auto et CarPlay (expérimental)</string>
+    <string name="cluster_map_description">Affiche la carte de combiné de l\'appli de navigation sur le combiné d\'instruments de la voiture : Waze ou Google Maps avec Android Auto, Plans d\'Apple avec CarPlay. S\'applique à la prochaine connexion.</string>
+    <string name="cluster_map_size">Taille de la carte</string>
+    <string name="cluster_map_size_normal">Normale (1920×720, nette)</string>
+    <string name="cluster_map_size_large">Grande (agrandie 1,5×)</string>
+    <string name="cluster_map_detail">Taille des libellés et du marqueur de la voiture</string>
+    <string name="cluster_map_detail_small">Petite</string>
+    <string name="cluster_map_detail_normal">Normale</string>
+    <string name="cluster_map_detail_large">Grande</string>
+    <string name="cluster_map_detail_extra_large">Très grande</string>
+    <string name="cluster_map_width">Largeur de la disposition</string>
+    <string name="cluster_map_width_compact">Compacte (encarts au-dessus et en dessous de la voiture)</string>
+    <string name="cluster_map_width_wide">Large (les encarts peuvent aller dans les coins)</string>
+    <string name="cluster_map_width_full">Pleine largeur</string>
+    <string name="cluster_marker_horizontal">Marqueur de la voiture : gauche / droite</string>
+    <string name="cluster_marker_vertical">Marqueur de la voiture : haut / bas</string>
+    <string name="cluster_marker_centre">Centre</string>
+    <string name="cluster_map_hint">Réglez le combiné sur la navigation réduite ou plein écran avec le menu des touches au volant. La carte reste affichée tant qu\'Android Auto est connecté, y compris derrière la caméra ou d\'autres applis. Waze et Google Maps prennent en charge la carte du combiné ; l\'encart de direction dépend de l\'appli.</string>
+    <string name="cluster_map_overlay_hint">Si la carte du combiné se ferme à l\'ouverture de la caméra ou d\'une autre appli, autorisez Qonecta Unit à s\'afficher par-dessus les autres applis. Facultatif : de nombreux écrans de voiture la gardent affichée sans cela.</string>
+    <string name="cluster_map_overlay_grant">Autoriser l\'affichage par-dessus les autres applis</string>
+    <string name="cluster_map_overlay_unavailable">Cet écran de voiture ne propose pas de page pour cette autorisation.</string>
+    <string name="byd_left_hand_traffic_title">Circulation à gauche</string>
+    <string name="byd_left_hand_traffic_description">Les ronds-points se prennent dans le sens horaire, comme au Royaume-Uni, au Japon ou en Australie. Laissez désactivé là où l\'on roule à droite. Sert à afficher le numéro de sortie des ronds-points sur les écrans BYD.</string>
+    <string name="da_connection_setup">Configuration de la connexion</string>
+    <string name="da_connection_setup_hint">Choisissez une connexion et configurez le point d\'accès de votre voiture.</string>
+    <string name="da_diagnostics">Diagnostic</string>
+    <string name="da_diagnostics_hint">Enregistrez ou partagez un rapport de connexion.</string>
+    <string name="diagnostic_report_instructions">Reproduisez le problème de connexion, puis enregistrez un rapport. Les rapports contiennent les journaux récents de l\'appli et les réglages de connexion, sans les identifiants enregistrés. Sous Android 10 ou version ultérieure, les rapports sont enregistrés dans Downloads/Qonecta Unit.</string>
+    <string name="save_diagnostic_report">Enregistrer le rapport de diagnostic</string>
+    <string name="choose_report_location">Choisir l\'emplacement</string>
+    <string name="setup_edit_hotspot">Modifier le point d\'accès enregistré · %1$s</string>
+    <string name="setup_not_set">Non défini</string>
+    <string name="setup_intro">Configurez une fois, c\'est prêt pour le prochain trajet.</string>
+    <string name="setup_saved_details_hint">Vos informations restent enregistrées. Les modifications s\'appliquent à la prochaine connexion.</string>
+    <string name="setup_choose_connection">1 · Choisissez votre connexion</string>
+    <string name="setup_built_in_car_hotspot">Point d\'accès intégré de la voiture</string>
+    <string name="setup_car_hotspot_hint">Utilisez le point d\'accès de la voiture. Sélectionnez 5 GHz dans les réglages de la voiture si possible.</string>
+    <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
+    <string name="setup_wifi_direct_hint">Configuration alternative · Nécessite le Wi-Fi de la voiture activé. Une liaison 2,4 GHz peut saccader.</string>
+    <string name="setup_configure_hotspot">2 · Configurez le point d\'accès de la voiture</string>
+    <string name="setup_hotspot_instructions">Activez le point d\'accès dans les réglages de la voiture et sélectionnez 5 GHz si possible. Recopiez exactement son nom et son mot de passe. Laissez le point d\'accès activé pendant la connexion. Inutile de vous y connecter manuellement sur votre téléphone : Qonecta Unit envoie les informations en Bluetooth une fois que vous avez appuyé sur Connecter le téléphone.</string>
+    <string name="setup_hotspot_on">Point d\'accès de la voiture activé · Vérifiez que 5 GHz est sélectionné dans les réglages de la voiture.</string>
+    <string name="setup_hotspot_off">Point d\'accès de la voiture désactivé · Activez-le avant de vous connecter.</string>
+    <string name="setup_hotspot_unknown">État du point d\'accès indisponible · Vérifiez-le dans les réglages de la voiture.</string>
+    <string name="setup_open_car_hotspot_settings">Ouvrir les réglages du point d\'accès de la voiture</string>
+    <string name="setup_save_and_use_hotspot">Enregistrer le point d\'accès et utiliser ce mode</string>
+    <string name="setup_hotspot_pending">Terminez la configuration · Enregistrez les informations du point d\'accès pour utiliser ce mode.</string>
+    <string name="setup_turn_hotspot_on_automatically">Activer le point d\'accès automatiquement</string>
+    <string name="setup_auto_hotspot_hint">Facultatif. Nécessite l\'accès « Modifier les paramètres système » et un micrologiciel de voiture compatible. Si le point d\'accès reste désactivé, activez-le dans les réglages de la voiture.</string>
+    <string name="setup_allow_automatic_hotspot_control">Autoriser le contrôle automatique du point d\'accès</string>
+    <string name="setup_system_settings_access_allowed">Accès aux paramètres système autorisé</string>
+    <string name="setup_automatic_control_needs_permission">Le contrôle automatique nécessite une autorisation</string>
+    <string name="setup_select_mode">2 · Sélectionnez une configuration ci-dessus</string>
+    <string name="setup_existing_connection_hint">Vos réglages de connexion actuels sont enregistrés. Choisissez l\'une des options sans fil ci-dessus pour utiliser cette configuration guidée.</string>
+    <string name="setup_prepare_car">2 · Préparez la voiture</string>
+    <string name="setup_wifi_direct_instructions">Activez le Wi-Fi de la voiture. Autorisez Localisation / Appareils à proximité si on vous le demande, et activez la localisation quand Android le demande. Si la lecture saccade, essayez le point d\'accès intégré de la voiture en 5 GHz.</string>
+    <string name="setup_pair_and_connect">3 · Appairez et connectez</string>
+    <string name="setup_pair_instructions">Laissez le Bluetooth et le Wi-Fi activés sur votre téléphone Android. Appairez-le au Bluetooth de la voiture. Revenez dans Qonecta Unit, appuyez sur Connecter le téléphone et sélectionnez votre téléphone. Acceptez les demandes d\'Android Auto sur le téléphone. Aucun forfait Internet pour la voiture n\'est requis ; les données mobiles dépendent des réglages réseau de votre téléphone.</string>
+    <string name="setup_open_bluetooth_settings">Ouvrir les réglages Bluetooth</string>
+    <string name="setup_review_app_permissions">Vérifier les autorisations de l\'appli</string>
+    <string name="setup_done_return_to_diauto">Terminé · Revenir à Qonecta Unit</string>
+    <string name="setup_prefer_a_cable">Vous préférez un câble ?</string>
+    <string name="setup_usb_instructions">Utilisez un câble USB de données et le port USB de données de la voiture. Déverrouillez votre téléphone et appuyez sur Connecter en USB sur l\'écran d\'accueil de Qonecta Unit. Aucune configuration de point d\'accès n\'est nécessaire.</string>
+    <string name="setup_hotspot_copy_hint">Recopiez le nom et le mot de passe depuis les réglages du point d\'accès de la voiture. Les enregistrer ici ne modifie pas le point d\'accès de la voiture.</string>
+    <string name="setup_hotspot_name">Nom du point d\'accès</string>
+    <string name="setup_hotspot_password">Mot de passe du point d\'accès</string>
+    <string name="setup_show_password">Afficher le mot de passe</string>
+    <string name="setup_car_hotspot_details">Informations du point d\'accès de la voiture</string>
+    <string name="setup_save_details">Enregistrer</string>
+    <string name="setup_hide_keyboard">Masquer le clavier</string>
+    <string name="setup_invalid_hotspot_name">Saisissez le nom du point d\'accès (1–32 octets)</string>
+    <string name="setup_invalid_hotspot_password">Saisissez le mot de passe du point d\'accès (8–63 caractères ASCII)</string>
+    <string name="setup_open_settings_manually">Ouvrez les réglages de la voiture depuis son écran d\'accueil.</string>
+    <string name="diagnostic_file_picker_unavailable">Aucun sélecteur de fichiers disponible. Utilisez Enregistrer le rapport de diagnostic sous Android 10 ou version ultérieure.</string>
+    <string name="diagnostic_saving_report">Enregistrement du rapport…</string>
+    <string name="diagnostic_report_saved">Rapport de diagnostic enregistré</string>
+    <string name="diagnostic_saved_to_your_selected_location">Enregistré à l\'emplacement choisi.</string>
+    <string name="diagnostic_share_diagnostic_report">Partager le rapport de diagnostic</string>
+    <string name="diagnostic_share_manually">Rapport enregistré. Ouvrez-le depuis votre gestionnaire de fichiers pour le partager.</string>
+    <string name="diagnostic_done">Terminé</string>
+    <string name="diagnostic_could_not_save_the_report">Impossible d\'enregistrer le rapport</string>
+    <string name="diagnostic_save_failure_hint">Vérifiez l\'espace de stockage disponible ou choisissez un autre emplacement.</string>
+    <string name="diagnostic_choose_location">Choisir l\'emplacement</string>
+    <string name="no_files_found">Aucun fichier trouvé</string>
+    <string name="audio_queue_unbounded">Sans limite (ancien mode)</string>
+    <string name="audio_queue_chunks">Blocs : %1$d</string>
+    <string name="audio_queue_low">10 blocs (faible latence)</string>
+    <string name="audio_queue_balanced">20 blocs (équilibré)</string>
+    <string name="audio_queue_high">50 blocs (latence élevée)</string>
+    <string name="audio_queue_backlog">Sans limite (file maximale)</string>
+    <string name="keymap_test_hint">Appuyez sur une touche pour tester…</string>
+    <string name="keymap_test_event">Touche : %1$s (%2$d) · %3$s</string>
+    <string name="cluster_theme">Thème du combiné dans la voiture</string>
+    <string name="cluster_theme_scenario">Scénario</string>
+    <string name="cluster_theme_map">Carte</string>
+    <string name="cluster_theme_simple">Simple</string>
+    <string name="cluster_turn_card_overlay">Encart de direction sur la carte du combiné</string>
+    <string name="cluster_turn_card_overlay_description">Affiche la prochaine direction, la distance et la rue par-dessus la carte du combiné, comme DiPlay.</string>
+    <string name="turn_card_now">Maintenant</string>
+    <string name="turn_card_distance_m">%1$d m</string>
+    <string name="turn_card_distance_km">%1$.1f km</string>
+    <string name="turn_card_exit">Sortie %1$d</string>
+    <string name="turn_card_info_arrival">Arrivée %1$s</string>
+    <string name="turn_card_info_duration_hm">%1$dh %2$dmin</string>
+    <string name="turn_card_info_duration_m">%1$dmin</string>
+    <string name="turn_card_info_km">%1$.1f km</string>
+    <string name="cluster_usage_access_hint">En mode Scénario, la carte latérale s\'affiche sur tous les écrans du combiné. Accordez à Qonecta Unit l\'« Accès aux données d\'utilisation » pour qu\'elle ne s\'affiche que sur l\'écran Carte. Si le bouton n\'ouvre rien, l\'accès peut être accordé via ADB : appops set com.andrerinas.headunitrevived GET_USAGE_STATS allow</string>
+    <string name="cluster_usage_access_grant">Autoriser l\'accès aux données d\'utilisation</string>
+    <string name="wifi_coex_projection_banner">Wi-Fi sur un autre canal (%1$s) — risque de saccades ou de coupures audio dans AA. Déconnectez le Wi-Fi de la voiture ou utilisez le point d\'accès.</string>
+</resources>

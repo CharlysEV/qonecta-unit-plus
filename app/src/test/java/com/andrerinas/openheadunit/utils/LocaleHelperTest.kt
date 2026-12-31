@@ -65,6 +65,11 @@ class LocaleHelperTest {
         assertEquals("简体中文", LocaleHelper.getDisplayName(Locale.SIMPLIFIED_CHINESE))
     }
 
+    @Test fun availableLocalesIncludesFrench() {
+        assertTrue(LocaleHelper.getAvailableLocales(context).contains(Locale.FRENCH))
+        assertEquals("Français", LocaleHelper.getDisplayName(Locale.FRENCH))
+    }
+
     @Test
     @Config(sdk = [29], qualifiers = "en")
     fun olderAndroidSwitchesResourcesAndRtlWithoutChangingTheProcessDefault() {
