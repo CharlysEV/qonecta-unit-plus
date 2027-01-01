@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qnv_title">New version %1$s</string>
+    <string name="qnv_have">You have %1$s</string>
+    <string name="qnv_update">Update</string>
+    <string name="qnv_later">Later</string>
+    <string name="qnv_mute">Skip this version</string>
+    <string name="qnv_link">Link the car</string>
+    <string name="qnv_how_linked">It is downloaded over Wi-Fi and you install it yourself.</string>
+    <string name="qnv_how_qr">Scan the code with your phone to download it from qonecta.app.</string>
+    <string name="qnv_switch">Tell me about new versions</string>
+    <string name="qnv_switch_desc">A notice on the home with the car stopped, at most once a day.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qnv_title">新版本 %1$s</string>
+    <string name="qnv_have">当前版本 %1$s</string>
+    <string name="qnv_update">更新</string>
+    <string name="qnv_later">稍后</string>
+    <string name="qnv_mute">跳过此版本</string>
+    <string name="qnv_link">关联车辆</string>
+    <string name="qnv_how_linked">通过 Wi-Fi 下载，由你自行安装。</string>
+    <string name="qnv_how_qr">用手机扫描二维码，从 qonecta.app 下载。</string>
+    <string name="qnv_switch">新版本提醒</string>
+    <string name="qnv_switch_desc">停车时在主页显示提醒，每天最多一次。</string>
+</resources>

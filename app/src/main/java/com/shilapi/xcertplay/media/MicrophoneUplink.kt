@@ -9,6 +9,7 @@ import com.shilapi.xcertplay.airplay.MicrophoneConfig
 import com.shilapi.xcertplay.airplay.MicrophoneCounters
 import com.shilapi.xcertplay.airplay.MicrophonePacketizer
 import com.shilapi.xcertplay.airplay.toHexString
+import com.andrerinas.openheadunit.decoder.MicOpenGuard
 import com.andrerinas.openheadunit.utils.AppLog
 import java.io.Closeable
 import java.net.DatagramPacket
@@ -26,12 +27,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class MicrophoneUplink(
     private val config: MicrophoneConfig,
     private val enabled: Boolean = false,
+    /** What the speakers play of this call; with it, its echo is taken out of the microphone. */
+    private val echoReference: EchoReference? = null,
 ) : Closeable {
     private val running = AtomicBoolean(false)
     private val firstPacketLogged = AtomicBoolean(false)
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var opusEncoder: OpusEncoder? = null
+    @Volatile private var echoPath: CallEchoPath? = null
     private var thread: Thread? = null
     private var sourceIndex = 0
     private var packetsSent = 0
@@ -55,6 +59,11 @@ internal class MicrophoneUplink(
     private fun startWithVoiceCommunication(): Boolean {
         if (!running.compareAndSet(false, true)) return true
 
+        MicOpenGuard.blockedReason()?.let {
+            note("microphone not opened: $it")
+            running.set(false)
+            return false
+        }
         val channelMask = if (config.channels >= 2) {
             AndroidAudioFormat.CHANNEL_IN_STEREO
         } else {
@@ -84,8 +93,10 @@ internal class MicrophoneUplink(
             running.set(false)
             return false
         }
+        val openingNs = System.nanoTime()
         val nextRecorder = createRecorder(MicSourcePolicy.SOURCES[sourceIndex])
         if (nextRecorder == null) {
+            noteOpened(false, openingNs)
             nextEncoder?.close()
             running.set(false)
             return false
@@ -108,7 +119,11 @@ internal class MicrophoneUplink(
         socket = nextSocket
         opusEncoder = nextEncoder
         return try {
+            echoPath = CallEchoPath.create(
+                echoReference, config.audioType, config.sampleRate, config.channels, config.frameBytes, ::note,
+            )?.also { it.attach(nextRecorder.audioSessionId) }
             nextRecorder.startRecording()
+            noteOpened(nextRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING, openingNs)
             thread = Thread({ capture(nextRecorder, nextSocket) }, "carplay-mic").apply {
                 isDaemon = true
                 start()
@@ -122,9 +137,14 @@ internal class MicrophoneUplink(
             true
         } catch (error: Exception) {
             note("microphone recording failed: ${error.javaClass.simpleName}")
+            noteOpened(false, openingNs)
             release()
             false
         }
+    }
+
+    private fun noteOpened(ok: Boolean, sinceNs: Long) {
+        MicOpenGuard.opened(ok, (System.nanoTime() - sinceNs) / 1_000_000L)?.let(::note)
     }
 
     private fun createRecorder(source: Int): AudioRecord? {
@@ -163,14 +183,23 @@ internal class MicrophoneUplink(
     /** Swaps to the next microphone input; null when there is none left or the uplink is closing. */
     private fun switchToNextSource(silent: AudioRecord): AudioRecord? {
         while (running.get()) {
+            // A car whose audio service struggles is left alone: no more inputs are tried.
+            if (MicOpenGuard.blockedReason() != null) return null
             val next = MicSourcePolicy.next(sourceIndex) ?: return null
             sourceIndex = next
             val source = MicSourcePolicy.SOURCES[next]
-            val created = createRecorder(source) ?: continue
+            val openingNs = System.nanoTime()
+            val created = createRecorder(source)
+            if (created == null) {
+                noteOpened(false, openingNs)
+                return null
+            }
             val started = runCatching {
+                echoPath?.attach(created.audioSessionId)
                 created.startRecording()
                 created.recordingState == AudioRecord.RECORDSTATE_RECORDING
             }.getOrDefault(false)
+            noteOpened(started, openingNs)
             val adopted = started && synchronized(this) {
                 if (running.get() && recorder === silent) {
                     recorder = created
@@ -213,12 +242,17 @@ internal class MicrophoneUplink(
             while (running.get()) {
                 val count = recorder.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
                 if (count < 0) {
-                    if (running.get()) note("microphone read failed code=$count")
+                    if (running.get()) {
+                        note("microphone read failed code=$count")
+                        if (count == AudioRecord.ERROR_DEAD_OBJECT) note(MicOpenGuard.serviceDied())
+                    }
                     return
                 }
                 if (count == 0) {
                     continue
                 }
+                val echo = echoPath
+                echo?.onRead(recorder, count / 2)
                 var offset = 0
                 while (offset < count && running.get()) {
                     val copied = minOf(frame.size - filled, count - offset)
@@ -240,6 +274,7 @@ internal class MicrophoneUplink(
                             windowFrames = 0
                             windowPeak = 0
                         }
+                        echo?.process(frame, offset / 2)
                         sendFrame(socket, counters, frame)
                         filled = 0
                         if (policy.shouldSwitch(peak, config.frameMillis)) {
@@ -332,6 +367,8 @@ internal class MicrophoneUplink(
     @Synchronized
     private fun release() {
         running.set(false)
+        echoPath?.close()
+        echoPath = null
         val currentRecorder = recorder
         recorder = null
         try {

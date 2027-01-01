@@ -28,3 +28,7 @@ The download site is static and uses no analytics scripts. GitHub and Telegram h
 visits and downloads according to their own policies.
 
 Questions: https://github.com/shihabal3amri/DiAuto/issues
+
+While the home is open, the app asks qonecta.app for the public list of versions, at most every 12
+hours, to tell you about a new one. The request carries nothing about the car or its owner; as with any
+website, the server sees the IP address. A linked car asks with its own account instead. Settings has a switch to turn it off.

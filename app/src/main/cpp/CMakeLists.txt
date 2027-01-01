@@ -82,6 +82,16 @@ target_compile_options(local_hotspot_radio PRIVATE -Wall -Wextra -Werror)
 add_library(linux_i2c_jni SHARED linux_i2c_jni.c)
 target_compile_options(linux_i2c_jni PRIVATE -Wall -Wextra)
 
+# Echo canceller of CarPlay calls: SpeexDSP 1.2.1 (BSD, speexdsp/COPYING) + JNI from DiPlay (GPL v3)
+add_library(speex_echo SHARED speex_echo_jni.c
+    speexdsp/mdf.c speexdsp/preprocess.c speexdsp/fftwrap.c
+    speexdsp/kiss_fft.c speexdsp/kiss_fftr.c speexdsp/filterbank.c)
+target_include_directories(speex_echo PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/speexdsp" "${CMAKE_CURRENT_SOURCE_DIR}/speexdsp/include")
+target_compile_options(speex_echo PRIVATE -O2 -w)
+target_compile_definitions(speex_echo PRIVATE FLOATING_POINT USE_KISS_FFT EXPORT=)
+target_link_libraries(speex_echo PRIVATE m)
+
 # =========================================================================
 # headqlink: emulador NES con el núcleo Nestopia (nestopia/, GPL v2+) + JNI hql_nes.cpp
 # =========================================================================

@@ -8,6 +8,7 @@ import android.os.Bundle
 import com.headqlink.unit.companion.BridgePrefsMode
 import com.headqlink.unit.companion.BridgeService
 import com.headqlink.unit.companion.BridgeState
+import com.headqlink.unit.companion.ChargingLiveMonitor
 import com.headqlink.unit.companion.CompanionI18n
 import com.headqlink.unit.companion.CompanionPrefs
 
@@ -50,6 +51,8 @@ class CompanionWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         CompanionWidgetUpdater.onWidgetsChanged()
         CompanionWidgetUpdater.render(context, appWidgetManager, appWidgetIds, CompanionWidgetViews.capture(context))
+        val pending = goAsync()
+        if (!CompanionWidgetUpdater.readIfOld(context) { pending.finish() }) pending.finish()
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -64,6 +67,7 @@ class CompanionWidget : AppWidgetProvider() {
     override fun onEnabled(context: Context) {
         CompanionWidgetUpdater.onWidgetsChanged()
         CompanionWidgetUpdater.forceRefresh(context)
+        ChargingLiveMonitor.syncJobSchedule(context)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

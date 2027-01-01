@@ -11,6 +11,7 @@ import com.headqlink.unit.companion.OwnCarPhoto
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
 import android.view.View
@@ -441,7 +442,8 @@ internal object CompanionWidgetViews {
             tr("Última", "Last", "Zuletzt", "Ultima", "Última", "上次") else carWord
         rv.setTextViewText(R.id.qc_w_car_status, "$prefix · $statusSuffix")
         val active = s.carOrdersReady && !s.sessionClosed
-        rv.setFloat(R.id.qc_w_car_row, "setAlpha", if (active) 1f else OFF_ALPHA)
+        // A launcher before Android 12 refuses this call and shows no widget at all.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) rv.setFloat(R.id.qc_w_car_row, "setAlpha", if (active) 1f else OFF_ALPHA)
         if (!active) {
             rv.setOnClickPendingIntent(R.id.qc_w_car_status, CompanionCarOrders.tapOrderPending(c, "setup", 7))
         } else {

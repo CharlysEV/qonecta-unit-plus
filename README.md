@@ -71,7 +71,7 @@ Thank you! ❤️
 
 ## Open-Source Credits & Licenses
 
-- Built on top of [Open Headunit](https://github.com/andreknieriem/open-headunit) / [DiAuto](https://github.com/shihabal3amri/DiAuto) (AGPL-3.0) and [xcertplay](https://github.com/shilapi/xcertplay) (GPL-3.0).
+- Built on top of [Open Headunit](https://github.com/andreknieriem/open-headunit) / [DiAuto](https://github.com/shihabal3amri/DiAuto) (AGPL-3.0) and [xcertplay](https://github.com/shilapi/xcertplay) (GPL-3.0). Echo canceller for CarPlay calls from [DiPlay](https://github.com/shihabal3amri/DiPlay) (GPL-3.0), which uses [SpeexDSP](https://gitlab.xiph.org/xiph/speexdsp) (BSD).
 - See [LICENSE](LICENSE), [COPYRIGHT_MICHAEL_REID_GPLv3AFFERO.txt](COPYRIGHT_MICHAEL_REID_GPLv3AFFERO.txt), and [PRIVACY.md](PRIVACY.md).
 - Android Auto is a trademark of Google LLC. Apple CarPlay is a trademark of Apple Inc. Independent community project, not affiliated with Leapmotor, Google, or Apple.
 ---

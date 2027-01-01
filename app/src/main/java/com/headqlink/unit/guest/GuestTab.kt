@@ -10,6 +10,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -24,6 +26,10 @@ import kotlin.concurrent.thread
 internal object GuestTab {
     /** By the window each one is on: a dialog covers the tab of its screen and keeps every touch, so it has its own. */
     private val tabs = WeakHashMap<View, View>()
+
+    /** On the driver's side, like the bar of Unit+. */
+    private val onRight: Boolean
+        get() = runCatching { com.andrerinas.openheadunit.utils.Settings(GuestNotices.host).rightHandDrive }.getOrDefault(false)
 
     fun resumed(activity: Activity) {
         if (GuestInput.place != null) return
@@ -50,14 +56,15 @@ internal object GuestTab {
             if (activity.isDestroyed || activity.isFinishing || tabs[on] != null || GuestInput.place != null) return@postDelayed
             val token = on.windowToken ?: return@postDelayed if (tries > 0) put(activity, on, tries - 1) else Unit
             runCatching {
-                val tab = build(activity)
+                val right = onRight
+                val tab = build(activity, right)
                 activity.windowManager.addView(tab, WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT,
                 ).apply {
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    gravity = (if (right) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL
                     this.token = token
                 })
                 tabs[on] = tab
@@ -77,9 +84,32 @@ internal object GuestTab {
         activity.window?.peekDecorView()?.let { gone(activity, it) }
     }
 
-    private fun build(activity: Activity): View {
+    private fun build(activity: Activity, right: Boolean): View {
         fun dp(v: Int) = (v * activity.resources.displayMetrics.density).toInt()
-        val menu = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(10), dp(10), dp(4), dp(10)) }
+        val menu = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; if (right) setPadding(dp(4), dp(10), dp(10), dp(10)) else setPadding(dp(10), dp(10), dp(4), dp(10)) }
+        val closed = if (right) "‹" else "›"
+        val opened = if (right) "›" else "‹"
+        val handle = TextView(activity).apply {
+            text = closed
+            textSize = 34f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(0xFF4FD1C5.toInt())
+            contentDescription = "Qonecta"
+            setOnClickListener {
+                val open = menu.visibility != View.VISIBLE
+                menu.visibility = if (open) View.VISIBLE else View.GONE
+                text = if (open) opened else closed
+            }
+            // Not left to the click: narrow and flush with the edge, a finger that slides off it before lifting cancels it (#247).
+            setOnTouchListener { v, event ->
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    v.performClick()
+                }
+                true
+            }
+        }
         fun item(label: String, color: Int, what: String) = menu.addView(TextView(activity).apply {
             text = label
             textSize = 19f
@@ -87,32 +117,22 @@ internal object GuestTab {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply { setColor(color); cornerRadius = dp(16).toFloat() }
-            setOnClickListener { menu.visibility = View.GONE; door(activity, what) }
+            setOnClickListener { menu.visibility = View.GONE; handle.text = closed; door(activity, what) }
         }, LinearLayout.LayoutParams(dp(200), dp(64)).apply { topMargin = dp(5); bottomMargin = dp(5) })
         item(GuestNotices.host.qg(R.string.qg_to_qonecta), 0xFF1F8A5B.toInt(), GuestDoorActivity.QONECTA)
         item(GuestNotices.host.qg(R.string.qg_apps), 0xFF1F6FB5.toInt(), GuestDoorActivity.APPS)
         item("✕ " + GuestNotices.host.qg(R.string.qg_close), GuestDeskActivity.CLOSE, GuestDoorActivity.CLOSE)
         return LinearLayout(activity).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
                 setColor(0xE6101A22.toInt())
                 val r = dp(18).toFloat()
-                cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+                cornerRadii = if (right) floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r) else floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
             }
-            addView(menu)
-            addView(TextView(activity).apply {
-                text = "›"
-                textSize = 34f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(0xFF4FD1C5.toInt())
-                contentDescription = "Qonecta"
-                setOnClickListener {
-                    val open = menu.visibility != View.VISIBLE
-                    menu.visibility = if (open) View.VISIBLE else View.GONE
-                    text = if (open) "‹" else "›"
-                }
-            }, LinearLayout.LayoutParams(dp(34), dp(130)))
+            if (!right) addView(menu)
+            addView(handle, LinearLayout.LayoutParams(dp(44), dp(150)))
+            if (right) addView(menu)
         }
     }
 

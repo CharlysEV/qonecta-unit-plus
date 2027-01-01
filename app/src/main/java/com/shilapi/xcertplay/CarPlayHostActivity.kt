@@ -3257,6 +3257,9 @@ class CarPlayHostActivity : FragmentActivity() {
                 }
             },
             experimentalCarMicEnabled = microphoneAvailable,
+            callEchoCancellation = runCatching {
+                com.andrerinas.openheadunit.utils.Settings(this).carPlayEchoCancellation
+            }.getOrDefault(true),
             alternateScreenEnabled = alternateVideoWidth != null && alternateVideoHeight != null,
         )
     }

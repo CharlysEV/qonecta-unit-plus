@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.headqlink.unit.companion.CompanionI18n.tr
 import com.headqlink.unit.companion.cloud.CompanionCloud
+import com.headqlink.unit.companion.widget.CompanionWidgetUpdater
 import com.headqlink.unit.companion.widget.CompanionCarOrders
 import com.headqlink.unit.companion.widget.WidgetActionActivity
 import java.text.SimpleDateFormat
@@ -133,7 +134,8 @@ object ChargingLiveMonitor {
         val app = ctx.applicationContext
         val js = app.getSystemService(JobScheduler::class.java) ?: return
         val prefs = CompanionPrefs(app)
-        val enabled = prefs.anyBackgroundAlertEnabled
+        // The home screen widget needs the reading too, alerts or not.
+        val enabled = prefs.anyBackgroundAlertEnabled || CompanionWidgetUpdater.hasWidgets(app)
         val hasSession = CompanionCloud.canPollStatus(app)
 
         if (!enabled || !hasSession) {
@@ -155,7 +157,7 @@ object ChargingLiveMonitor {
     private fun cancelAllMonitoring(ctx: Context) {
         cancelLiveNotification(ctx)
         scheduleFastAlarm(ctx, 0L)
-        if (!CompanionPrefs(ctx).anyBackgroundAlertEnabled) {
+        if (!CompanionPrefs(ctx).anyBackgroundAlertEnabled && !CompanionWidgetUpdater.hasWidgets(ctx)) {
             runCatching { ctx.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID_CHECK) }
         }
     }

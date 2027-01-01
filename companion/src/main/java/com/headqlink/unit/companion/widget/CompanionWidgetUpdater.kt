@@ -3,15 +3,21 @@ package com.headqlink.unit.companion.widget
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.headqlink.unit.companion.BridgeState
 import com.headqlink.unit.companion.CompanionI18n.tr
 import com.headqlink.unit.companion.UnitTelemetry
 import com.headqlink.unit.companion.cloud.CompanionCloud
+import kotlin.concurrent.thread
 
 /**
  * Mantiene actualizado el widget de pantalla de inicio cuando cambia el estado del puente, la telemetría
@@ -21,6 +27,9 @@ import com.headqlink.unit.companion.cloud.CompanionCloud
 object CompanionWidgetUpdater {
 
     private const val COALESCE_MS = 200L
+
+    @Volatile
+    private var lastTry = 0L
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile
@@ -46,6 +55,37 @@ object CompanionWidgetUpdater {
             schedule(app)
         }
         main.postDelayed({ forceRefresh(app) }, 1_000L)
+        // Android holds back the periodic reading while the phone sleeps: catch up when the driver unlocks it (#246).
+        runCatching {
+            ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    readIfOld(app)
+                }
+            }, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+    }
+
+    fun hasWidgets(ctx: Context): Boolean = ids(ctx.applicationContext).isNotEmpty()
+
+    /**
+     * Reads the car from the account when a widget shows something older than [WidgetReading.MAX_AGE_MS]. False: nothing to do,
+     * and [done] is not called.
+     */
+    fun readIfOld(ctx: Context, done: () -> Unit = {}): Boolean {
+        val app = ctx.applicationContext
+        if (!hasWidgets(app) || CompanionCloud.unitIsMaster || !CompanionCloud.canPollStatus(app)) return false
+        val now = SystemClock.elapsedRealtime()
+        if (!WidgetReading.isOld(System.currentTimeMillis(), CompanionCloud.current.fetchedAtMs, now, lastTry)) return false
+        lastTry = now
+        thread(name = "qc-widget-read", isDaemon = true) {
+            try {
+                CompanionCloud.readNowBlocking(app)
+                main.post { forceRefresh(app) }
+            } finally {
+                done()
+            }
+        }
+        return true
     }
 
     fun onWidgetsChanged() {

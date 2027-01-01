@@ -235,7 +235,7 @@
     <string name="cp_report_privacy">不会自动上传任何数据，且已剔除账号凭据。</string>
     <string name="cp_about_body">专为 Android 车载主机打造的独立 Apple CarPlay 接收端，内置于 Qonecta Unit Extended 中。支持 USB 数据线或本地认证无线连接——无需任何外接盒子。\n\n本软件并非 Apple Inc. 官方认证产品。</string>
     <string name="cp_about_oss_title">开源许可与声明</string>
-    <string name="cp_about_oss_body">接收引擎基于 xcertplay（GPL-3.0）并集成至 Qonecta Unit Extended（AGPL-3.0）。\n\n包含 AndroidX、Bouncy Castle、JmDNS 与 SLF4J。\n\nCarPlay 及 CarPlay 图标为 Apple Inc. 的注册商标。</string>
+    <string name="cp_about_oss_body">接收引擎基于 xcertplay（GPL-3.0）并集成至 Qonecta Unit Extended（AGPL-3.0）。\n\n包含 AndroidX、DiPlay (GPL-3.0)、SpeexDSP (BSD)、Bouncy Castle、JmDNS 与 SLF4J。\n\nCarPlay 及 CarPlay 图标为 Apple Inc. 的注册商标。</string>
     <string name="cp_btn_apply_reconnect">应用并重连</string>
     <string name="cp_btn_save">保存</string>
     <string name="cp_btn_cancel">取消</string>

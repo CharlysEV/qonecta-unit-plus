@@ -2146,6 +2146,16 @@ class QonectaSettingsFragment : Fragment() {
                 flashSaved(reconnectNeeded = true)
             }
             addDivider(card)
+            addSwitchRow(
+                card,
+                title = getString(R.string.qe_call_echo),
+                subtitle = getString(R.string.qe_call_echo_desc),
+                checked = settings.carPlayEchoCancellation,
+            ) { checked ->
+                settings.carPlayEchoCancellation = checked
+                flashSaved(reconnectNeeded = true)
+            }
+            addDivider(card)
             addActionRow(
                 card,
                 title = getString(R.string.qx_mic_test),
@@ -2724,6 +2734,16 @@ class QonectaSettingsFragment : Fragment() {
             checked = com.headqlink.unit.update.CarMessages.isEnabled(requireContext()),
         ) { next ->
             com.headqlink.unit.update.CarMessages.setEnabled(requireContext(), next)
+            flashSaved()
+        }
+        addDivider(card)
+        addSwitchRow(
+            card,
+            title = getString(R.string.qnv_switch),
+            subtitle = getString(R.string.qnv_switch_desc),
+            checked = com.headqlink.unit.update.NewVersionNotice.isEnabled(requireContext()),
+        ) { next ->
+            com.headqlink.unit.update.NewVersionNotice.setEnabled(requireContext(), next)
             flashSaved()
         }
     }

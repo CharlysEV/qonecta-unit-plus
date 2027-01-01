@@ -63,6 +63,8 @@ object CarMessages {
 
     private fun content(activity: Activity): ViewGroup? = activity.findViewById(android.R.id.content)
 
+    fun isShown(activity: Activity): Boolean = content(activity)?.findViewWithTag<View>(TAG_VIEW) != null
+
     fun hide(activity: Activity) {
         val parent = content(activity) ?: return
         parent.findViewWithTag<View>(TAG_VIEW)?.let { parent.removeView(it) }
@@ -95,8 +97,8 @@ object CarMessages {
     private fun showIfDue(activity: Activity, needPark: Boolean, visible: () -> Boolean) {
         if (activity.isFinishing || activity.isDestroyed || !visible()) return
         val msg = next(pending, prefs(activity).getStringSet(K_READ, emptySet()).orEmpty()) ?: return
-        if (!mayShowNow(needPark)) {
-            // It comes out when the car stops, if this screen is still in front.
+        if (!mayShowNow(needPark) || NewVersionNotice.isShown(activity)) {
+            // It comes out when the car stops, if this screen is still in front, and never over the new version's card.
             main.postDelayed({ showIfDue(activity, needPark, visible) }, 5 * LOOK_MS)
             return
         }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qnv_title">Nueva versión %1$s</string>
+    <string name="qnv_have">Tienes la %1$s</string>
+    <string name="qnv_update">Actualizar</string>
+    <string name="qnv_later">Más tarde</string>
+    <string name="qnv_mute">No avisar de esta versión</string>
+    <string name="qnv_link">Vincular el coche</string>
+    <string name="qnv_how_linked">Se descarga por Wi-Fi y la instalas tú.</string>
+    <string name="qnv_how_qr">Escanea el código con el móvil para descargarla de qonecta.app.</string>
+    <string name="qnv_switch">Avisar de versiones nuevas</string>
+    <string name="qnv_switch_desc">Un aviso en la portada con el coche parado, como mucho una vez al día.</string>
+</resources>

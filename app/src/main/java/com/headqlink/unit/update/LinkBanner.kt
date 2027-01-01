@@ -53,6 +53,9 @@ object LinkBanner {
 
     private val sending = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** They chose «I don't want to link». */
+    fun isDeclined(ctx: Context): Boolean = prefs(ctx).getBoolean(K_NEVER, false)
+
     private fun content(activity: Activity): ViewGroup? = activity.findViewById(android.R.id.content)
 
     fun hide(activity: Activity) {

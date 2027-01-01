@@ -314,6 +314,7 @@ object UnitUpdateClient {
                     if (rel.account.isNotBlank()) prefs(ctx).edit().putString(K_ACCOUNT, rel.account).apply()
                     rememberCarCode(ctx, json)
                     markChecked(ctx, rel.version)
+                    if (isNewer(rel.version)) NewVersionNotice.remember(ctx, rel.version, NewVersions.highlights(rel.changelog))
                     if (isNewer(rel.version)) Check.Available(rel) else Check.UpToDate(rel.version)
                 }
             }

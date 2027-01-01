@@ -422,6 +422,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean(KEY_CARPLAY_CAR_MIC, true)
         set(value) { prefs.edit().putBoolean(KEY_CARPLAY_CAR_MIC, value).apply() }
 
+    /** On CarPlay calls through the car's microphone, takes the caller's own voice out of it. */
+    var carPlayEchoCancellation: Boolean
+        get() = prefs.getBoolean("carplay-call-echo", true)
+        set(value) { prefs.edit().putBoolean("carplay-call-echo", value).apply() }
+
     // Ancho del panel en % de la pantalla: 30, acotado entre 20 y 40 (ExtendedLayout). Sin interfaz en la v1.
     var extendedPanelPercent: Int
         get() = prefs.getInt(KEY_EXTENDED_PANEL_PERCENT, 30).coerceIn(20, 40)

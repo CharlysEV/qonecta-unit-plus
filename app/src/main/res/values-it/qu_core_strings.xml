@@ -234,7 +234,7 @@
     <string name="cp_report_privacy">Nulla viene inviato automaticamente e le credenziali sono escluse.</string>
     <string name="cp_about_body">Ricevitore indipendente Apple CarPlay integrato in Qonecta Unit Extended per schermi Android automotive. Funziona via Cavo USB o wireless con autenticazione locale, senza dongle esterni.\n\nNon è un prodotto certificato Apple Inc.</string>
     <string name="cp_about_oss_title">Open source e note legali</string>
-    <string name="cp_about_oss_body">Motore basato su xcertplay (GPL-3.0) integrato in Qonecta Unit Extended (AGPL-3.0).\n\nInclude AndroidX, Bouncy Castle, JmDNS e SLF4J.\n\nCarPlay e l\'icona CarPlay sono marchi di Apple Inc.</string>
+    <string name="cp_about_oss_body">Motore basato su xcertplay (GPL-3.0) integrato in Qonecta Unit Extended (AGPL-3.0).\n\nInclude AndroidX, DiPlay (GPL-3.0), SpeexDSP (BSD), Bouncy Castle, JmDNS e SLF4J.\n\nCarPlay e l\'icona CarPlay sono marchi di Apple Inc.</string>
     <string name="cp_btn_apply_reconnect">Applica e riconnetti</string>
     <string name="cp_btn_save">Salva</string>
     <string name="cp_btn_cancel">Annulla</string>

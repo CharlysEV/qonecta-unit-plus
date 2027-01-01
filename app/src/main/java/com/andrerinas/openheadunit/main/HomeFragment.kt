@@ -229,6 +229,7 @@ class HomeFragment : Fragment() {
             viewLifecycleOwner.lifecycleScope.launch {
                 com.headqlink.unit.update.UnitUpdateClient.refreshIfDue(requireContext().applicationContext)
                 if (isAdded) this@HomeFragment.view?.let { bindVersionBadge(it) }
+                activity?.let { act -> if (isResumed) com.headqlink.unit.update.NewVersionNotice.check(act) { isResumed } }
             }
         }
 
@@ -758,6 +759,7 @@ class HomeFragment : Fragment() {
     private fun showLinkBanner() {
         val act = activity ?: return
         if (!isResumed || app.commManager.isConnected || CarPlayBackgroundSession.hasSession()) return
+        if (com.headqlink.unit.update.NewVersionNotice.isDue(act)) return // one card at a time: the new version comes first, and it offers to link too
         com.headqlink.unit.update.LinkBanner.showIfDue(act, view?.findViewById(R.id.home_version_badge)) {
             activeDialog?.dismiss()
             activeDialog = com.headqlink.unit.update.UnitUpdateDialogs.showUpdate(act) {
@@ -774,6 +776,9 @@ class HomeFragment : Fragment() {
         view?.postDelayed({
             activity?.let { act -> if (isResumed) com.headqlink.unit.update.CarMessages.check(act, needPark = false) { isResumed } }
         }, 1_800L)
+        view?.postDelayed({
+            activity?.let { act -> if (isResumed) com.headqlink.unit.update.NewVersionNotice.check(act) { isResumed } }
+        }, 2_400L)
         homeCustomizer?.also { hc ->
             val pendingEdit = com.headqlink.unit.look.HomeCustomizer.pendingEdit
             com.headqlink.unit.look.HomeCustomizer.pendingEdit = false
@@ -2486,6 +2491,7 @@ class HomeFragment : Fragment() {
         stopConnectingUi()
         activity?.let { com.headqlink.unit.update.LinkBanner.hide(it) }
         activity?.let { com.headqlink.unit.update.CarMessages.hide(it) }
+        activity?.let { com.headqlink.unit.update.NewVersionNotice.hide(it) }
         activeDialog?.dismiss()
         activeDialog = null
         super.onPause()

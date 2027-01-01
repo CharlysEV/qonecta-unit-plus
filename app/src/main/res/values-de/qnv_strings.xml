@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qnv_title">Neue Version %1$s</string>
+    <string name="qnv_have">Du hast %1$s</string>
+    <string name="qnv_update">Aktualisieren</string>
+    <string name="qnv_later">Später</string>
+    <string name="qnv_mute">Diese Version überspringen</string>
+    <string name="qnv_link">Auto verknüpfen</string>
+    <string name="qnv_how_linked">Sie wird über WLAN heruntergeladen und du installierst sie selbst.</string>
+    <string name="qnv_how_qr">Scanne den Code mit dem Handy, um sie von qonecta.app herunterzuladen.</string>
+    <string name="qnv_switch">Über neue Versionen informieren</string>
+    <string name="qnv_switch_desc">Ein Hinweis auf der Startseite bei stehendem Auto, höchstens einmal am Tag.</string>
+</resources>

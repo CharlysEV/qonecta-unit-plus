@@ -46,6 +46,7 @@ class AndroidMediaSink(
     audioManager: AudioManager? = null,
     onExternalAudioFocusLost: () -> Unit = {},
     private val experimentalCarMicEnabled: Boolean = false,
+    private val callEchoCancellation: Boolean = false,
     private val alternateScreenEnabled: Boolean = false,
 ) : MediaSink {
     private val screenStateLock = Any()
@@ -56,6 +57,7 @@ class AndroidMediaSink(
     private val videoDecoders = ConcurrentHashMap<Int, VideoDecoder>()
     private val audioRenderers = ConcurrentHashMap<Int, AudioRenderer>()
     private val microphoneUplinks = ConcurrentHashMap<Int, MicrophoneUplink>()
+    private val callEchoReferences = ConcurrentHashMap<Int, EchoReference>()
     private val pendingVideoCodec = ConcurrentHashMap<Int, VideoCodec>()
     private val videoRecoveryHandlers = ConcurrentHashMap<Int, () -> Unit>()
     private val videoDiagnosticHandlers = ConcurrentHashMap<Int, (String) -> Unit>()
@@ -153,13 +155,14 @@ class AndroidMediaSink(
 
     override fun onAudioStopped(type: Int) {
         audioRenderers.remove(type)?.close()
+        callEchoReferences.remove(type)
         audioFocusController.onStreamStopped(type)
     }
 
     override fun onMicrophoneStarted(type: Int, config: MicrophoneConfig) {
         if (!experimentalCarMicEnabled) return
         microphoneUplinks.remove(type)?.close()
-        val uplink = MicrophoneUplink(config, enabled = true)
+        val uplink = MicrophoneUplink(config, enabled = true, echoReference = callEchoReferences[type])
         if (uplink.start()) {
             microphoneUplinks[type] = uplink
         } else {
@@ -184,6 +187,7 @@ class AndroidMediaSink(
         recoveryExecutor.shutdownNow()
         audioRenderers.values.forEach(AudioRenderer::close)
         audioRenderers.clear()
+        callEchoReferences.clear()
         audioFocusController.releaseAll()
         microphoneUplinks.values.forEach(MicrophoneUplink::close)
         microphoneUplinks.clear()
@@ -211,7 +215,16 @@ class AndroidMediaSink(
         val existing = audioRenderers[type]
         if (existing?.format == format) return existing
         existing?.close()
-        return AudioRenderer(format, advancedAudioChannelMapping, mediaBufferMillis, onAudioDiagnostic, music)
+        // A new renderer gets a new reference: the old one can still be finishing a write.
+        val echoReference = if (experimentalCarMicEnabled && callEchoCancellation &&
+            format.audioType == CallEchoPath.CALL_AUDIO_TYPE && format.sampleRate > 0
+        ) {
+            EchoReference(format.sampleRate).also { callEchoReferences[type] = it }
+        } else {
+            callEchoReferences.remove(type)
+            null
+        }
+        return AudioRenderer(format, advancedAudioChannelMapping, mediaBufferMillis, onAudioDiagnostic, music, echoReference)
             .also { audioRenderers[type] = it }
     }
 
@@ -628,6 +641,8 @@ private class AudioRenderer(
     private val report: (String) -> Unit,
     /** Music (not Siri, navigation or calls): gets «Mejoras de sonido». */
     val music: Boolean = false,
+    /** Gets what is played of a call, so the microphone can take its echo out. */
+    private val echoReference: EchoReference? = null,
 ) : Closeable {
     private data class AudioPacket(val rtp: ByteArray, val sample: Int)
 
@@ -662,6 +677,7 @@ private class AudioRenderer(
     private val bufferProgress = AudioBufferProgress(if (format.channels >= 2) 4 else 2)
     private var underrunsAtPlaybackStart = 0
     private var lastPcmWriteNs = 0L
+    private var totalWrittenFrames = 0L
     private var rebufferCount = 0
     private val thread = Thread(::run, "carplay-audio").apply { isDaemon = true }
 
@@ -1113,6 +1129,16 @@ private class AudioRenderer(
                     startPlayback(track)
                     Log.i(TAG, "audio playback started type=${format.payloadType}")
                 }
+            }
+            echoReference?.let { reference ->
+                val channels = if (format.channels >= 2) 2 else 1
+                totalWrittenFrames += count / (2 * channels)
+                val pending = if (playbackStarted) {
+                    totalWrittenFrames - (track.playbackHeadPosition.toLong() and 0xffffffffL)
+                } else {
+                    null
+                }
+                reference.append(data, offset + written - count, count, channels, pending, System.nanoTime())
             }
         }
     }

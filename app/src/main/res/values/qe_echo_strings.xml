@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qe_call_echo">Echo canceller on calls (CarPlay)</string>
+    <string name="qe_call_echo_desc">Stops the person on the phone from hearing their own voice. If they hear you worse, switch it off.</string>
+</resources>

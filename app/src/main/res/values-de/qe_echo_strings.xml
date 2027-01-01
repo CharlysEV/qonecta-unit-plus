@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qe_call_echo">Echo bei Anrufen entfernen (CarPlay)</string>
+    <string name="qe_call_echo_desc">Verhindert, dass sich die andere Person selbst hört. Schalte es aus, wenn sie dich schlechter versteht.</string>
+</resources>

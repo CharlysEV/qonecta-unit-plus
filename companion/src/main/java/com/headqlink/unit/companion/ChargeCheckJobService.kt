@@ -26,7 +26,7 @@ class ChargeCheckJobService : JobService() {
                 TyrePressureAlertMonitor.init(app)
                 VehicleSafetyAlertMonitor.init(app)
                 val p = CompanionPrefs(app)
-                if (!cancelled && p.anyBackgroundAlertEnabled && !CompanionCloud.unitIsMaster) {
+                if (!cancelled && (p.anyBackgroundAlertEnabled || CompanionWidgetUpdater.hasWidgets(app)) && !CompanionCloud.unitIsMaster) {
                     CompanionCloud.readNowBlocking(app)
                     ChargingLiveMonitor.onStateUpdated(app, CompanionCloud.current.data, UnitTelemetry.current)
                     TyrePressureAlertMonitor.onStateUpdated(app, CompanionCloud.current.data)

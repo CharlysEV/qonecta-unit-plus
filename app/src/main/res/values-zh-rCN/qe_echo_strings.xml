@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qe_call_echo">消除通话回声（CarPlay）</string>
+    <string name="qe_call_echo_desc">防止对方听到自己的声音。如果对方听不清您，请将其关闭。</string>
+</resources>

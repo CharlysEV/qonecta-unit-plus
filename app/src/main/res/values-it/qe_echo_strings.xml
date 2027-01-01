@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qe_call_echo">Elimina l’eco nelle chiamate (CarPlay)</string>
+    <string name="qe_call_echo_desc">Evita che l’altra persona senta la propria voce. Se ti sente peggio, disattivalo.</string>
+</resources>

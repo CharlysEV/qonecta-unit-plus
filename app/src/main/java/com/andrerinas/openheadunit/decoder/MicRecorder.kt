@@ -60,6 +60,10 @@ class MicRecorder(private val sampleRate: Int, private val context: Context) {
             AppLog.i("MicRecorder: Head-unit mic capture disabled (using phone mic).")
             return -1
         }
+        MicOpenGuard.blockedReason()?.let {
+            AppLog.w("MicRecorder: not opened: $it")
+            return -1
+        }
         if (!running.compareAndSet(false, true)) {
             return 0
         }
@@ -77,6 +81,7 @@ class MicRecorder(private val sampleRate: Int, private val context: Context) {
         }
 
         val bufferSize = maxOf(minBuf * 2, READ_CHUNK_BYTES * 4)
+        val openingNs = System.nanoTime()
         val audioRecord = try {
             AudioRecord(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION,
@@ -87,12 +92,14 @@ class MicRecorder(private val sampleRate: Int, private val context: Context) {
             )
         } catch (t: Throwable) {
             AppLog.e("MicRecorder: AudioRecord init threw for VOICE_COMMUNICATION", t)
+            noteOpened(false, openingNs)
             running.set(false)
             return -1
         }
 
         if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
             AppLog.e("MicRecorder: AudioRecord not initialized (state=${audioRecord.state})")
+            noteOpened(false, openingNs)
             runCatching { audioRecord.release() }
             running.set(false)
             return -1
@@ -103,6 +110,7 @@ class MicRecorder(private val sampleRate: Int, private val context: Context) {
 
         return try {
             audioRecord.startRecording()
+            noteOpened(audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING, openingNs)
             AppLog.i(
                 "MicRecorder: started VOICE_COMMUNICATION(7) rate=${captureRate}Hz " +
                     "buf=${bufferSize}B session=${audioRecord.audioSessionId}"
@@ -114,9 +122,14 @@ class MicRecorder(private val sampleRate: Int, private val context: Context) {
             0
         } catch (t: Throwable) {
             AppLog.e("MicRecorder: startRecording failed", t)
+            noteOpened(false, openingNs)
             stop()
             -1
         }
+    }
+
+    private fun noteOpened(ok: Boolean, sinceNs: Long) {
+        MicOpenGuard.opened(ok, (System.nanoTime() - sinceNs) / 1_000_000L)?.let { AppLog.w("MicRecorder: $it") }
     }
 
     private fun attachEffects(sessionId: Int) {
@@ -153,6 +166,7 @@ class MicRecorder(private val sampleRate: Int, private val context: Context) {
                 val read = audioRecord.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
                 if (read < 0) {
                     if (running.get()) AppLog.e("MicRecorder: read error $read")
+                    if (running.get() && read == AudioRecord.ERROR_DEAD_OBJECT) AppLog.w("MicRecorder: ${MicOpenGuard.serviceDied()}")
                     break
                 }
                 if (read == 0) continue
