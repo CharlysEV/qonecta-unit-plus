@@ -52,6 +52,12 @@ internal object GuestSystem {
     /** Pure: a resource the system is to look up: Android's own stay, one of the guest's is none (0). */
     fun knownResource(id: Int): Int = if (id ushr 24 == 0x01) id else 0
 
+    /** Pure: a feature or library of Android that only a car has. */
+    fun carOnly(name: String?): Boolean =
+        name != null && (name == "android.hardware.type.automotive" || CAR.any { name == it || name.startsWith("$it.") })
+
+    private val CAR = listOf("android.car", "com.android.car", "android.software.car")
+
     /** A harmless answer of the type the caller expects. */
     fun defaultFor(method: Method): Any? {
         val type = method.returnType

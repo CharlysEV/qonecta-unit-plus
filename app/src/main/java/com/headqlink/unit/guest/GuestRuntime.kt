@@ -209,6 +209,17 @@ object GuestRuntime {
             // Unit+ may not install in the car, and Android answers a store that only asks with an exception: Aptoide
             // closed at start. A guest's installs do not go to the car but to «Mis apps».
             "canRequestPackageInstalls" -> return true
+            // Google Play turns away a store that says it runs in a car («App not supported»: Netflix through Aurora), and
+            // these are the apps of a phone: no guest is told that this is a car.
+            "hasSystemFeature" -> if (GuestSystem.carOnly(a.firstOrNull { it is String } as? String)) return false
+            "getSystemSharedLibraryNames" -> (forward(real, method, args) as? Array<*>)?.let { names ->
+                return names.filterIsInstance<String>().filterNot(GuestSystem::carOnly).toTypedArray()
+            }
+            "getSystemAvailableFeatures" -> {
+                val all = forward(real, method, args) ?: return null
+                val list = all.javaClass.getMethod("getList").invoke(all) as List<*>
+                return GuestInstaller.slice(list.filterNotNull().filterNot { GuestSystem.carOnly((it as? android.content.pm.FeatureInfo)?.name) })
+            }
             "getPackageInstaller" -> return GuestInstaller.installer
             // Google Play services turn a guest away (its name does not belong to our uid) with an exception most apps
             // do not expect. For a guest there are none, as in the C10: apps have a way out for that.

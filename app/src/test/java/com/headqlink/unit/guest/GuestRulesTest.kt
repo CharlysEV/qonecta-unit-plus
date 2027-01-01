@@ -27,6 +27,13 @@ class GuestRulesTest {
         assertEquals(0, GuestSlots.choose(List(3) { seat("p$it", 10L + it, true, true) }, "c"))
     }
 
+    @Test fun `no guest is told that this is a car`() {
+        for (car in listOf("android.hardware.type.automotive", "android.car", "android.software.car.templates_host", "com.android.car.ui"))
+            assertTrue(car, GuestSystem.carOnly(car))
+        for (plain in listOf("android.hardware.touchscreen", "android.hardware.wifi", "android.software.webview", "android.cardreader", null))
+            assertFalse("$plain", GuestSystem.carOnly(plain))
+    }
+
     @Test fun `a process knows its place`() {
         val names = listOf("com.x:guest" to 0, "com.x:guest1" to 1, "com.x:guest2" to 2, "com.x:guestc0" to 0, "com.x:guestc7" to 0, "com.x:guestc8" to 1, "com.x:guestc23" to 2, "com.x" to 0)
         for ((name, place) in names) assertEquals(name, place, GuestSlots.indexOf(name))
